@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "macros.html" import thread_row %}
+{% block title %}{{ profile.name }} · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="profile card">
+  <h1>{{ profile.name }}</h1>
+  <div class="meta">@{{ profile.handle }}
+    {% if profile.is_admin and profile.local %}<span class="tag">Admin</span>{% endif %}
+    {% if profile.is_suspended %}<span class="tag danger">Suspended</span>{% endif %}
+    · joined {{ profile.created_at|timeago }}
+    {% if not profile.local %} · <a href="{{ profile.url or profile.ap_id }}" rel="nofollow noopener">remote profile</a>{% endif %}
+  </div>
+  {% if profile.bio %}<div class="desc">{{ profile.bio|safe }}</div>{% endif %}
+  {% if user and user.id == profile.id %}<p><a href="/settings">Edit profile</a></p>{% endif %}
+</div>
+<div class="cols">
+  <section class="primary">
+    <h2>Threads</h2>
+    {% if threads %}<ul class="threads">{% for t in threads %}{{ thread_row(t, show_sf=True) }}{% endfor %}</ul>
+    {% else %}<p class="empty">No threads.</p>{% endif %}
+  </section>
+  <aside class="secondary">
+    <h2>Recent replies</h2>
+    {% if posts %}
+    <ul class="plain">
+      {% for p in posts %}
+      <li><a href="/p/{{ p.id }}">{{ p.thread.title }}</a><div class="meta">{{ p.created_at|timeago }}</div></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="empty">No replies.</p>{% endif %}
+  </aside>
+</div>
+{% endblock %}

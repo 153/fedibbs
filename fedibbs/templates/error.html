@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Error · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<section class="narrow card">
+  <h1>Something went wrong</h1>
+  <p>{{ message }}</p>
+  <p><a href="/">Back to the front page</a></p>
+</section>
+{% endblock %}

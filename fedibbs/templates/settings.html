@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Settings · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<section class="narrow card">
+  <h1>Profile</h1>
+  <form method="post" action="/settings">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Display name <input name="display_name" value="{{ user.display_name or '' }}" maxlength="255"></label>
+    <label>Bio (Markdown, replaces current) <textarea name="bio" rows="5"></textarea></label>
+    <button class="btn">Save</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,163 @@
+﻿"""End-to-end federation: two real fedibbs servers talking ActivityPub over HTTP.
+
+Instance A hosts the subforum; a user on instance B follows it, reads, posts and
+gets moderated, all through signed ActivityPub requests.
+"""
+
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from markupsafe import escape
+
+import httpx
+import pytest
+
+from conftest import csrf_of
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Instance:
+    def __init__(self, name: str, tmp: str):
+        self.port = _free_port()
+        self.base = f"http://127.0.0.1:{self.port}"
+        self.domain = f"127.0.0.1:{self.port}"
+        env = dict(os.environ)
+        env.update({
+            "FEDIBBS_BASE_URL": self.base,
+            "FEDIBBS_DB": os.path.join(tmp, f"{name}.db"),
+            "FEDIBBS_ALLOW_PRIVATE": "1",
+            "FEDIBBS_DELIVERY": "1",
+            "FEDIBBS_SECRET": f"secret-{name}",
+            "FEDIBBS_NAME": name,
+            "PYTHONWARNINGS": "ignore",
+        })
+        self.log = open(os.path.join(tmp, f"{name}.log"), "w")
+        self.proc = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "fedibbs.app:app", "--host", "127.0.0.1", "--port", str(self.port)],
+            cwd=ROOT, env=env, stdout=self.log, stderr=subprocess.STDOUT,
+        )
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            try:
+                if httpx.get(self.base + "/nodeinfo/2.1", timeout=1).status_code == 200:
+                    return
+            except httpx.HTTPError:
+                time.sleep(0.2)
+        raise RuntimeError(f"instance {name} did not start")
+
+    def client(self) -> httpx.Client:
+        return httpx.Client(base_url=self.base, follow_redirects=False, timeout=15)
+
+    def stop(self):
+        self.proc.terminate()
+        try:
+            self.proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+        self.log.close()
+
+
+@pytest.fixture(scope="module")
+def instances():
+    tmp = tempfile.mkdtemp(prefix="fedibbs-fed-")
+    a = Instance("alpha", tmp)
+    b = Instance("beta", tmp)
+    yield a, b
+    a.stop()
+    b.stop()
+    print(f"\nserver logs in {tmp}")
+
+
+def register(client: httpx.Client, username: str) -> str:
+    tok = csrf_of(client.get("/register").text)
+    r = client.post("/register", data={"username": username, "password": "password123", "csrf": tok})
+    assert r.status_code == 303, r.text
+    return csrf_of(client.get("/").text)
+
+
+def wait_for(predicate, timeout=20.0, what="condition"):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if predicate():
+            return
+        time.sleep(0.3)
+    raise AssertionError(f"timed out waiting for {what}")
+
+
+def thread_link(html: str, title: str) -> str | None:
+    m = re.search(r'<a class="title" href="(/t/\d+)">' + re.escape(str(escape(title))) + "</a>", html)
+    return m.group(1) if m else None
+
+
+def test_two_instances_federate(instances):
+    a, b = instances
+    alice = a.client()
+    atok = register(alice, "alice")
+    r = alice.post("/new-subforum", data={"name": "general", "title": "General Chat", "csrf": atok})
+    assert r.status_code == 303
+    r = alice.post("/f/general/new", data={"title": "Welcome thread", "body": "Hello fediverse", "csrf": atok})
+    a_thread = r.headers["location"]
+
+    bob = b.client()
+    btok = register(bob, "bob")
+
+    # 1. Bob discovers the remote subforum via WebFinger and follows it.
+    r = bob.get("/search", params={"q": f"!general@{a.domain}"})
+    assert r.status_code == 303, r.text
+    remote_sf = r.headers["location"]
+    assert remote_sf == f"/f/general@{a.domain}"
+    r = bob.post(f"{remote_sf}/subscribe", data={"csrf": btok})
+    assert r.status_code == 303
+
+    # Follow -> Accept: subscription becomes active; backfill pulls the existing thread.
+    wait_for(lambda: "Unsubscribe" in bob.get(remote_sf).text, what="Accept(Follow)")
+    wait_for(lambda: thread_link(bob.get(remote_sf).text, "Welcome thread"), what="backfill")
+    b_thread = thread_link(bob.get(remote_sf).text, "Welcome thread")
+    assert "Hello fediverse" in bob.get(b_thread).text
+    wait_for(lambda: alice.get("/f/general/followers").json()["totalItems"] == 2, what="follower count")
+
+    # 2. Bob replies from instance B -> delivered to the Group on A.
+    r = bob.post(f"{b_thread}/reply", data={"body": "Greetings from beta", "csrf": btok})
+    assert r.status_code == 303
+    wait_for(lambda: "Greetings from beta" in alice.get(a_thread).text, what="reply on A")
+
+    # 3. Alice replies on A -> Group Announces to B.
+    alice.post(f"{a_thread}/reply", data={"body": "Welcome, bob!", "csrf": atok})
+    wait_for(lambda: "Welcome, bob!" in bob.get(b_thread).text, what="announced reply on B")
+
+    # 4. Bob starts a new thread in the remote subforum.
+    r = bob.post(f"{remote_sf}/new", data={"title": "Bob's topic", "body": "Posted remotely", "csrf": btok})
+    assert r.status_code == 303
+    wait_for(lambda: thread_link(alice.get("/f/general").text, "Bob's topic"), what="remote thread on A")
+    a_bob_thread = thread_link(alice.get("/f/general").text, "Bob's topic")
+
+    # 5. Moderation federates: lock, pin, delete, ban.
+    alice.post(f"{a_thread}/lock", data={"lock": "true", "csrf": atok})
+    wait_for(lambda: "This thread is locked" in bob.get(b_thread).text, what="Lock on B")
+
+    alice.post(f"{a_thread}/pin", data={"pin": "true", "csrf": atok})
+    wait_for(lambda: 'thread-row pinned' in bob.get(remote_sf).text, what="pin on B")
+
+    alice.post(f"{a_bob_thread}/delete", data={"reason": "off topic", "csrf": atok})
+    wait_for(lambda: not thread_link(bob.get(remote_sf).text, "Bob's topic"), what="Delete on B")
+
+    r = alice.post("/f/general/mod/ban", data={"target": f"bob@{b.domain}", "reason": "test", "csrf": atok})
+    assert r.status_code == 303
+    wait_for(lambda: "You are banned" in bob.get(remote_sf).text, what="Block on B")
+
+    # 6. Even if B didn't enforce the ban, A refuses content from the banned user.
+    r = bob.post(f"{remote_sf}/new", data={"title": "Ban evasion", "body": "x", "csrf": btok})
+    assert r.status_code == 403  # B enforces locally

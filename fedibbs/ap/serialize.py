@@ -1,0 +1,202 @@
+"""Turn local database rows into ActivityStreams JSON."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .. import urls
+from ..config import settings
+from ..models import Post, Subforum, SubforumModerator, Subscription, Thread, User
+from . import AS_PUBLIC, CONTEXT
+
+
+def iso(dt: datetime | None) -> str | None:
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ") if dt else None
+
+
+def with_context(obj: dict) -> dict:
+    return {"@context": CONTEXT, **obj}
+
+
+def _public_key(owner: str, pem: str | None) -> dict:
+    return {"id": f"{owner}#main-key", "owner": owner, "publicKeyPem": pem}
+
+
+def user_actor(user: User) -> dict:
+    ap_id = user.ap_id
+    return with_context({
+        "type": "Person",
+        "id": ap_id,
+        "preferredUsername": user.username,
+        "name": user.display_name or user.username,
+        "summary": user.bio or "",
+        "url": ap_id,
+        "inbox": f"{ap_id}/inbox",
+        "outbox": f"{ap_id}/outbox",
+        "endpoints": {"sharedInbox": urls.shared_inbox()},
+        "publicKey": _public_key(ap_id, user.public_key_pem),
+        "published": iso(user.created_at),
+        "discoverable": True,
+        "manuallyApprovesFollowers": False,
+    })
+
+
+def subforum_actor(sf: Subforum) -> dict:
+    ap_id = sf.ap_id
+    return with_context({
+        "type": "Group",
+        "id": ap_id,
+        "preferredUsername": sf.name,
+        "name": sf.title or sf.name,
+        "summary": sf.description or "",
+        "url": ap_id,
+        "inbox": f"{ap_id}/inbox",
+        "outbox": f"{ap_id}/outbox",
+        "followers": f"{ap_id}/followers",
+        "attributedTo": f"{ap_id}/moderators",
+        "moderators": f"{ap_id}/moderators",
+        "featured": f"{ap_id}/featured",
+        "endpoints": {"sharedInbox": urls.shared_inbox()},
+        "publicKey": _public_key(ap_id, sf.public_key_pem),
+        "postingRestrictedToMods": sf.posting_restricted_to_mods,
+        "published": iso(sf.created_at),
+        "sensitive": False,
+    })
+
+
+def instance_actor(public_pem: str) -> dict:
+    ap_id = urls.instance_actor()
+    return with_context({
+        "type": "Application",
+        "id": ap_id,
+        "preferredUsername": settings.domain,
+        "name": settings.instance_name,
+        "inbox": urls.shared_inbox(),
+        "outbox": f"{ap_id}/outbox",
+        "url": urls.base(),
+        "publicKey": _public_key(ap_id, pem=public_pem),
+        "manuallyApprovesFollowers": True,
+    })
+
+
+def thread_object(thread: Thread) -> dict:
+    sf = thread.subforum
+    obj = {
+        "type": "Page",
+        "id": thread.ap_id,
+        "attributedTo": thread.author.ap_id,
+        "to": [sf.ap_id, AS_PUBLIC],
+        "cc": [],
+        "audience": sf.ap_id,
+        "name": thread.title,
+        "content": thread.content_html,
+        "mediaType": "text/html",
+        "url": thread.url or thread.ap_id,
+        "published": iso(thread.created_at),
+        "sensitive": False,
+        "commentsEnabled": not thread.locked,
+        "stickied": thread.pinned,
+    }
+    if thread.source is not None:
+        obj["source"] = {"content": thread.source, "mediaType": "text/markdown"}
+    if thread.updated_at:
+        obj["updated"] = iso(thread.updated_at)
+    return obj
+
+
+def post_object(post: Post) -> dict:
+    thread = post.thread
+    sf = thread.subforum
+    parent = post.parent
+    in_reply_to = parent.ap_id if parent else thread.ap_id
+    parent_author = parent.author if parent else thread.author
+    cc = [sf.ap_id]
+    if parent_author.ap_id != post.author.ap_id:
+        cc.append(parent_author.ap_id)
+    obj = {
+        "type": "Note",
+        "id": post.ap_id,
+        "attributedTo": post.author.ap_id,
+        "to": [AS_PUBLIC],
+        "cc": cc,
+        "audience": sf.ap_id,
+        "inReplyTo": in_reply_to,
+        "context": thread.ap_id,
+        "content": post.content_html,
+        "mediaType": "text/html",
+        "url": post.url or post.ap_id,
+        "published": iso(post.created_at),
+        "distinguished": False,
+    }
+    if post.source is not None:
+        obj["source"] = {"content": post.source, "mediaType": "text/markdown"}
+    if post.updated_at:
+        obj["updated"] = iso(post.updated_at)
+    return obj
+
+
+def tombstone(ap_id: str, former_type: str) -> dict:
+    return with_context({"type": "Tombstone", "id": ap_id, "formerType": former_type})
+
+
+def ordered_collection(ap_id: str, items: list, total: int | None = None) -> dict:
+    return with_context({
+        "type": "OrderedCollection",
+        "id": ap_id,
+        "totalItems": len(items) if total is None else total,
+        "orderedItems": items,
+    })
+
+
+def moderators_collection(db: Session, sf: Subforum) -> dict:
+    mods = db.scalars(
+        select(User).join(SubforumModerator, SubforumModerator.user_id == User.id)
+        .where(SubforumModerator.subforum_id == sf.id)
+    ).all()
+    return ordered_collection(f"{sf.ap_id}/moderators", [u.ap_id for u in mods])
+
+
+def followers_collection(db: Session, sf: Subforum) -> dict:
+    count = db.scalar(
+        select(func.count()).select_from(Subscription)
+        .where(Subscription.subforum_id == sf.id, Subscription.accepted.is_(True))
+    )
+    return with_context({"type": "Collection", "id": f"{sf.ap_id}/followers", "totalItems": count})
+
+
+def featured_collection(db: Session, sf: Subforum) -> dict:
+    threads = db.scalars(
+        select(Thread).where(Thread.subforum_id == sf.id, Thread.pinned.is_(True), Thread.deleted.is_(False))
+    ).all()
+    return ordered_collection(f"{sf.ap_id}/featured", [thread_object(t) for t in threads])
+
+
+def subforum_outbox(db: Session, sf: Subforum, limit: int = 20) -> dict:
+    """Recent threads as Announce(Create(Page)), the shape Lemmy uses for backfill."""
+    threads = db.scalars(
+        select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False))
+        .order_by(Thread.created_at.desc()).limit(limit)
+    ).all()
+    items = []
+    for t in threads:
+        page = thread_object(t)
+        items.append({
+            "type": "Announce",
+            "id": f"{t.ap_id}#announce",
+            "actor": sf.ap_id,
+            "to": [AS_PUBLIC],
+            "cc": [f"{sf.ap_id}/followers"],
+            "object": {
+                "type": "Create",
+                "id": f"{t.ap_id}#create",
+                "actor": t.author.ap_id,
+                "to": page["to"],
+                "cc": page["cc"],
+                "audience": sf.ap_id,
+                "object": page,
+            },
+        })
+    return ordered_collection(f"{sf.ap_id}/outbox", items)

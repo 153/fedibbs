@@ -1,0 +1,50 @@
+import os
+import re
+import tempfile
+
+# Configure before fedibbs is imported anywhere.
+_tmp = tempfile.mkdtemp(prefix="fedibbs-test-")
+os.environ["FEDIBBS_DB"] = os.path.join(_tmp, "test.db")
+os.environ["FEDIBBS_BASE_URL"] = "http://testserver"
+os.environ["FEDIBBS_DELIVERY"] = "0"
+os.environ["FEDIBBS_SECRET"] = "test-secret"
+
+import pytest  # noqa: E402
+
+CSRF_RE = re.compile(r'name="csrf" value="([^"]+)"')
+
+
+def csrf_of(html: str) -> str:
+    m = CSRF_RE.search(html)
+    assert m, "no csrf token in page"
+    return m.group(1)
+
+
+@pytest.fixture(scope="session")
+def app():
+    from fedibbs.app import app as fastapi_app
+    return fastapi_app
+
+
+@pytest.fixture
+def make_client(app):
+    from fastapi.testclient import TestClient
+
+    clients = []
+
+    def factory():
+        c = TestClient(app, follow_redirects=False)
+        c.__enter__()
+        clients.append(c)
+        return c
+
+    yield factory
+    for c in clients:
+        c.__exit__(None, None, None)
+
+
+def register(client, username, password="password123"):
+    token = csrf_of(client.get("/register").text)
+    r = client.post("/register", data={"username": username, "password": password, "csrf": token})
+    assert r.status_code == 303, r.text
+    return csrf_of(client.get("/").text)

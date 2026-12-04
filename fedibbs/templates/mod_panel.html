@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "macros.html" import author_link %}
+{% block title %}Moderate {{ sf.title }} · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/">Home</a> › <a href="{{ sf_path(sf) }}">{{ sf.title }}</a> › Moderation</div>
+<h1>Moderation: {{ sf.title }}</h1>
+
+<div class="cols">
+<section class="primary">
+  <div class="card">
+    <h2>Settings</h2>
+    <form method="post" action="{{ sf_path(sf) }}/mod/settings">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Title <input name="title" value="{{ sf.title }}" required maxlength="255"></label>
+      <label>Description (Markdown) <textarea name="description" rows="4" placeholder="Replaces the current description"></textarea></label>
+      <label class="check"><input type="checkbox" name="restricted" value="true" {% if sf.posting_restricted_to_mods %}checked{% endif %}> Only moderators can start threads</label>
+      <button class="btn">Save settings</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Bans</h2>
+    <form method="post" action="{{ sf_path(sf) }}/mod/ban" class="row-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input name="target" placeholder="user or user@other.server" required>
+      <input name="reason" placeholder="Reason">
+      <label class="check"><input type="checkbox" name="remove_content" value="true"> Delete their content here</label>
+      <button class="btn danger">Ban</button>
+    </form>
+    {% if bans %}
+    <table class="list">
+      <thead><tr><th>User</th><th>Reason</th><th>Since</th><th></th></tr></thead>
+      <tbody>
+      {% for b in bans %}
+      <tr>
+        <td>{{ author_link(b.user) }}</td><td>{{ b.reason or '' }}</td><td>{{ b.created_at|timeago }}</td>
+        <td>
+          <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="target" value="{{ b.user.handle }}">
+            <input type="hidden" name="action" value="unban">
+            <button class="link">Unban</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="empty">No bans.</p>{% endif %}
+  </div>
+</section>
+
+<aside class="secondary">
+  <div class="box">
+    <h3>Moderators</h3>
+    <ul class="plain">
+    {% for m in mods %}
+      <li>{{ author_link(m.user) }}
+        <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/moderators">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="target" value="{{ m.user.username }}">
+          <input type="hidden" name="action" value="remove">
+          <button class="link danger">remove</button>
+        </form>
+      </li>
+    {% endfor %}
+    </ul>
+    <form method="post" action="{{ sf_path(sf) }}/mod/moderators">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input name="target" placeholder="local username" required>
+      <button class="btn small">Add moderator</button>
+    </form>
+  </div>
+  <div class="box">
+    <h3>Recent actions</h3>
+    {% if log %}
+    <ul class="plain small">
+      {% for e in log %}
+      <li><strong>{{ e.action.replace('_', ' ') }}</strong> {{ e.target }}{% if e.reason %}: “{{ e.reason }}”{% endif %}
+        <div class="meta">{{ e.moderator.handle if e.moderator else 'system' }} · {{ e.created_at|timeago }}</div></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="empty">Nothing yet.</p>{% endif %}
+  </div>
+</aside>
+</div>
+{% endblock %}

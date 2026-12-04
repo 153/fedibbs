@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% from "macros.html" import author_link, sf_link, pager %}
+{% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/">Home</a> › {{ sf_link(sf) }}</div>
+<div class="heading-row">
+  <h1>{{ thread.title }}
+    {% if thread.pinned %}<span class="tag">Pinned</span>{% endif %}
+    {% if thread.locked %}<span class="tag muted">Locked</span>{% endif %}
+    {% if thread.deleted %}<span class="tag danger">Deleted</span>{% endif %}
+  </h1>
+</div>
+
+{% if is_mod and sf.local %}
+<div class="modbar">
+  <span>Moderation:</span>
+  <form class="inline" method="post" action="/t/{{ thread.id }}/lock">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="lock" value="{{ 'false' if thread.locked else 'true' }}">
+    <button class="link">{{ 'Unlock' if thread.locked else 'Lock' }}</button>
+  </form>
+  <form class="inline" method="post" action="/t/{{ thread.id }}/pin">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="pin" value="{{ 'false' if thread.pinned else 'true' }}">
+    <button class="link">{{ 'Unpin' if thread.pinned else 'Pin' }}</button>
+  </form>
+  {% if not thread.deleted %}
+  <form class="inline" method="post" action="/t/{{ thread.id }}/delete">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input name="reason" placeholder="Reason (optional)" class="small-input">
+    <button class="link danger">Delete thread</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if page == 1 %}
+<article class="post op" id="op">
+  <aside class="post-author">
+    {{ author_link(thread.author) }}
+    <div class="meta">Thread starter</div>
+  </aside>
+  <div class="post-body">
+    <div class="post-meta">
+      <time title="{{ thread.created_at|iso }}">{{ thread.created_at|timeago }}</time>
+      {% if thread.updated_at %} · edited {{ thread.updated_at|timeago }}{% endif %}
+      {% if not thread.local %} · <a href="{{ thread.url or thread.ap_id }}" rel="nofollow noopener">original</a>{% endif %}
+    </div>
+    <div class="content">{{ thread.content_html|safe }}</div>
+    {% if user %}
+    <div class="post-actions">
+      {% if thread.author_id == user.id and thread.local and not thread.deleted %}<a href="/t/{{ thread.id }}/edit">Edit</a>{% endif %}
+      {% if thread.author_id == user.id and not thread.deleted and not is_mod %}
+        <form class="inline" method="post" action="/t/{{ thread.id }}/delete">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button>
+        </form>
+      {% endif %}
+      {% if is_mod and sf.local and thread.author_id != user.id %}
+        <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="target" value="{{ thread.author.handle }}">
+          <button class="link danger">Ban author</button>
+        </form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</article>
+{% endif %}
+
+{% for p in posts %}
+<article class="post{% if p.deleted %} deleted{% endif %}" id="p{{ p.id }}">
+  <aside class="post-author">
+    {{ author_link(p.author) }}
+    {% if p.author_id == thread.author_id %}<div class="meta">OP</div>{% endif %}
+  </aside>
+  <div class="post-body">
+    <div class="post-meta">
+      <a href="#p{{ p.id }}"><time title="{{ p.created_at|iso }}">{{ p.created_at|timeago }}</time></a>
+      {% if p.updated_at %} · edited{% endif %}
+      {% if p.parent and not p.parent.deleted %} · replying to <a href="/p/{{ p.parent.id }}">{{ p.parent.author.name }}</a>{% endif %}
+      {% if not p.local %} · <a href="{{ p.url or p.ap_id }}" rel="nofollow noopener">original</a>{% endif %}
+    </div>
+    {% if p.deleted %}
+      <div class="content muted">[deleted]{% if is_mod %}<details><summary>show</summary>{{ p.content_html|safe }}</details>{% endif %}</div>
+    {% else %}
+      {% if p.parent and not p.parent.deleted %}
+        <blockquote class="quote"><div class="meta">{{ p.parent.author.name }} wrote:</div>{{ p.parent.content_html|safe }}</blockquote>
+      {% endif %}
+      <div class="content">{{ p.content_html|safe }}</div>
+    {% endif %}
+    {% if user and not p.deleted %}
+    <div class="post-actions">
+      {% if can_reply %}<a href="/t/{{ thread.id }}?page={{ page }}&amp;reply_to={{ p.id }}#reply">Reply</a>{% endif %}
+      {% if p.author_id == user.id and p.local %}<a href="/p/{{ p.id }}/edit">Edit</a>{% endif %}
+      {% if p.author_id == user.id or (is_mod and sf.local) %}
+        <form class="inline" method="post" action="/p/{{ p.id }}/delete">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button>
+        </form>
+      {% endif %}
+      {% if is_mod and sf.local and p.author_id != user.id %}
+        <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="target" value="{{ p.author.handle }}">
+          <button class="link danger">Ban author</button>
+        </form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</article>
+{% endfor %}
+
+{{ pager(page, pages, '/t/' ~ thread.id) }}
+
+{% if can_reply %}
+<section class="card" id="reply">
+  {% set reply_to = request.query_params.get('reply_to') %}
+  <h2>{% if reply_to %}Reply to post #{{ reply_to }}{% else %}Reply{% endif %}</h2>
+  <form method="post" action="/t/{{ thread.id }}/reply">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if reply_to and reply_to.isdigit() %}<input type="hidden" name="parent_id" value="{{ reply_to }}">{% endif %}
+    <textarea name="body" rows="7" required placeholder="Write a reply (Markdown supported)"></textarea>
+    <button class="btn">Post reply</button>
+    {% if reply_to %}<a href="/t/{{ thread.id }}?page={{ page }}#reply">Reply to the thread instead</a>{% endif %}
+  </form>
+</section>
+{% elif user and reply_block %}
+<p class="empty">{{ reply_block }}</p>
+{% elif not user %}
+<p class="empty"><a href="/login">Log in</a> to reply.</p>
+{% endif %}
+{% endblock %}

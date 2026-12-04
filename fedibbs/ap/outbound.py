@@ -1,0 +1,198 @@
+"""Build ActivityPub activities for local actions and queue their delivery.
+
+Federation model (FEP-1b12 / Lemmy):
+- A local user acting in a *remote* subforum sends the activity to that Group's inbox;
+  the remote Group then Announces it to its followers.
+- A local user acting in a *local* subforum: our Group Announces it directly to all
+  remote followers.
+"""
+
+from __future__ import annotations
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import urls
+from ..models import Post, Subforum, Subscription, Thread, User
+from . import AS_PUBLIC, CONTEXT
+from .delivery import enqueue, worker
+from .serialize import post_object, thread_object
+
+
+def follower_inboxes(db: Session, sf: Subforum) -> list[str]:
+    users = db.scalars(
+        select(User).join(Subscription, Subscription.user_id == User.id)
+        .where(Subscription.subforum_id == sf.id, Subscription.accepted.is_(True), User.local.is_(False))
+    ).all()
+    return [u.delivery_inbox for u in users if u.delivery_inbox]
+
+
+def _activity(kind: str, actor: str, obj, sf: Subforum, **extra) -> dict:
+    act = {
+        "@context": CONTEXT,
+        "type": kind,
+        "id": urls.activity(kind),
+        "actor": actor,
+        "to": [AS_PUBLIC],
+        "cc": [sf.ap_id],
+        "audience": sf.ap_id,
+        "object": obj,
+    }
+    act.update(extra)
+    return act
+
+
+def announce(db: Session, sf: Subforum, inner: dict, extra_inboxes: list[str] = ()) -> None:
+    """Group re-broadcasts `inner` to its followers (local subforums only)."""
+    assert sf.local
+    inner = {k: v for k, v in inner.items() if k != "@context"}
+    act = {
+        "@context": CONTEXT,
+        "type": "Announce",
+        "id": urls.activity("announce"),
+        "actor": sf.ap_id,
+        "to": [AS_PUBLIC],
+        "cc": [f"{sf.ap_id}/followers"],
+        "object": inner,
+    }
+    enqueue(db, act, sf, [*follower_inboxes(db, sf), *extra_inboxes])
+    worker.wake()
+
+
+def publish(db: Session, sf: Subforum, activity: dict, actor: User, extra_inboxes: list[str] = ()) -> None:
+    """Send an activity performed by a local user in subforum `sf`."""
+    if sf.local:
+        announce(db, sf, activity, extra_inboxes)
+    else:
+        enqueue(db, activity, actor, [sf.delivery_inbox or "", *extra_inboxes])
+        worker.wake()
+
+
+def _reply_extra_inboxes(post: Post) -> list[str]:
+    parent_author = post.parent.author if post.parent else post.thread.author
+    if not parent_author.local and parent_author.delivery_inbox:
+        return [parent_author.delivery_inbox]
+    return []
+
+
+# ---- content ------------------------------------------------------------------
+
+
+def thread_created(db: Session, thread: Thread) -> None:
+    page = thread_object(thread)
+    act = _activity("Create", thread.author.ap_id, page, thread.subforum, to=page["to"], cc=page["cc"])
+    publish(db, thread.subforum, act, thread.author)
+
+
+def thread_updated(db: Session, thread: Thread, actor: User) -> None:
+    page = thread_object(thread)
+    act = _activity("Update", actor.ap_id, page, thread.subforum, to=page["to"], cc=page["cc"])
+    publish(db, thread.subforum, act, actor)
+
+
+def post_created(db: Session, post: Post) -> None:
+    note = post_object(post)
+    sf = post.thread.subforum
+    act = _activity("Create", post.author.ap_id, note, sf, to=note["to"], cc=note["cc"])
+    publish(db, sf, act, post.author, _reply_extra_inboxes(post))
+
+
+def post_updated(db: Session, post: Post, actor: User) -> None:
+    note = post_object(post)
+    sf = post.thread.subforum
+    act = _activity("Update", actor.ap_id, note, sf, to=note["to"], cc=note["cc"])
+    publish(db, sf, act, actor)
+
+
+def deleted(db: Session, sf: Subforum, object_ap_id: str, actor: User, reason: str | None = None) -> None:
+    extra = {"summary": reason} if reason else {}
+    act = _activity("Delete", actor.ap_id, object_ap_id, sf, **extra)
+    publish(db, sf, act, actor)
+
+
+# ---- moderation (local subforums) -------------------------------------------
+
+
+def locked(db: Session, thread: Thread, actor: User, lock: bool) -> None:
+    sf = thread.subforum
+    act = _activity("Lock", actor.ap_id, thread.ap_id, sf)
+    if not lock:
+        act = _activity("Undo", actor.ap_id, {k: v for k, v in act.items() if k != "@context"}, sf)
+    publish(db, sf, act, actor)
+
+
+def pinned(db: Session, thread: Thread, actor: User, pin: bool) -> None:
+    sf = thread.subforum
+    act = _activity("Add" if pin else "Remove", actor.ap_id, thread.ap_id, sf, target=f"{sf.ap_id}/featured")
+    publish(db, sf, act, actor)
+
+
+def banned(db: Session, sf: Subforum, target: User, actor: User, ban: bool, reason: str | None) -> None:
+    block = _activity("Block", actor.ap_id, target.ap_id, sf, target=sf.ap_id, removeData=False)
+    if reason:
+        block["summary"] = reason
+    act = block if ban else _activity("Undo", actor.ap_id, {k: v for k, v in block.items() if k != "@context"}, sf)
+    extra = [target.delivery_inbox] if (not target.local and target.delivery_inbox) else []
+    publish(db, sf, act, actor, extra)
+
+
+def moderator_changed(db: Session, sf: Subforum, target: User, actor: User, added: bool) -> None:
+    act = _activity("Add" if added else "Remove", actor.ap_id, target.ap_id, sf, target=f"{sf.ap_id}/moderators")
+    publish(db, sf, act, actor)
+
+
+# ---- follows ----------------------------------------------------------------------
+
+
+def follow(db: Session, user: User, sf: Subforum) -> str:
+    act = {
+        "@context": CONTEXT,
+        "type": "Follow",
+        "id": urls.activity("follow"),
+        "actor": user.ap_id,
+        "object": sf.ap_id,
+        "to": [sf.ap_id],
+    }
+    enqueue(db, act, user, [sf.inbox or sf.delivery_inbox or ""])
+    worker.wake()
+    return act["id"]
+
+
+def unfollow(db: Session, user: User, sf: Subforum, follow_id: str | None) -> None:
+    act = {
+        "@context": CONTEXT,
+        "type": "Undo",
+        "id": urls.activity("undo"),
+        "actor": user.ap_id,
+        "to": [sf.ap_id],
+        "object": {"type": "Follow", "id": follow_id or urls.activity("follow"),
+                   "actor": user.ap_id, "object": sf.ap_id},
+    }
+    enqueue(db, act, user, [sf.inbox or sf.delivery_inbox or ""])
+    worker.wake()
+
+
+def accept_follow(db: Session, sf: Subforum, follower: User, follow_activity: dict) -> None:
+    act = {
+        "@context": CONTEXT,
+        "type": "Accept",
+        "id": urls.activity("accept"),
+        "actor": sf.ap_id,
+        "to": [follower.ap_id],
+        "object": {k: v for k, v in follow_activity.items() if k != "@context"},
+    }
+    enqueue(db, act, sf, [follower.inbox or follower.delivery_inbox or ""])
+    worker.wake()
+
+
+def reject_follow(db: Session, sf: Subforum, follower: User, follow_activity: dict) -> None:
+    act = {
+        "@context": CONTEXT,
+        "type": "Reject",
+        "id": urls.activity("reject"),
+        "actor": sf.ap_id,
+        "to": [follower.ap_id],
+        "object": {k: v for k, v in follow_activity.items() if k != "@context"},
+    }
+    enqueue(db, act, sf, [follower.inbox or follower.delivery_inbox or ""])
+    worker.wake()

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "macros.html" import thread_row, sf_link %}
+{% block content %}
+<div class="cols">
+  <section class="primary">
+    <h1>Subforums</h1>
+    {% if local %}
+    <table class="forums">
+      <thead><tr><th>Subforum</th><th class="num">Threads</th></tr></thead>
+      <tbody>
+      {% for sf in local %}
+        <tr>
+          <td>
+            <a class="sf-title" href="{{ sf_path(sf) }}">{{ sf.title }}</a>
+            {% if sf.id in subscribed_ids %}<span class="tag">Subscribed</span>{% endif %}
+            <div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>
+            {% if sf.description %}<div class="desc">{{ sf.description|safe }}</div>{% endif %}
+          </td>
+          <td class="num">{{ counts.get(sf.id, 0) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="empty">No subforums yet.{% if user %} <a href="/new-subforum">Create the first one.</a>{% endif %}</p>
+    {% endif %}
+
+    {% if remote %}
+    <h2>Followed from other servers</h2>
+    <table class="forums">
+      <tbody>
+      {% for sf in remote %}
+        <tr>
+          <td>{{ sf_link(sf) }}<div class="meta">!{{ sf.name }}@{{ sf.domain }}</div></td>
+          <td class="num">{{ counts.get(sf.id, 0) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+
+  <aside class="secondary">
+    <h2>Recent activity</h2>
+    {% if recent %}
+      <ul class="threads compact">{% for t in recent %}{{ thread_row(t, show_sf=True) }}{% endfor %}</ul>
+    {% else %}
+      <p class="empty">Nothing yet.</p>
+    {% endif %}
+    {% if user %}
+    <div class="box">
+      <h3>Join a subforum on another server</h3>
+      <form action="/search" method="get">
+        <input name="q" placeholder="!community@lemmy.example">
+        <button>Find</button>
+      </form>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

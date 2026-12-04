@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "macros.html" import thread_row, sf_link %}
+{% block title %}Search · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<h1>Search</h1>
+<form class="searchbig" action="/search" method="get">
+  <input name="q" value="{{ q }}" placeholder="Words, or !forum@server, @user@server, or a URL">
+  <button class="btn">Search</button>
+</form>
+<p class="hint">To join a subforum on another server, enter its handle, for example <code>!technology@lemmy.example</code>.</p>
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+{% if q and not error %}
+  <h2>Subforums</h2>
+  {% if results_sf %}<ul class="plain">{% for sf in results_sf %}<li>{{ sf_link(sf) }}</li>{% endfor %}</ul>
+  {% else %}<p class="empty">No matching subforums.</p>{% endif %}
+  <h2>Threads</h2>
+  {% if results_threads %}<ul class="threads">{% for t in results_threads %}{{ thread_row(t, show_sf=True) }}{% endfor %}</ul>
+  {% else %}<p class="empty">No matching threads.</p>{% endif %}
+{% endif %}
+{% endblock %}

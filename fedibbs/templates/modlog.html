@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Moderation log · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<h1>Moderation log</h1>
+{% if entries %}
+<table class="list">
+  <thead><tr><th>When</th><th>Where</th><th>Action</th><th>Target</th><th>Reason</th><th>By</th></tr></thead>
+  <tbody>
+  {% for e in entries %}
+    <tr>
+      <td>{{ e.created_at|timeago }}</td>
+      <td>{% if e.subforum %}<a href="{{ sf_path(e.subforum) }}">{{ e.subforum.name }}</a>{% else %}instance{% endif %}</td>
+      <td>{{ e.action.replace('_', ' ') }}</td>
+      <td class="break">{{ e.target }}</td>
+      <td>{{ e.reason or '' }}</td>
+      <td>{{ e.moderator.username if e.moderator else '' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="empty">No moderation actions yet.</p>{% endif %}
+{% endblock %}

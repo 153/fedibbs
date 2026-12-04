@@ -1,0 +1,254 @@
+"""Database models.
+
+Every federated object (users, subforums, threads, posts) can be either local
+(created on this instance, `local=True`) or a cached copy of a remote object.
+`ap_id` is the canonical ActivityPub id (a URL) in both cases.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def placeholder_id() -> str:
+    """Temporary ap_id for a local row before its integer id is known."""
+    return f"urn:uuid:{uuid.uuid4()}"
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("username", "domain"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), index=True)
+    domain: Mapped[str] = mapped_column(String(255), index=True)
+    local: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    ap_id: Mapped[str] = mapped_column(String(2048), unique=True, default=placeholder_id)
+    url: Mapped[str | None] = mapped_column(String(2048))
+    inbox: Mapped[str | None] = mapped_column(String(2048))
+    shared_inbox: Mapped[str | None] = mapped_column(String(2048))
+    display_name: Mapped[str | None] = mapped_column(String(255))
+    bio: Mapped[str | None] = mapped_column(Text)
+    public_key_pem: Mapped[str | None] = mapped_column(Text)
+    private_key_pem: Mapped[str | None] = mapped_column(Text)
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_suspended: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    @property
+    def handle(self) -> str:
+        return f"{self.username}@{self.domain}"
+
+    @property
+    def name(self) -> str:
+        return self.display_name or self.username
+
+    @property
+    def delivery_inbox(self) -> str | None:
+        return self.shared_inbox or self.inbox
+
+
+class Subforum(Base):
+    __tablename__ = "subforums"
+    __table_args__ = (UniqueConstraint("name", "domain"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), index=True)
+    domain: Mapped[str] = mapped_column(String(255), index=True)
+    local: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    ap_id: Mapped[str] = mapped_column(String(2048), unique=True, default=placeholder_id)
+    url: Mapped[str | None] = mapped_column(String(2048))
+    title: Mapped[str] = mapped_column(String(255), default="")
+    description: Mapped[str | None] = mapped_column(Text)
+    inbox: Mapped[str | None] = mapped_column(String(2048))
+    shared_inbox: Mapped[str | None] = mapped_column(String(2048))
+    followers_url: Mapped[str | None] = mapped_column(String(2048))
+    outbox_url: Mapped[str | None] = mapped_column(String(2048))
+    public_key_pem: Mapped[str | None] = mapped_column(Text)
+    private_key_pem: Mapped[str | None] = mapped_column(Text)
+    posting_restricted_to_mods: Mapped[bool] = mapped_column(Boolean, default=False)
+    creator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    creator: Mapped[User | None] = relationship(foreign_keys=[creator_id])
+
+    @property
+    def handle(self) -> str:
+        return f"{self.name}@{self.domain}"
+
+    @property
+    def delivery_inbox(self) -> str | None:
+        return self.shared_inbox or self.inbox
+
+
+class SubforumModerator(Base):
+    __tablename__ = "subforum_moderators"
+    __table_args__ = (UniqueConstraint("subforum_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subforum_id: Mapped[int] = mapped_column(ForeignKey("subforums.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    user: Mapped[User] = relationship()
+
+
+class Subscription(Base):
+    """A user following a subforum.
+
+    - remote user -> local subforum: the subforum Announces activity to them.
+    - local user  -> remote subforum: we sent a Follow; `accepted` once Accept arrives.
+    - local user  -> local subforum: plain subscription, no federation needed.
+    """
+
+    __tablename__ = "subscriptions"
+    __table_args__ = (UniqueConstraint("subforum_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subforum_id: Mapped[int] = mapped_column(ForeignKey("subforums.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    accepted: Mapped[bool] = mapped_column(Boolean, default=False)
+    follow_ap_id: Mapped[str | None] = mapped_column(String(2048))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    user: Mapped[User] = relationship()
+    subforum: Mapped[Subforum] = relationship()
+
+
+class Thread(Base):
+    __tablename__ = "threads"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subforum_id: Mapped[int] = mapped_column(ForeignKey("subforums.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    local: Mapped[bool] = mapped_column(Boolean, default=False)
+    ap_id: Mapped[str] = mapped_column(String(2048), unique=True, default=placeholder_id)
+    url: Mapped[str | None] = mapped_column(String(2048))
+    title: Mapped[str] = mapped_column(String(300))
+    content_html: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str | None] = mapped_column(Text)
+    locked: Mapped[bool] = mapped_column(Boolean, default=False)
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    reply_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_activity_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    subforum: Mapped[Subforum] = relationship()
+    author: Mapped[User] = relationship()
+
+
+class Post(Base):
+    """A reply inside a thread (the thread's opening post lives on Thread itself)."""
+
+    __tablename__ = "posts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("posts.id", ondelete="SET NULL"))
+    local: Mapped[bool] = mapped_column(Boolean, default=False)
+    ap_id: Mapped[str] = mapped_column(String(2048), unique=True, default=placeholder_id)
+    url: Mapped[str | None] = mapped_column(String(2048))
+    content_html: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str | None] = mapped_column(Text)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    thread: Mapped[Thread] = relationship()
+    author: Mapped[User] = relationship()
+    parent: Mapped["Post | None"] = relationship(remote_side=[id])
+
+
+class SubforumBan(Base):
+    __tablename__ = "subforum_bans"
+    __table_args__ = (UniqueConstraint("subforum_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subforum_id: Mapped[int] = mapped_column(ForeignKey("subforums.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    user: Mapped[User] = relationship()
+
+
+class InstanceBlock(Base):
+    __tablename__ = "instance_blocks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    domain: Mapped[str] = mapped_column(String(255), unique=True)
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ModLogEntry(Base):
+    __tablename__ = "modlog"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subforum_id: Mapped[int | None] = mapped_column(ForeignKey("subforums.id", ondelete="SET NULL"), index=True)
+    moderator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    action: Mapped[str] = mapped_column(String(64))
+    target: Mapped[str] = mapped_column(String(2048))
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    moderator: Mapped[User | None] = relationship()
+    subforum: Mapped[Subforum | None] = relationship()
+
+
+class Delivery(Base):
+    """Outgoing ActivityPub POST waiting to be delivered (with retries)."""
+
+    __tablename__ = "deliveries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    inbox: Mapped[str] = mapped_column(String(2048))
+    payload: Mapped[str] = mapped_column(Text)
+    signer_kind: Mapped[str] = mapped_column(String(16))  # user | subforum | instance
+    signer_id: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)  # pending | done | failed
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class SeenActivity(Base):
+    """Ids of incoming activities already processed (deduplication)."""
+
+    __tablename__ = "seen_activities"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ap_id: Mapped[str] = mapped_column(String(2048), unique=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class KeyValue(Base):
+    __tablename__ = "kv"
+
+    key: Mapped[str] = mapped_column(String(128), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)

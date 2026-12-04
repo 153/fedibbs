@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "macros.html" import thread_row, author_link, pager %}
+{% block title %}{{ sf.title or sf.name }} · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/">Home</a> › {{ sf.title or sf.name }}</div>
+<div class="cols">
+  <section class="primary">
+    <div class="heading-row">
+      <h1>{{ sf.title or sf.name }}</h1>
+      {% if user and not banned %}<a class="btn" href="{{ sf_path(sf) }}/new">New thread</a>{% endif %}
+    </div>
+    {% if banned %}<div class="flash error">You are banned from this subforum.</div>{% endif %}
+    {% if threads %}
+      <ul class="threads">{% for t in threads %}{{ thread_row(t) }}{% endfor %}</ul>
+      {{ pager(page, pages, sf_path(sf)) }}
+    {% else %}
+      <p class="empty">No threads yet.{% if not sf.local %} Follow this subforum to receive new threads from {{ sf.domain }}.{% endif %}</p>
+    {% endif %}
+  </section>
+  <aside class="secondary">
+    <div class="box">
+      <div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>
+      {% if sf.description %}<div class="desc">{{ sf.description|safe }}</div>{% endif %}
+      <p class="meta">{{ followers }} subscriber{{ '' if followers == 1 else 's' }}{% if not sf.local %} on this server{% endif %}</p>
+      {% if not sf.local %}<p class="meta">Hosted on <a href="{{ sf.url or sf.ap_id }}" rel="nofollow noopener">{{ sf.domain }}</a></p>{% endif %}
+      {% if sf.posting_restricted_to_mods %}<p class="meta">Only moderators can start threads.</p>{% endif %}
+      {% if user %}
+        {% if sub %}
+          <form method="post" action="{{ sf_path(sf) }}/unsubscribe">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn secondary">{{ 'Unsubscribe' if sub.accepted else 'Cancel follow request (pending)' }}</button>
+          </form>
+        {% elif not banned %}
+          <form method="post" action="{{ sf_path(sf) }}/subscribe">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn">{{ 'Subscribe' if sf.local else 'Follow' }}</button>
+          </form>
+        {% endif %}
+        {% if not sf.local %}
+          <form method="post" action="{{ sf_path(sf) }}/refresh">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="link">Fetch recent threads</button>
+          </form>
+        {% endif %}
+      {% endif %}
+      {% if is_mod and sf.local %}<p><a href="{{ sf_path(sf) }}/mod">Moderation tools</a></p>{% endif %}
+    </div>
+    {% if mods %}
+    <div class="box">
+      <h3>Moderators</h3>
+      <ul class="plain">{% for m in mods %}<li>{{ author_link(m) }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

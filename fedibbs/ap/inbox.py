@@ -1,0 +1,587 @@
+"""Processing of incoming (already signature-verified) activities.
+
+Trust model (FEP-1b12):
+- Activities a remote user sends directly are trusted only for objects they author.
+- A remote Group we follow is authoritative for content inside it, so activities it
+  Announces (deletes, locks, pins, bans by its moderators) are applied. Content it
+  relays from a third host is re-fetched from that host before being stored.
+- Activities sent to one of *our* Groups are permission-checked and then Announced
+  to the Group's followers.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+from datetime import datetime, timezone
+
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .. import services, urls
+from ..content import excerpt, sanitize_html
+from ..db import SessionLocal
+from ..models import (
+    Post,
+    SeenActivity,
+    Subforum,
+    SubforumBan,
+    Subscription,
+    Thread,
+    User,
+    utcnow,
+)
+from . import as_list, id_of, outbound
+from .fetch import FetchError, fetch_json, find_actor, get_actor, get_user, host_of
+
+log = logging.getLogger("fedibbs.inbox")
+
+THREAD_TYPES = {"Page", "Article", "Question", "Video", "Event"}
+CONTENT_TYPES = THREAD_TYPES | {"Note"}
+MAX_REPLY_DEPTH = 8
+
+
+class InboxError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+# ---- helpers -----------------------------------------------------------------------
+
+
+def _parse_time(value) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return min(dt, utcnow())
+
+
+def _find_content(db: Session, ap_id: str | None) -> Thread | Post | None:
+    if not ap_id:
+        return None
+    return db.scalar(select(Thread).where(Thread.ap_id == ap_id)) or db.scalar(
+        select(Post).where(Post.ap_id == ap_id)
+    )
+
+
+def _subforum_of(item: Thread | Post) -> Subforum:
+    return item.subforum if isinstance(item, Thread) else item.thread.subforum
+
+
+def _has_local_subscribers(db: Session, sf: Subforum) -> bool:
+    return db.scalar(
+        select(Subscription.id).join(User, User.id == Subscription.user_id)
+        .where(Subscription.subforum_id == sf.id, User.local.is_(True)).limit(1)
+    ) is not None
+
+
+def _mark_seen(db: Session, ap_id: str | None) -> bool:
+    """Record an activity id. Returns False if it was already processed."""
+    if not ap_id:
+        return True
+    if db.scalar(select(SeenActivity.id).where(SeenActivity.ap_id == ap_id)) is not None:
+        return False
+    db.add(SeenActivity(ap_id=ap_id))
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        return False
+    return True
+
+
+def _object_html(obj: dict) -> str:
+    content = obj.get("content")
+    if not content and isinstance(obj.get("contentMap"), dict) and obj["contentMap"]:
+        content = next(iter(obj["contentMap"].values()))
+    html = sanitize_html(content or "")
+    # Link posts (Lemmy) carry the link as attachment/url.
+    links = []
+    for att in as_list(obj.get("attachment")):
+        if isinstance(att, dict) and att.get("type") in ("Link", "Document", "Image"):
+            href = att.get("href") or att.get("url")
+            if isinstance(href, str):
+                links.append(href)
+    if links:
+        html = "".join(
+            f'<p><a href="{sanitize_html(h)}" rel="nofollow noopener noreferrer">{sanitize_html(h)}</a></p>'
+            for h in links
+        ) + html
+        html = sanitize_html(html)
+    return html
+
+
+def _markdown_source(obj: dict) -> str | None:
+    src = obj.get("source")
+    if isinstance(src, dict) and src.get("mediaType") == "text/markdown" and isinstance(src.get("content"), str):
+        return src["content"]
+    return None
+
+
+def _target_group(db: Session, obj: dict, allow_fetch: bool) -> Subforum | None:
+    candidates = [id_of(x) for x in as_list(obj.get("audience"))]
+    candidates += [id_of(x) for x in as_list(obj.get("to")) + as_list(obj.get("cc"))]
+    candidates = [c for c in candidates if c]
+    for c in candidates:
+        sf = db.scalar(select(Subforum).where(Subforum.ap_id == c))
+        if sf is not None:
+            return sf
+    if allow_fetch:
+        for c in [id_of(x) for x in as_list(obj.get("audience"))]:
+            if not c:
+                continue
+            try:
+                actor = get_actor(db, c)
+            except FetchError:
+                continue
+            if isinstance(actor, Subforum):
+                return actor
+    return None
+
+
+# ---- storing remote content -------------------------------------------------------------
+
+
+def _resolve_parent(db: Session, url: str, depth: int, allow_fetch: bool) -> Thread | Post | None:
+    found = _find_content(db, url)
+    if found is not None or not allow_fetch or depth >= MAX_REPLY_DEPTH:
+        return found
+    try:
+        data = fetch_json(db, url)
+        author = get_user(db, id_of(data.get("attributedTo")) or "")
+    except FetchError as e:
+        log.info("could not fetch parent %s: %s", url, e)
+        return None
+    return store_object(db, data, author, None, depth=depth + 1, allow_fetch=allow_fetch)
+
+
+def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, depth: int = 0,
+                 allow_fetch: bool = True, check_permissions: bool = False,
+                 trusted_group: bool = False) -> Thread | Post | None:
+    """Create or update a Thread/Post from a remote Page/Note.
+
+    `sf` (when given) is the subforum the object must belong to.
+    `check_permissions` enforces bans/locks (used for content sent to our own subforums).
+    `trusted_group` lets moderator-controlled fields (pinned, locked) be set.
+    """
+    kind = obj.get("type")
+    ap_id = obj.get("id")
+    if kind not in CONTENT_TYPES or not isinstance(ap_id, str):
+        return None
+    if urls.is_local(ap_id):
+        return _find_content(db, ap_id)
+    if host_of(ap_id) != host_of(author.ap_id):
+        raise InboxError("object and author are on different hosts", 403)
+    if author.is_suspended:
+        return None
+
+    html = _object_html(obj)
+    source = _markdown_source(obj)
+    published = _parse_time(obj.get("published")) or utcnow()
+    updated = _parse_time(obj.get("updated"))
+    in_reply_to = id_of(obj.get("inReplyTo"))
+
+    if kind in THREAD_TYPES or not in_reply_to:
+        target = sf or _target_group(db, obj, allow_fetch)
+        if target is None:
+            return None
+        if sf is not None and _target_group(db, obj, False) not in (None, sf):
+            raise InboxError("object addressed to a different subforum", 400)
+        thread = db.scalar(select(Thread).where(Thread.ap_id == ap_id))
+        if thread is not None:
+            if thread.author_id != author.id:
+                raise InboxError("cannot change the author of an existing thread", 403)
+            if thread.deleted:
+                return thread
+        else:
+            if check_permissions:
+                try:
+                    services.check_can_post_thread(db, author, target)
+                except services.ServiceError as e:
+                    raise InboxError(e.message, 403)
+            thread = Thread(ap_id=ap_id, subforum_id=target.id, author_id=author.id, local=False,
+                            created_at=published, last_activity_at=published, title="")
+            db.add(thread)
+        title = obj.get("name") if isinstance(obj.get("name"), str) else ""
+        thread.title = (title or excerpt(html, 80) or "(untitled)")[:300]
+        thread.content_html = html
+        thread.source = source
+        thread.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
+        thread.updated_at = updated
+        if trusted_group:
+            if "commentsEnabled" in obj:
+                thread.locked = obj.get("commentsEnabled") is False
+            if "stickied" in obj:
+                thread.pinned = bool(obj.get("stickied"))
+        db.flush()
+        return thread
+
+    parent = _resolve_parent(db, in_reply_to, depth, allow_fetch)
+    if parent is None:
+        return None
+    thread = parent if isinstance(parent, Thread) else parent.thread
+    if sf is not None and thread.subforum_id != sf.id:
+        raise InboxError("reply belongs to a different subforum", 400)
+    post = db.scalar(select(Post).where(Post.ap_id == ap_id))
+    if post is not None:
+        if post.author_id != author.id:
+            raise InboxError("cannot change the author of an existing post", 403)
+        if post.deleted:
+            return post
+    else:
+        if check_permissions:
+            try:
+                services.check_can_reply(db, author, thread)
+            except services.ServiceError as e:
+                raise InboxError(e.message, 403)
+        post = Post(ap_id=ap_id, thread_id=thread.id, author_id=author.id, local=False,
+                    parent_id=parent.id if isinstance(parent, Post) else None, created_at=published)
+        db.add(post)
+        thread.reply_count += 1
+        thread.last_activity_at = max(thread.last_activity_at, published)
+    post.content_html = html
+    post.source = source
+    post.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
+    post.updated_at = updated
+    db.flush()
+    return post
+
+
+# ---- entry point --------------------------------------------------------------------------
+
+
+def handle(db: Session, activity: dict, signer: User | Subforum) -> None:
+    actor_id = id_of(activity.get("actor"))
+    if actor_id != signer.ap_id:
+        raise InboxError("activity actor does not match signature", 401)
+    if isinstance(signer, User) and signer.is_suspended:
+        return
+    if not _mark_seen(db, activity.get("id")):
+        return
+    kind = activity.get("type")
+    handler = {
+        "Follow": _on_follow,
+        "Undo": _on_undo,
+        "Accept": _on_accept,
+        "Reject": _on_reject,
+        "Announce": _on_announce,
+        "Create": _on_create,
+        "Update": _on_update,
+        "Delete": _on_delete,
+    }.get(kind)
+    if handler is None:
+        log.debug("ignoring %s from %s", kind, actor_id)
+        db.commit()
+        return
+    handler(db, activity, signer)
+    db.commit()
+
+
+# ---- follows -------------------------------------------------------------------------------
+
+
+def _local_subforum(db: Session, ap_id: str | None) -> Subforum | None:
+    if not ap_id:
+        return None
+    return db.scalar(select(Subforum).where(Subforum.ap_id == ap_id, Subforum.local.is_(True)))
+
+
+def _on_follow(db: Session, act: dict, actor: User | Subforum) -> None:
+    sf = _local_subforum(db, id_of(act.get("object")))
+    if sf is None or not isinstance(actor, User):
+        return
+    if services.is_banned(db, actor, sf):
+        outbound.reject_follow(db, sf, actor, act)
+        return
+    sub = db.scalar(select(Subscription).where(Subscription.subforum_id == sf.id, Subscription.user_id == actor.id))
+    if sub is None:
+        sub = Subscription(subforum_id=sf.id, user_id=actor.id)
+        db.add(sub)
+    sub.accepted = True
+    sub.follow_ap_id = act.get("id")
+    db.flush()
+    outbound.accept_follow(db, sf, actor, act)
+
+
+def _on_undo(db: Session, act: dict, actor: User | Subforum) -> None:
+    inner = act.get("object")
+    inner_id = id_of(inner)
+    if isinstance(actor, Subforum):
+        return  # group-issued Undo only matters inside an Announce
+    if isinstance(inner, dict) and inner.get("type") == "Follow" or (
+        isinstance(inner, str) and db.scalar(select(Subscription).where(Subscription.follow_ap_id == inner))
+    ):
+        target = id_of(inner.get("object")) if isinstance(inner, dict) else None
+        q = select(Subscription).where(Subscription.user_id == actor.id)
+        if target:
+            sf = _local_subforum(db, target)
+            if sf is None:
+                return
+            q = q.where(Subscription.subforum_id == sf.id)
+        else:
+            q = q.where(Subscription.follow_ap_id == inner_id)
+        for sub in db.scalars(q).all():
+            db.delete(sub)
+        return
+    if isinstance(inner, dict) and inner.get("type") == "Delete":
+        item = _find_content(db, id_of(inner.get("object")))
+        if item is not None and item.author_id == actor.id:
+            item.deleted = False
+            sf = _subforum_of(item)
+            if sf.local:
+                outbound.announce(db, sf, act)
+
+
+def _find_subscription_for(db: Session, group: Subforum, follow) -> Subscription | None:
+    follow_id = id_of(follow)
+    if follow_id:
+        sub = db.scalar(select(Subscription).where(Subscription.subforum_id == group.id,
+                                                   Subscription.follow_ap_id == follow_id))
+        if sub is not None:
+            return sub
+    if isinstance(follow, dict):
+        follower = find_actor(db, id_of(follow.get("actor")) or "")
+        if isinstance(follower, User) and follower.local:
+            return db.scalar(select(Subscription).where(Subscription.subforum_id == group.id,
+                                                        Subscription.user_id == follower.id))
+    return None
+
+
+def _on_accept(db: Session, act: dict, actor: User | Subforum) -> None:
+    if not isinstance(actor, Subforum) or actor.local:
+        return
+    sub = _find_subscription_for(db, actor, act.get("object"))
+    if sub is None:
+        return
+    first = not sub.accepted
+    sub.accepted = True
+    db.flush()
+    if first:
+        start_backfill(actor.id)
+
+
+def _on_reject(db: Session, act: dict, actor: User | Subforum) -> None:
+    if not isinstance(actor, Subforum) or actor.local:
+        return
+    sub = _find_subscription_for(db, actor, act.get("object"))
+    if sub is not None:
+        db.delete(sub)
+
+
+# ---- content sent directly ---------------------------------------------------------------
+
+
+def _object_from(db: Session, act: dict) -> dict | None:
+    obj = act.get("object")
+    if isinstance(obj, str):
+        try:
+            obj = fetch_json(db, obj)
+        except FetchError:
+            return None
+    return obj if isinstance(obj, dict) else None
+
+
+def _on_create(db: Session, act: dict, actor: User | Subforum) -> None:
+    if not isinstance(actor, User):
+        return
+    obj = _object_from(db, act)
+    if obj is None or id_of(obj.get("attributedTo")) != actor.ap_id:
+        return
+    # Only accept direct content for our own subforums, or for threads we already have.
+    target = _target_group(db, obj, allow_fetch=False)
+    local_target = target is not None and target.local
+    item = store_object(db, obj, actor, target if local_target else None,
+                        allow_fetch=local_target, check_permissions=local_target)
+    if item is not None:
+        sf = _subforum_of(item)
+        if sf.local:
+            outbound.announce(db, sf, act)
+
+
+def _on_update(db: Session, act: dict, actor: User | Subforum) -> None:
+    obj = _object_from(db, act)
+    if obj is None:
+        return
+    if isinstance(actor, Subforum) or obj.get("type") in ("Person", "Group", "Service", "Application"):
+        if obj.get("id") == actor.ap_id:
+            get_actor(db, actor.ap_id, refresh=True)
+        return
+    if id_of(obj.get("attributedTo")) != actor.ap_id:
+        return
+    existing = _find_content(db, obj.get("id"))
+    if existing is None:
+        return  # we don't create content from Updates of things we never saw
+    item = store_object(db, obj, actor, _subforum_of(existing), allow_fetch=False)
+    if item is not None and _subforum_of(item).local:
+        outbound.announce(db, _subforum_of(item), act)
+
+
+def _delete_actor(db: Session, user: User) -> None:
+    user.is_suspended = True
+    db.execute(update(Thread).where(Thread.author_id == user.id).values(deleted=True))
+    db.execute(update(Post).where(Post.author_id == user.id).values(deleted=True))
+
+
+def _on_delete(db: Session, act: dict, actor: User | Subforum) -> None:
+    target_id = id_of(act.get("object"))
+    if target_id == actor.ap_id and isinstance(actor, User):
+        _delete_actor(db, actor)
+        return
+    item = _find_content(db, target_id)
+    if item is None or not isinstance(actor, User) or item.author_id != actor.id:
+        return
+    item.deleted = True
+    sf = _subforum_of(item)
+    if sf.local:
+        outbound.announce(db, sf, act)
+
+
+# ---- activity relayed by a remote Group -------------------------------------------------
+
+
+def _on_announce(db: Session, act: dict, group: User | Subforum) -> None:
+    if not isinstance(group, Subforum) or group.local:
+        return  # we only process Announces from remote groups (not boosts by users)
+    if not _has_local_subscribers(db, group):
+        return
+    inner = act.get("object")
+    if isinstance(inner, str):
+        # Could be an Announce of a bare object (Mastodon-style boost) or an activity id.
+        try:
+            inner = fetch_json(db, inner)
+        except FetchError:
+            return
+    if not isinstance(inner, dict):
+        return
+    if inner.get("type") in CONTENT_TYPES:
+        inner = {"type": "Create", "id": None, "actor": id_of(inner.get("attributedTo")), "object": inner}
+    elif inner.get("id") and not _mark_seen(db, inner["id"]):
+        return
+    _apply_group_activity(db, inner, group)
+
+
+def _apply_group_activity(db: Session, inner: dict, group: Subforum) -> None:
+    kind = inner.get("type")
+    obj = inner.get("object")
+
+    if kind in ("Create", "Update"):
+        if urls.is_local(id_of(obj)):
+            return  # our own content echoed back; we are authoritative for it
+        if isinstance(obj, str) or (isinstance(obj, dict) and host_of(obj.get("id")) != host_of(group.ap_id)):
+            # Relayed from a third host: fetch the authoritative copy.
+            try:
+                obj = fetch_json(db, id_of(obj) or "")
+            except FetchError:
+                return
+        if not isinstance(obj, dict):
+            return
+        if obj.get("type") == "Group" and obj.get("id") == group.ap_id:
+            get_actor(db, group.ap_id, refresh=True)
+            return
+        author_id = id_of(obj.get("attributedTo"))
+        if not author_id:
+            return
+        try:
+            author = get_user(db, author_id)
+        except FetchError:
+            return
+        if kind == "Update" and _find_content(db, obj.get("id")) is None:
+            return
+        try:
+            store_object(db, obj, author, group, trusted_group=True)
+        except InboxError as e:
+            log.info("rejected relayed object from %s: %s", group.ap_id, e)
+        return
+
+    if kind in ("Delete", "Undo") and not (kind == "Undo" and not isinstance(obj, dict)):
+        target = obj if kind == "Delete" else obj.get("object") if isinstance(obj, dict) else None
+        undo_kind = obj.get("type") if kind == "Undo" and isinstance(obj, dict) else None
+        if kind == "Undo" and undo_kind == "Lock":
+            item = _find_content(db, id_of(target))
+            if isinstance(item, Thread) and item.subforum_id == group.id:
+                item.locked = False
+            return
+        if kind == "Undo" and undo_kind == "Block":
+            _apply_ban(db, group, obj, ban=False)
+            return
+        if kind == "Undo" and undo_kind != "Delete":
+            return
+        item = _find_content(db, id_of(target))
+        if item is not None and _subforum_of(item).id == group.id:
+            item.deleted = kind == "Delete"
+        return
+
+    if kind == "Lock":
+        item = _find_content(db, id_of(obj))
+        if isinstance(item, Thread) and item.subforum_id == group.id:
+            item.locked = True
+        return
+
+    if kind in ("Add", "Remove"):
+        target = id_of(inner.get("target")) or ""
+        if target.endswith("/featured") or target.endswith("/stickied"):
+            item = _find_content(db, id_of(obj))
+            if isinstance(item, Thread) and item.subforum_id == group.id:
+                item.pinned = kind == "Add"
+        return
+
+    if kind == "Block":
+        _apply_ban(db, group, inner, ban=True)
+
+
+def _apply_ban(db: Session, group: Subforum, block: dict, ban: bool) -> None:
+    target = find_actor(db, id_of(block.get("object")) or "")
+    if not isinstance(target, User):
+        return
+    existing = db.scalar(select(SubforumBan).where(SubforumBan.subforum_id == group.id,
+                                                   SubforumBan.user_id == target.id))
+    if ban and existing is None:
+        db.add(SubforumBan(subforum_id=group.id, user_id=target.id,
+                           reason=block.get("summary") if isinstance(block.get("summary"), str) else None))
+    elif not ban and existing is not None:
+        db.delete(existing)
+
+
+# ---- backfill -------------------------------------------------------------------------------
+
+
+def backfill(subforum_id: int, limit: int = 20) -> int:
+    """Pull recent threads from a remote Group's outbox. Returns threads stored."""
+    stored = 0
+    with SessionLocal() as db:
+        sf = db.get(Subforum, subforum_id)
+        if sf is None or sf.local or not sf.outbox_url:
+            return 0
+        try:
+            outbox = fetch_json(db, sf.outbox_url)
+            page = outbox
+            if "orderedItems" not in outbox and "items" not in outbox and outbox.get("first"):
+                first = outbox["first"]
+                page = first if isinstance(first, dict) else fetch_json(db, first)
+        except FetchError as e:
+            log.info("backfill of %s failed: %s", sf.ap_id, e)
+            return 0
+        items = (page.get("orderedItems") or page.get("items") or [])[:limit]
+        for item in items:
+            try:
+                if isinstance(item, dict) and item.get("type") == "Announce":
+                    item = item.get("object")
+                if isinstance(item, dict) and item.get("type") == "Create":
+                    _apply_group_activity(db, item, sf)
+                    db.commit()
+                    stored += 1
+            except Exception as e:  # one bad item shouldn't stop the rest
+                db.rollback()
+                log.info("backfill item failed: %s", e)
+    return stored
+
+
+def start_backfill(subforum_id: int) -> None:
+    threading.Thread(target=backfill, args=(subforum_id,), daemon=True, name="fedibbs-backfill").start()
