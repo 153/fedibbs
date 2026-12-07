@@ -93,6 +93,21 @@ Run a **single** server process. The delivery worker and SQLite assume one proce
 
 Other commands: `python -m fedibbs init-db`, `python -m fedibbs make-admin <username>`.
 
+### Moving to a new address
+
+Users, subforums and posts store the address they were created under (`base_url`), so data made
+while testing on `http://localhost:8000` keeps showing `@localhost:8000` after you set a real
+`base_url`. To move it: stop the server, set the new `base_url` in `config.toml`, then run, from the
+directory you run the server from:
+
+```
+python -m fedibbs change-url http://localhost:8000 --dry-run   # show what would change
+python -m fedibbs change-url http://localhost:8000             # back up the database, then rewrite it
+```
+
+Only do this for an address no other server has seen. Servers that already federated with the old
+address keep their copies under it.
+
 ## Tests
 
 ```powershell

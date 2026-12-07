@@ -503,3 +503,55 @@ def test_recent_activity_shows_only_local_subforums(make_client):
     home = c.get("/").text
     assert "Local news thread" in home
     assert "Remote news thread" not in home
+
+
+def test_change_url_rewrites_old_address():
+    from sqlalchemy import select
+    from fedibbs.db import SessionLocal, init_db
+    from fedibbs.maintenance import MaintenanceError, change_url
+    from fedibbs.models import Subforum, Thread, User
+
+    init_db()
+    old = "http://oldhost:8000"
+    with SessionLocal() as db:
+        u = User(username="olduser", domain="oldhost:8000", local=True, ap_id=f"{old}/u/olduser",
+                 url=f"{old}/u/olduser", inbox=f"{old}/u/olduser/inbox", shared_inbox=f"{old}/inbox")
+        sf = Subforum(name="oldgeneral", domain="oldhost:8000", local=True, ap_id=f"{old}/f/oldgeneral",
+                      url=f"{old}/f/oldgeneral", inbox=f"{old}/f/oldgeneral/inbox",
+                      followers_url=f"{old}/f/oldgeneral/followers", title="Old")
+        far = User(username="stranger", domain="far.example", local=False, ap_id="https://far.example/u/stranger")
+        db.add_all([u, sf, far])
+        db.flush()
+        t = Thread(subforum_id=sf.id, author_id=u.id, local=True, title="Old thread", ap_id=f"{old}/t/9001",
+                   content_html=f'<p><a href="{old}/u/olduser" class="mention">@olduser</a> '
+                                f'and <a href="http://oldhost:80001/x">not ours</a></p>')
+        db.add(t)
+        db.commit()
+        ids = (u.id, sf.id, t.id, far.id)
+
+    # Dry run reports but changes nothing.
+    preview = change_url(old, dry_run=True)
+    assert preview["subforums.domain"] == 1 and preview["users.domain"] == 1
+    with SessionLocal() as db:
+        assert db.get(Subforum, ids[1]).domain == "oldhost:8000"
+
+    change_url(old)
+    with SessionLocal() as db:
+        u, sf, t, far = db.get(User, ids[0]), db.get(Subforum, ids[1]), db.get(Thread, ids[2]), db.get(User, ids[3])
+        assert sf.domain == "testserver" and sf.ap_id == "http://testserver/f/oldgeneral"
+        assert sf.followers_url == "http://testserver/f/oldgeneral/followers"
+        assert u.domain == "testserver" and u.inbox == "http://testserver/u/olduser/inbox"
+        assert u.shared_inbox == "http://testserver/inbox"
+        assert t.ap_id == "http://testserver/t/9001"
+        assert 'href="http://testserver/u/olduser"' in t.content_html
+        assert "http://oldhost:80001/x" in t.content_html          # a different address is left alone
+        assert far.ap_id == "https://far.example/u/stranger"       # remote users untouched
+
+    # Running it again finds nothing; bad input is refused.
+    assert change_url(old) == {}
+    for bad in ("not a url", "http://testserver", "http://oldhost:8000/some/path"):
+        try:
+            change_url(bad)
+            raise AssertionError(f"accepted {bad!r}")
+        except MaintenanceError:
+            pass
