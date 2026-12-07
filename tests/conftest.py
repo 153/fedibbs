@@ -9,6 +9,7 @@ os.environ["FEDIBBS_DB"] = os.path.join(_tmp, "test.db")
 os.environ["FEDIBBS_BASE_URL"] = "http://testserver"
 os.environ["FEDIBBS_DELIVERY"] = "0"
 os.environ["FEDIBBS_SECRET"] = "test-secret"
+os.environ["FEDIBBS_CAPTCHA"] = "0"  # tests that need it turn it back on
 
 import pytest  # noqa: E402
 

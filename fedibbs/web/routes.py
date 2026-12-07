@@ -154,21 +154,48 @@ def search(request: Request, q: str = "", db: Session = Depends(get_db),
 # ---- auth ------------------------------------------------------------------------------
 
 
+def _register_page(request: Request, user: User | None, status_code: int = 200, **ctx):
+    """The sign-up form, with a fresh captcha (when enabled) tied to this visitor's session."""
+    captcha_id = None
+    if settings.captcha:
+        from .. import captcha
+        captcha_id = captcha.new_challenge()
+        request.session["captcha"] = captcha_id
+    return render(request, "auth.html", user, mode="register", captcha_id=captcha_id,
+                  status_code=status_code, **ctx)
+
+
 @router.get("/register")
 def register_form(request: Request, user: User | None = Depends(current_user)):
-    return render(request, "auth.html", user, mode="register")
+    return _register_page(request, user)
+
+
+@router.get("/captcha/{captcha_id}.png")
+def captcha_image(captcha_id: str):
+    from .. import captcha
+    png = captcha.image_png(captcha_id)
+    if png is None:
+        raise HTTPException(404, "That captcha has expired. Reload the sign-up page.")
+    return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/register", dependencies=[Depends(verify_csrf)])
 def register(request: Request, username: str = Form(...), password: str = Form(...),
-             display_name: str = Form(""), db: Session = Depends(get_db)):
+             display_name: str = Form(""), captcha_answer: str = Form("", alias="captcha"),
+             db: Session = Depends(get_db)):
     if not settings.open_signups:
         raise HTTPException(403, "Registration is closed.")
+    if settings.captcha:
+        from .. import captcha
+        # Each challenge can be tried once: a wrong answer gets a new image.
+        if not captcha.check(request.session.pop("captcha", None), captcha_answer):
+            flash(request, "The characters didn't match the image. Please try the new one.", "error")
+            return _register_page(request, None, status_code=400, username=username, display_name=display_name)
     try:
         new = services.register(db, username, password, display_name)
     except ServiceError as e:
         flash(request, e.message, "error")
-        return render(request, "auth.html", None, mode="register", status_code=400, username=username)
+        return _register_page(request, None, status_code=400, username=username, display_name=display_name)
     request.session["uid"] = new.id
     flash(request, f"Welcome, {new.username}!" + (" You are the instance admin." if new.is_admin else ""))
     return redirect("/")

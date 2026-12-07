@@ -223,3 +223,11 @@ a.mention { font-weight: 600; }
 fieldset.plain { border: 0; padding: 0; margin: 0 0 6px; }
 fieldset.plain legend { font-weight: 500; margin-bottom: 4px; }
 fieldset.plain label.check { margin: 4px 0; }
+
+/* sign-up captcha */
+.captcha { margin: 10px 0 14px; }
+.captcha label { margin-bottom: 6px; }
+.captcha img { display: block; max-width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line);
+  margin-bottom: 6px; background: #eee; }
+.captcha input { max-width: 260px; text-transform: uppercase; letter-spacing: .15em; font-family: ui-monospace, monospace; }
+.captcha .hint { margin-top: 6px; }

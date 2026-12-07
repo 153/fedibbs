@@ -18,6 +18,7 @@ base_url = "http://localhost:8000"
 name = "fedibbs"          # instance name shown on the site
 db = "fedibbs.db"         # SQLite database file
 open_signups = true       # false closes registration
+captcha = true            # sign-up asks people to type the characters from an image (blocks most bots)
 
 # Set true when running behind a reverse proxy (Caddy, nginx) that sends X-Forwarded-* headers.
 proxy_headers = false

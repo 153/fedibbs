@@ -555,3 +555,64 @@ def test_change_url_rewrites_old_address():
             raise AssertionError(f"accepted {bad!r}")
         except MaintenanceError:
             pass
+
+
+def test_signup_captcha(make_client, monkeypatch):
+    from fedibbs import captcha
+    from fedibbs.config import settings
+    monkeypatch.setattr(settings, "captcha", True)
+
+    c = make_client()
+
+    def form():
+        page = c.get("/register").text
+        cid = re.search(r'src="/captcha/([^"]+)\.png"', page).group(1)
+        return csrf_of(page), cid, captcha._pending[cid][0]
+
+    tok, cid, answer = form()
+    img = c.get(f"/captcha/{cid}.png")
+    assert img.status_code == 200 and img.headers["content-type"] == "image/png"
+    assert img.headers["cache-control"] == "no-store"
+    assert answer not in c.cookies.get("fedibbs_session", "")      # the answer never goes to the browser
+
+    data = {"username": "captchauser", "password": "password123", "csrf": tok}
+
+    # Missing or wrong answers are refused, and that challenge is used up.
+    r = c.post("/register", data={**data, "captcha": "WRONG"})
+    assert r.status_code == 400 and "match the image" in r.text and 'value="captchauser"' in r.text
+    assert c.get(f"/captcha/{cid}.png").status_code == 404
+    tok, cid, answer = form()
+    r = c.post("/register", data={**data, "csrf": tok})
+    assert r.status_code == 400
+
+    # Right answer (any case, stray spaces) signs you up.
+    tok, cid, answer = form()
+    r = c.post("/register", data={**data, "csrf": tok, "captcha": f" {answer.lower()} "})
+    assert r.status_code == 303
+    assert "Welcome, captchauser" in c.get("/").text
+
+    # A solved challenge can't be replayed for another account.
+    other = make_client()
+    tok2 = csrf_of(other.get("/register").text)
+    other.cookies.set("fedibbs_session", c.cookies.get("fedibbs_session"))
+    r = other.post("/register", data={"username": "replayer", "password": "password123",
+                                      "csrf": tok2, "captcha": answer})
+    assert r.status_code in (400, 403)
+
+
+def test_captcha_expiry_and_limits(monkeypatch):
+    from fedibbs import captcha
+    cid = captcha.new_challenge()
+    answer = captcha._pending[cid][0]
+    assert set(answer) <= set(captcha.ALPHABET) and len(answer) == captcha.LENGTH
+    assert not set(answer) & set("01ILOQ8B")
+    t = captcha.time.monotonic()
+    monkeypatch.setattr(captcha.time, "monotonic", lambda: t + captcha.TTL_SECONDS + 1)
+    assert captcha.image_png(cid) is None
+    assert not captcha.check(cid, answer)                        # expired
+    monkeypatch.undo()
+
+    monkeypatch.setattr(captcha, "MAX_PENDING", 10)
+    ids = [captcha.new_challenge() for _ in range(25)]
+    assert len(captcha._pending) <= 10 and ids[-1] in captcha._pending and ids[0] not in captcha._pending
+    assert not captcha.check(None, "x") and not captcha.check("nope", "x")

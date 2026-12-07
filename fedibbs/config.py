@@ -16,6 +16,7 @@ delivery             FEDIBBS_DELIVERY        true (default) to run the backgroun
 host                 FEDIBBS_HOST            Address `serve` listens on (default 127.0.0.1; 0.0.0.0 = all interfaces)
 port                 FEDIBBS_PORT            Port `serve` listens on (default 8000)
 proxy_headers        FEDIBBS_PROXY_HEADERS   true to trust X-Forwarded-* from a reverse proxy
+captcha              FEDIBBS_CAPTCHA         true (default) to require an image captcha on sign-up
 """
 
 from __future__ import annotations
@@ -69,6 +70,7 @@ class Settings:
     host: str = field(default_factory=lambda: str(_get("host", "127.0.0.1")))
     port: int = field(default_factory=lambda: int(_get("port", 8000)))
     proxy_headers: bool = field(default_factory=lambda: _flag("proxy_headers", False))
+    captcha: bool = field(default_factory=lambda: _flag("captcha", True))
 
     @property
     def domain(self) -> str:

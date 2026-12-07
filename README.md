@@ -67,6 +67,7 @@ it holds your secret.
 | `db` | `fedibbs.db` | SQLite file |
 | `name` | `fedibbs` | Instance name |
 | `open_signups` | `true` | `false` closes registration |
+| `captcha` | `true` | Sign-up asks for the characters in a distorted image (built in; no outside service) |
 | `proxy_headers` | `false` | Trust `X-Forwarded-*` from a reverse proxy |
 | `allow_private` | `false` | `true` allows HTTP and private/loopback addresses for federation (local testing only) |
 | `delivery` | `true` | Run the outgoing delivery worker in-process |
