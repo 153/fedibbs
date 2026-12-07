@@ -4,6 +4,7 @@ import tempfile
 
 # Configure before fedibbs is imported anywhere.
 _tmp = tempfile.mkdtemp(prefix="fedibbs-test-")
+os.environ["FEDIBBS_CONFIG"] = os.path.join(_tmp, "no-config.toml")  # ignore any real config.toml
 os.environ["FEDIBBS_DB"] = os.path.join(_tmp, "test.db")
 os.environ["FEDIBBS_BASE_URL"] = "http://testserver"
 os.environ["FEDIBBS_DELIVERY"] = "0"

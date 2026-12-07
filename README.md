@@ -52,27 +52,42 @@ python -m venv .venv
 
 Open http://localhost:8000 and register. The first account becomes the admin.
 
-### Configuration (environment variables)
+### Configuration
 
-| Variable | Default | Meaning |
+Copy `config.example.toml` to `config.toml` in the directory you run fedibbs from, and edit it.
+Everything is optional; missing keys use the defaults below. `config.toml` is git-ignored because
+it holds your secret.
+
+| Key | Default | Meaning |
 |---|---|---|
-| `FEDIBBS_BASE_URL` | `http://localhost:8000` | Public URL. **Federation requires a real HTTPS domain.** Don't change it after federating. |
-| `FEDIBBS_SECRET` | random per start | Cookie-signing secret. **Set it in production**, or every restart logs everyone out. |
-| `FEDIBBS_DB` | `fedibbs.db` | SQLite file |
-| `FEDIBBS_NAME` | `fedibbs` | Instance name |
-| `FEDIBBS_OPEN_SIGNUPS` | `1` | `0` closes registration |
-| `FEDIBBS_ALLOW_PRIVATE` | `0` | `1` allows HTTP and private/loopback addresses for federation (local testing only) |
-| `FEDIBBS_DELIVERY` | `1` | Run the outgoing delivery worker in-process |
+| `host` | `127.0.0.1` | Listen address. `0.0.0.0` listens on all interfaces (e.g. to test from another machine). |
+| `port` | `8000` | Listen port |
+| `base_url` | `http://localhost:8000` | Public URL. **Federation requires a real HTTPS domain.** Don't change it after federating. |
+| `secret` | random per start | Cookie-signing secret. **Set it in production**, or every restart logs everyone out. |
+| `db` | `fedibbs.db` | SQLite file |
+| `name` | `fedibbs` | Instance name |
+| `open_signups` | `true` | `false` closes registration |
+| `proxy_headers` | `false` | Trust `X-Forwarded-*` from a reverse proxy |
+| `allow_private` | `false` | `true` allows HTTP and private/loopback addresses for federation (local testing only) |
+| `delivery` | `true` | Run the outgoing delivery worker in-process |
+
+Each key can also be set with an environment variable named `FEDIBBS_<KEY>` (e.g. `FEDIBBS_BASE_URL`),
+which overrides the file. `FEDIBBS_CONFIG` points at a config file somewhere else. The `serve`
+command's `--host`, `--port` and `--proxy-headers` flags override both.
 
 ### Production
 
-Put it behind a TLS-terminating reverse proxy (Caddy, nginx) on its own domain:
+Put it behind a TLS-terminating reverse proxy (Caddy, nginx) on its own domain, with this in `config.toml`:
 
-```powershell
-$env:FEDIBBS_BASE_URL = "https://forum.example.com"
-$env:FEDIBBS_SECRET = "<long random string>"
-python -m fedibbs serve --host 127.0.0.1 --port 8000 --proxy-headers
+```toml
+host = "127.0.0.1"
+port = 8000
+base_url = "https://forum.example.com"
+secret = "<long random string>"
+proxy_headers = true
 ```
+
+Then run `python -m fedibbs serve`.
 
 Run a **single** server process. The delivery worker and SQLite assume one process.
 
@@ -93,7 +108,7 @@ directions, posting a thread to a remote subforum, and federated lock, pin, dele
 ```
 fedibbs/
   app.py            FastAPI app, middleware, error pages
-  config.py         settings from environment
+  config.py         settings from config.toml / environment
   models.py         SQLAlchemy models (users, subforums, threads, posts, bans, deliveries, …)
   services.py       domain logic + permission checks (used by the web UI)
   content.py        Markdown rendering, HTML sanitizing

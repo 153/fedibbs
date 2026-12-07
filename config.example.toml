@@ -1,0 +1,29 @@
+# fedibbs configuration.
+# Copy this file to config.toml (in the directory you run fedibbs from) and edit it.
+# Any line you leave out or comment out uses the default shown.
+
+# Address the server listens on. 127.0.0.1 = this machine only; 0.0.0.0 = all network interfaces.
+host = "127.0.0.1"
+port = 8000
+
+# Public URL people (and other servers) use to reach this instance.
+# Links and ActivityPub IDs are built from it, so don't change it after you start federating.
+# Federation requires a real HTTPS domain.
+base_url = "http://localhost:8000"
+
+# Secret that signs login cookies. Set it to a long random string, or every restart logs everyone out.
+# Generate one with:  python -c "import secrets; print(secrets.token_hex(32))"
+# secret = ""
+
+name = "fedibbs"          # instance name shown on the site
+db = "fedibbs.db"         # SQLite database file
+open_signups = true       # false closes registration
+
+# Set true when running behind a reverse proxy (Caddy, nginx) that sends X-Forwarded-* headers.
+proxy_headers = false
+
+# Local testing only: allow federation over plain HTTP and to private/loopback addresses.
+allow_private = false
+
+# Run the outgoing-delivery worker inside the server process.
+delivery = true
