@@ -480,3 +480,26 @@ def test_timestamp_preference(make_client):
 
     c.post("/settings/display", data={"time_format": "relative", "csrf": tok})
     assert ">just now</time>" in c.get(f"/t/{tid}").text
+
+
+def test_recent_activity_shows_only_local_subforums(make_client):
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import Subforum, Thread, User
+
+    c = make_client()
+    tok = register(c, "homer")
+    c.post("/new-subforum", data={"name": "hometown", "title": "Hometown", "csrf": tok})
+    c.post("/f/hometown/new", data={"title": "Local news thread", "body": "x", "csrf": tok})
+    with SessionLocal() as db:
+        far = User(username="faraway", domain="away.example", local=False, ap_id="https://away.example/u/faraway")
+        sf = Subforum(name="abroad", domain="away.example", local=False, ap_id="https://away.example/c/abroad",
+                      title="Abroad")
+        db.add_all([far, sf])
+        db.flush()
+        db.add(Thread(subforum_id=sf.id, author_id=far.id, local=False, title="Remote news thread",
+                      ap_id="https://away.example/post/1"))
+        db.commit()
+
+    home = c.get("/").text
+    assert "Local news thread" in home
+    assert "Remote news thread" not in home

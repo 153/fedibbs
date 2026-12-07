@@ -112,8 +112,11 @@ def index(request: Request, db: Session = Depends(get_db), user: User | None = D
         subs = db.scalars(select(Subscription).where(Subscription.user_id == user.id)).all()
         subscribed_ids = {s.subforum_id for s in subs}
         remote = [s.subforum for s in subs if not s.subforum.local]
+    # Only this server's own subforums; followed remote subforums have their own pages.
     recent = db.scalars(
-        select(Thread).where(Thread.deleted.is_(False)).order_by(Thread.last_activity_at.desc()).limit(15)
+        select(Thread).join(Subforum, Subforum.id == Thread.subforum_id)
+        .where(Thread.deleted.is_(False), Subforum.local.is_(True))
+        .order_by(Thread.last_activity_at.desc()).limit(15)
     ).all()
     return render(request, "index.html", user, local=local, remote=remote, counts=counts,
                   subscribed_ids=subscribed_ids, recent=recent)
