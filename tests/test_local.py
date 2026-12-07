@@ -215,7 +215,7 @@ def test_live_preview(make_client):
     # Editors carry the preview hook; the script is allowed by the CSP.
     r = c.post("/new-subforum", data={"name": "previews", "title": "Previews", "csrf": tok})
     page = c.get("/f/previews/new")
-    assert 'data-preview="body-preview"' in page.text and "/static/preview.js" in page.text
+    assert 'data-preview="body-preview"' in page.text and "/static/site.js" in page.text
     assert "script-src 'self'" in page.headers["content-security-policy"]
 
 
@@ -282,3 +282,65 @@ def test_old_database_gets_new_columns(tmp_path):
         dbmod.engine.dispose()
         dbmod.engine = old_engine
     assert "avatar_url" in cols
+
+
+def test_markdown_and_bbcode_rendering():
+    from fedibbs.content import render
+    md = render("~~gone~~ ||secret||\n\n> @alice\n> hi", "markdown")
+    assert "<del>gone</del>" in md and '<span class="spoiler">secret</span>' in md
+    assert 'class="quote-author"><a href="/u/alice"' in md and "wrote:" in md
+    assert "<details" in render("::: spoiler Plot\nhidden\n:::", "markdown")
+
+    bb = render("[b]b[/b] [s]s[/s] [quote=bob]q[/quote] [spoiler=T]x[/spoiler] [url=javascript:x]y[/url]", "bbcode")
+    assert "<strong>b</strong>" in bb and "<del>s</del>" in bb
+    assert '<a href="/u/bob"' in bb and "<summary>T</summary>" in bb
+    assert "javascript" not in bb
+    assert "&lt;script&gt;" in render("<script>alert(1)</script>", "bbcode")
+    assert "<strong>" not in render("[code][b]x[/b][/code]", "bbcode")
+    assert render("[b]open", "bbcode") == "[b]open"
+
+
+def test_bbcode_posts_quotes_and_guide(make_client):
+    c = make_client()
+    tok = register(c, "bbuser")
+    c.post("/new-subforum", data={"name": "bb", "title": "BB", "csrf": tok})
+
+    r = c.post("/f/bb/new", data={"title": "T", "body": "[b]hello[/b] world", "format": "bbcode", "csrf": tok})
+    tid = _thread_id(r)
+    page = c.get(f"/t/{tid}").text
+    assert "<strong>hello</strong>" in page
+    # The last-used syntax is remembered.
+    assert 'value="bbcode" checked' in page
+
+    # Federation: BBCode posts don't claim a Markdown source.
+    obj = c.get(f"/t/{tid}", headers=AP).json()
+    assert "source" not in obj and "<strong>hello</strong>" in obj["content"]
+
+    # Quoting the OP in the same syntax reuses its source...
+    q = c.get(f"/t/{tid}/quote", params={"which": "op", "format": "bbcode"}).text
+    assert q == "[quote=bbuser]\n[b]hello[/b] world\n[/quote]\n\n"
+    # ...and in the other syntax quotes its plain text.
+    q = c.get(f"/t/{tid}/quote", params={"which": "op", "format": "markdown"}).text
+    assert q == "> @bbuser\n> hello world\n\n"
+    # Without JS, ?quote= pre-fills the reply box.
+    assert "[quote=bbuser]" in c.get(f"/t/{tid}", params={"quote": "op"}).text
+
+    r = c.post(f"/t/{tid}/reply",
+               data={"body": "> @bbuser\n> hi\n\nyes ~~no~~", "format": "markdown", "csrf": tok})
+    page = c.get(r.headers["location"]).text
+    assert "<del>no</del>" in page and "wrote:" in page
+    pid = int(re.search(r'data-quote="(\d+)"', page).group(1))
+    q = c.get(f"/t/{tid}/quote", params={"which": str(pid), "format": "markdown"}).text
+    assert q.startswith("> @bbuser\n> > @bbuser")
+    assert c.get(f"/t/{tid}/quote", params={"which": "99999"}).status_code == 404
+
+    # Edit keeps the post's own syntax selected.
+    assert 'value="bbcode" checked' in c.get(f"/t/{tid}/edit").text
+
+    # Preview honours the selected syntax.
+    r = c.post("/preview", data={"body": "[b]x[/b]", "format": "bbcode", "csrf": tok})
+    assert "<strong>x</strong>" in r.text
+
+    guide = c.get("/help/formatting")
+    assert guide.status_code == 200
+    assert 'id="markdown"' in guide.text and 'id="bbcode"' in guide.text and "<del>" in guide.text

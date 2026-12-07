@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import preview_box %}
+{% from "macros.html" import editor %}
 {% block title %}Edit · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <section class="card">
@@ -7,8 +7,8 @@
   <form method="post" action="{{ action }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if kind == 'thread' %}<label>Title <input name="title" required maxlength="300" value="{{ item.title }}"></label>{% endif %}
-    {{ preview_box("body-preview") }}
-    <label>Body (Markdown) <textarea name="body" rows="12" data-preview="body-preview">{{ item.source or '' }}</textarea></label>
+    <label for="body">Body</label>
+    {{ editor(item.source or '', item.source_format or 'markdown', rows=12) }}
     <button class="btn">Save</button>
   </form>
 </section>

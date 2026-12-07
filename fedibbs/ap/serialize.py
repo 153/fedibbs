@@ -104,7 +104,7 @@ def thread_object(thread: Thread) -> dict:
         "commentsEnabled": not thread.locked,
         "stickied": thread.pinned,
     }
-    if thread.source is not None:
+    if thread.source is not None and (thread.source_format or "markdown") == "markdown":
         obj["source"] = {"content": thread.source, "mediaType": "text/markdown"}
     if thread.updated_at:
         obj["updated"] = iso(thread.updated_at)
@@ -135,7 +135,7 @@ def post_object(post: Post) -> dict:
         "published": iso(post.created_at),
         "distinguished": False,
     }
-    if post.source is not None:
+    if post.source is not None and (post.source_format or "markdown") == "markdown":
         obj["source"] = {"content": post.source, "mediaType": "text/markdown"}
     if post.updated_at:
         obj["updated"] = iso(post.updated_at)

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import author_link, sf_link, pager, avatar, preview_box %}
+{% from "macros.html" import author_link, sf_link, pager, avatar, editor %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
 {% block content %}
 <div class="crumbs"><a href="/">Home</a> › {{ sf_link(sf) }}</div>
@@ -50,6 +50,7 @@
     <div class="content">{{ thread.content_html|safe }}</div>
     {% if user %}
     <div class="post-actions">
+      {% if can_reply and not thread.deleted %}<a class="quote-link" data-quote="op" href="/t/{{ thread.id }}?page={{ page }}&amp;quote=op#reply">Quote</a>{% endif %}
       {% if thread.author_id == user.id and thread.local and not thread.deleted %}<a href="/t/{{ thread.id }}/edit">Edit</a>{% endif %}
       {% if thread.author_id == user.id and not thread.deleted and not is_mod %}
         <form class="inline" method="post" action="/t/{{ thread.id }}/delete">
@@ -93,7 +94,8 @@
     {% endif %}
     {% if user and not p.deleted %}
     <div class="post-actions">
-      {% if can_reply %}<a href="/t/{{ thread.id }}?page={{ page }}&amp;reply_to={{ p.id }}#reply">Reply</a>{% endif %}
+      {% if can_reply %}<a href="/t/{{ thread.id }}?page={{ page }}&amp;reply_to={{ p.id }}#reply">Reply</a>
+        <a class="quote-link" data-quote="{{ p.id }}" href="/t/{{ thread.id }}?page={{ page }}&amp;quote={{ p.id }}#reply">Quote</a>{% endif %}
       {% if p.author_id == user.id and p.local %}<a href="/p/{{ p.id }}/edit">Edit</a>{% endif %}
       {% if p.author_id == user.id or (is_mod and sf.local) %}
         <form class="inline" method="post" action="/p/{{ p.id }}/delete">
@@ -119,11 +121,10 @@
 <section class="card" id="reply">
   {% set reply_to = request.query_params.get('reply_to') %}
   <h2>{% if reply_to %}Reply to post #{{ reply_to }}{% else %}Reply{% endif %}</h2>
-  <form method="post" action="/t/{{ thread.id }}/reply">
+  <form method="post" action="/t/{{ thread.id }}/reply" data-quote-url="/t/{{ thread.id }}/quote">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if reply_to and reply_to.isdigit() %}<input type="hidden" name="parent_id" value="{{ reply_to }}">{% endif %}
-    {{ preview_box("reply-preview") }}
-    <textarea name="body" rows="7" required placeholder="Write a reply (Markdown supported)" data-preview="reply-preview"></textarea>
+    {{ editor(quote_text, fmt, rows=8, required=True, placeholder="Write a reply", id="reply-body", autofocus=quote_text != "") }}
     <button class="btn">Post reply</button>
     {% if reply_to %}<a href="/t/{{ thread.id }}?page={{ page }}#reply">Reply to the thread instead</a>{% endif %}
   </form>

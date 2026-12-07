@@ -163,3 +163,40 @@ blockquote.quote { max-height: 9em; overflow: hidden; }
   color: var(--muted); margin-bottom: 4px; }
 .preview-body > :first-child { margin-top: 0; }
 .preview-body > :last-child { margin-bottom: 0; }
+
+/* editor: syntax switch */
+.editor { margin: 10px 0; }
+.editor-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  font-size: .85rem; color: var(--muted); margin-bottom: 4px; flex-wrap: wrap; }
+.fmt-toggle { display: inline-flex; gap: 14px; }
+.fmt-toggle label { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-weight: 500; cursor: pointer; }
+.fmt-toggle input { width: auto; margin: 0; }
+.editor + button, .editor + .btn { margin-top: 2px; }
+
+/* quotes with an author */
+.quote-author { display: block; font-size: .82rem; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+.quote-author a { color: inherit; }
+.content blockquote { color: var(--text); background: color-mix(in srgb, var(--tag) 35%, transparent); border-radius: 0 6px 6px 0; }
+.content blockquote > p:first-of-type { margin-top: 4px; }
+
+/* spoilers */
+.spoiler:not(details) { background: var(--text); color: transparent; border-radius: 3px; padding: 0 3px;
+  cursor: pointer; transition: color .15s, background .15s; }
+.spoiler:not(details) * { visibility: hidden; }
+.spoiler:not(details):hover, .spoiler.revealed { background: var(--tag); color: inherit; }
+.spoiler:not(details):hover *, .spoiler.revealed * { visibility: visible; }
+.content details { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; margin: 8px 0; }
+.content details > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.content details[open] > summary { margin-bottom: 4px; }
+
+/* formatting guide */
+.help table.syntax td { vertical-align: top; }
+.help td.what { width: 150px; color: var(--muted); font-size: .9rem; }
+.help pre.src { margin: 0; white-space: pre-wrap; font-size: .85rem; }
+.help td.content > :first-child { margin-top: 0; }
+.help td.content > :last-child { margin-bottom: 0; }
+@media (max-width: 640px) {
+  .help table.syntax thead { display: none; }
+  .help table.syntax td { display: block; border: 0; padding: 4px 10px; }
+  .help table.syntax tr { display: block; border-bottom: 1px solid var(--line); padding: 6px 0; }
+}

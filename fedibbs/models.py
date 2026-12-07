@@ -50,6 +50,7 @@ class User(Base):
     bio: Mapped[str | None] = mapped_column(Text)
     # Local users: "/avatars/<id>.png" (served from the avatars table). Remote users: their icon URL.
     avatar_url: Mapped[str | None] = mapped_column(String(2048))
+    post_format: Mapped[str | None] = mapped_column(String(16))  # last format used: markdown/bbcode
     public_key_pem: Mapped[str | None] = mapped_column(Text)
     private_key_pem: Mapped[str | None] = mapped_column(Text)
     password_hash: Mapped[str | None] = mapped_column(String(255))
@@ -163,6 +164,7 @@ class Thread(Base):
     title: Mapped[str] = mapped_column(String(300))
     content_html: Mapped[str] = mapped_column(Text, default="")
     source: Mapped[str | None] = mapped_column(Text)
+    source_format: Mapped[str | None] = mapped_column(String(16))  # "markdown" (None) or "bbcode"
     locked: Mapped[bool] = mapped_column(Boolean, default=False)
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -189,6 +191,7 @@ class Post(Base):
     url: Mapped[str | None] = mapped_column(String(2048))
     content_html: Mapped[str] = mapped_column(Text, default="")
     source: Mapped[str | None] = mapped_column(Text)
+    source_format: Mapped[str | None] = mapped_column(String(16))  # "markdown" (None) or "bbcode"
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)

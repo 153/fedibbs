@@ -40,6 +40,21 @@
   </div>
 {%- endmacro %}
 
+{% macro editor(value="", fmt="markdown", rows=7, required=False, placeholder="", id="body", autofocus=False) -%}
+  <div class="editor">
+    <div class="editor-bar">
+      <span class="fmt-toggle" role="radiogroup" aria-label="Formatting syntax">
+        <label><input type="radio" name="format" value="markdown"{% if fmt != 'bbcode' %} checked{% endif %}> Markdown</label>
+        <label><input type="radio" name="format" value="bbcode"{% if fmt == 'bbcode' %} checked{% endif %}> BBCode</label>
+      </span>
+      <a class="fmt-help" href="/help/formatting" target="_blank" rel="noopener">Formatting help</a>
+    </div>
+    {{ preview_box(id ~ "-preview") }}
+    <textarea id="{{ id }}" name="body" rows="{{ rows }}"{% if required %} required{% endif %}{% if autofocus %} autofocus{% endif %}
+      placeholder="{{ placeholder }}" data-preview="{{ id }}-preview">{{ value }}</textarea>
+  </div>
+{%- endmacro %}
+
 {% macro csrf_field(csrf) -%}<input type="hidden" name="csrf" value="{{ csrf }}">{%- endmacro %}
 
 {% macro pager(page, pages, base) -%}

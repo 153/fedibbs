@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from . import urls
 from .ap import outbound
 from .config import settings
-from .content import render_markdown
+from .content import normalize_format, render, render_markdown
 from .models import (
     InstanceBlock,
     ModLogEntry,
@@ -186,16 +186,19 @@ def update_subforum(db: Session, actor: User, sf: Subforum, title: str, descript
 # ---- threads & posts --------------------------------------------------------------
 
 
-def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str) -> Thread:
+def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str,
+                  fmt: str = "markdown") -> Thread:
     check_can_post_thread(db, author, sf)
     title = _clean_text(title, MAX_TITLE, "Title")
     body = _clean_text(body, MAX_BODY, "Body", required=False)
+    fmt = normalize_format(fmt)
     now = utcnow()
     thread = Thread(
         subforum_id=sf.id, author_id=author.id, local=True, title=title,
-        source=body, content_html=render_markdown(body) if body else "",
+        source=body, source_format=fmt, content_html=render(body, fmt),
         created_at=now, last_activity_at=now,
     )
+    author.post_format = fmt
     db.add(thread)
     db.flush()
     thread.ap_id = thread.url = urls.thread(thread.id)
@@ -205,15 +208,18 @@ def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str
     return thread
 
 
-def create_reply(db: Session, author: User, thread: Thread, body: str, parent: Post | None = None) -> Post:
+def create_reply(db: Session, author: User, thread: Thread, body: str, parent: Post | None = None,
+                 fmt: str = "markdown") -> Post:
     check_can_reply(db, author, thread)
     body = _clean_text(body, MAX_BODY, "Reply")
     if parent is not None and parent.thread_id != thread.id:
         raise ServiceError("Parent post is in a different thread.")
+    fmt = normalize_format(fmt)
     post = Post(
         thread_id=thread.id, author_id=author.id, parent_id=parent.id if parent else None,
-        local=True, source=body, content_html=render_markdown(body),
+        local=True, source=body, source_format=fmt, content_html=render(body, fmt),
     )
+    author.post_format = fmt
     db.add(post)
     db.flush()
     post.ap_id = post.url = urls.post(post.id)
@@ -225,7 +231,8 @@ def create_reply(db: Session, author: User, thread: Thread, body: str, parent: P
     return post
 
 
-def edit_thread(db: Session, actor: User, thread: Thread, title: str, body: str) -> None:
+def edit_thread(db: Session, actor: User, thread: Thread, title: str, body: str,
+                fmt: str = "markdown") -> None:
     if thread.author_id != actor.id or not thread.local:
         raise ServiceError("You can only edit your own threads.", 403)
     if thread.deleted:
@@ -233,21 +240,23 @@ def edit_thread(db: Session, actor: User, thread: Thread, title: str, body: str)
     thread.title = _clean_text(title, MAX_TITLE, "Title")
     body = _clean_text(body, MAX_BODY, "Body", required=False)
     thread.source = body
-    thread.content_html = render_markdown(body) if body else ""
+    thread.source_format = normalize_format(fmt)
+    thread.content_html = render(body, thread.source_format)
     thread.updated_at = utcnow()
     db.commit()
     outbound.thread_updated(db, thread, actor)
     db.commit()
 
 
-def edit_post(db: Session, actor: User, post: Post, body: str) -> None:
+def edit_post(db: Session, actor: User, post: Post, body: str, fmt: str = "markdown") -> None:
     if post.author_id != actor.id or not post.local:
         raise ServiceError("You can only edit your own posts.", 403)
     if post.deleted:
         raise ServiceError("Post was deleted.", 404)
     body = _clean_text(body, MAX_BODY, "Reply")
     post.source = body
-    post.content_html = render_markdown(body)
+    post.source_format = normalize_format(fmt)
+    post.content_html = render(body, post.source_format)
     post.updated_at = utcnow()
     db.commit()
     outbound.post_updated(db, post, actor)

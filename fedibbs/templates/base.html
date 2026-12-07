@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ settings.instance_name }}{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/preview.js" defer></script>
+  <script src="/static/site.js" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -38,7 +38,7 @@
   {% block content %}{% endblock %}
 </main>
 <footer class="wrap site-footer">
-  <span>{{ settings.domain }}</span> · <a href="/modlog">Moderation log</a> ·
+  <span>{{ settings.domain }}</span> · <a href="/modlog">Moderation log</a> · <a href="/help/formatting">Formatting help</a> ·
   <span>fedibbs {{ version }} · federated via ActivityPub</span>
 </footer>
 </body>

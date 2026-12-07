@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -278,18 +278,19 @@ def refresh_remote(request: Request, handle: str, db: Session = Depends(get_db),
 def new_thread_form(request: Request, handle: str, db: Session = Depends(get_db),
                     user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle)
-    return render(request, "thread_new.html", user, sf=sf)
+    return render(request, "thread_new.html", user, sf=sf, fmt=user.post_format or "markdown")
 
 
 @router.post("/f/{handle}/new", dependencies=[Depends(verify_csrf)])
 def new_thread(request: Request, handle: str, title: str = Form(""), body: str = Form(""),
-               db: Session = Depends(get_db), user: User = Depends(require_user)):
+               fmt: str = Form("markdown", alias="format"), db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle)
     try:
-        thread = services.create_thread(db, user, sf, title, body)
+        thread = services.create_thread(db, user, sf, title, body, fmt)
     except ServiceError as e:
         flash(request, e.message, "error")
-        return render(request, "thread_new.html", user, sf=sf, title=title, body=body, status_code=e.status)
+        return render(request, "thread_new.html", user, sf=sf, title=title, body=body, fmt=fmt,
+                      status_code=e.status)
     return redirect(f"/t/{thread.id}")
 
 
@@ -375,8 +376,8 @@ def mod_ban(request: Request, handle: str, target: str = Form(...), reason: str 
 
 
 @router.get("/t/{thread_id}")
-def thread_page(request: Request, thread_id: int, page: int = 1, db: Session = Depends(get_db),
-                user: User | None = Depends(current_user)):
+def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = "",
+                db: Session = Depends(get_db), user: User | None = Depends(current_user)):
     thread = get_thread_or_404(db, thread_id)
     if wants_activitypub(request.headers.get("accept")):
         return ap_views.thread_json(thread)
@@ -398,17 +399,53 @@ def thread_page(request: Request, thread_id: int, page: int = 1, db: Session = D
             can_reply = True
         except ServiceError as e:
             reply_block = e.message
+    fmt = (user.post_format if user else None) or "markdown"
+    quote_text = _quote_text(db, thread, quote, fmt) if can_reply and quote else ""
     return render(request, "thread.html", user, thread=thread, sf=sf, posts=posts, page=page, pages=pages,
-                  is_mod=is_mod, can_reply=can_reply, reply_block=reply_block)
+                  is_mod=is_mod, can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text)
+
+
+@router.get("/t/{thread_id}/quote")
+def quote_source(thread_id: int, which: str = "", fmt: str = Query("markdown", alias="format"),
+                 db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """Quote text for the reply box; used by the Quote buttons to add quotes without leaving the page."""
+    from ..content import normalize_format
+    thread = get_thread_or_404(db, thread_id)
+    text = _quote_text(db, thread, which, normalize_format(fmt))
+    if not text:
+        raise HTTPException(404, "Nothing to quote.")
+    return PlainTextResponse(text, headers={"Cache-Control": "no-store"})
+
+
+def _quote_text(db: Session, thread: Thread, which: str, fmt: str) -> str:
+    """Reply-box text quoting the opening post ("op") or a post id in this thread."""
+    from ..content import html_to_text, quote_for_reply
+    if which == "op":
+        item = thread
+    elif which.isdigit():
+        item = db.get(Post, int(which))
+        if item is None or item.thread_id != thread.id:
+            return ""
+    else:
+        return ""
+    if item.deleted:
+        return ""
+    # Reuse the author's own source when it's in the same syntax; otherwise quote the plain text.
+    if item.source is not None and (item.source_format or "markdown") == fmt:
+        body = item.source
+    else:
+        body = html_to_text(item.content_html)
+    author = item.author
+    return quote_for_reply(author.username if author.local else author.handle, body, fmt)
 
 
 @router.post("/t/{thread_id}/reply", dependencies=[Depends(verify_csrf)])
 def reply(request: Request, thread_id: int, body: str = Form(""), parent_id: int | None = Form(None),
-          db: Session = Depends(get_db), user: User = Depends(require_user)):
+          fmt: str = Form("markdown", alias="format"), db: Session = Depends(get_db), user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id)
     parent = db.get(Post, parent_id) if parent_id else None
     try:
-        post = services.create_reply(db, user, thread, body, parent)
+        post = services.create_reply(db, user, thread, body, parent, fmt)
     except ServiceError as e:
         flash(request, e.message, "error")
         return redirect(f"/t/{thread.id}")
@@ -428,9 +465,9 @@ def edit_thread_form(request: Request, thread_id: int, db: Session = Depends(get
 
 @router.post("/t/{thread_id}/edit", dependencies=[Depends(verify_csrf)])
 def edit_thread(request: Request, thread_id: int, title: str = Form(""), body: str = Form(""),
-                db: Session = Depends(get_db), user: User = Depends(require_user)):
+                fmt: str = Form("markdown", alias="format"), db: Session = Depends(get_db), user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id)
-    _try(request, services.edit_thread, db, user, thread, title, body)
+    _try(request, services.edit_thread, db, user, thread, title, body, fmt)
     return redirect(f"/t/{thread.id}")
 
 
@@ -482,10 +519,10 @@ def edit_post_form(request: Request, post_id: int, db: Session = Depends(get_db)
 
 
 @router.post("/p/{post_id}/edit", dependencies=[Depends(verify_csrf)])
-def edit_post(request: Request, post_id: int, body: str = Form(""), db: Session = Depends(get_db),
+def edit_post(request: Request, post_id: int, body: str = Form(""), fmt: str = Form("markdown", alias="format"), db: Session = Depends(get_db),
               user: User = Depends(require_user)):
     post = get_post_or_404(db, post_id)
-    _try(request, services.edit_post, db, user, post, body)
+    _try(request, services.edit_post, db, user, post, body, fmt)
     return redirect(f"/p/{post.id}")
 
 
@@ -557,11 +594,52 @@ def avatar_image(avatar_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/preview", dependencies=[Depends(verify_csrf)])
-def preview(body: str = Form(""), user: User = Depends(require_user)):
-    """Render a draft exactly as it will appear once posted (same Markdown + sanitizer)."""
-    from ..content import render_markdown
-    html = render_markdown(body[:services.MAX_BODY]) if body.strip() else ""
-    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+def preview(body: str = Form(""), fmt: str = Form("markdown", alias="format"), user: User = Depends(require_user)):
+    """Render a draft exactly as it will appear once posted (same renderer + sanitizer)."""
+    from ..content import render as render_source
+    return HTMLResponse(render_source(body[:services.MAX_BODY], fmt), headers={"Cache-Control": "no-store"})
+
+
+# Examples on the formatting guide; each is rendered by the real renderer so the guide can't drift.
+MARKDOWN_EXAMPLES = [
+    ("Bold, italic", "**bold** and *italic*"),
+    ("Strikethrough", "~~no longer true~~"),
+    ("Spoiler (inline)", "The killer is ||the butler||."),
+    ("Spoiler (block)", "::: spoiler Ending\nThey all **lived** happily ever after.\n:::"),
+    ("Link", "[fedibbs](https://example.com)"),
+    ("Image", "![a picture](/static/sample.svg)"),
+    ("Quote someone", "> @alice\n> I think we should meet on Friday."),
+    ("Plain quote", "> Just a quote, no name."),
+    ("Inline code", "Run `pip install -e .` first."),
+    ("Code block", "```\nprint(\"hello\")\n```"),
+    ("List", "- apples\n- pears\n\n1. first\n2. second"),
+    ("Heading", "## A heading"),
+    ("Table", "Name | Posts\n--- | ---\nalice | 12\nbob | 3"),
+    ("Line break", "Lines you break\nstay broken."),
+]
+BBCODE_EXAMPLES = [
+    ("Bold, italic, underline", "[b]bold[/b], [i]italic[/i] and [u]underlined[/u]"),
+    ("Strikethrough", "[s]no longer true[/s]"),
+    ("Spoiler", "[spoiler]The killer is the butler.[/spoiler]"),
+    ("Spoiler with title", "[spoiler=Ending]They all lived happily ever after.[/spoiler]"),
+    ("Link", "[url=https://example.com]fedibbs[/url] or [url]https://example.com[/url]"),
+    ("Image", "[img]/static/sample.svg[/img]"),
+    ("Quote someone", "[quote=alice]I think we should meet on Friday.[/quote]"),
+    ("Plain quote", "[quote]Just a quote, no name.[/quote]"),
+    ("Code", "[code]print(\"hello\")[/code]"),
+    ("List", "[list]\n[*]apples\n[*]pears\n[/list]"),
+    ("Numbered list", "[list=1]\n[*]first\n[*]second\n[/list]"),
+]
+
+
+@router.get("/help/formatting")
+def formatting_help(request: Request, user: User | None = Depends(current_user)):
+    from ..content import render as render_source
+    sections = [
+        ("markdown", "Markdown", [(lbl, src, render_source(src, "markdown")) for lbl, src in MARKDOWN_EXAMPLES]),
+        ("bbcode", "BBCode", [(lbl, src, render_source(src, "bbcode")) for lbl, src in BBCODE_EXAMPLES]),
+    ]
+    return render(request, "formatting_help.html", user, sections=sections)
 
 
 # ---- moderation log & admin -----------------------------------------------------------------

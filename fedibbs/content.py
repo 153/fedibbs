@@ -1,17 +1,30 @@
-"""Rendering of local Markdown and sanitizing of remote HTML."""
+"""Rendering of local posts (Markdown or BBCode) and sanitizing of remote HTML.
+
+Both formats end up as HTML that goes through the same sanitizer, so neither can
+produce anything the other couldn't.
+"""
 
 from __future__ import annotations
 
 import html
 import re
+from urllib.parse import quote as urlquote
 
 import markdown as md
 import nh3
+from markdown.extensions import Extension
+from markdown.inlinepatterns import InlineProcessor, SimpleTagInlineProcessor
+from markdown.preprocessors import Preprocessor
+import xml.etree.ElementTree as etree
+
+FORMATS = ("markdown", "bbcode")
+DEFAULT_FORMAT = "markdown"
 
 ALLOWED_TAGS = {
     "a", "p", "br", "hr", "strong", "b", "em", "i", "u", "s", "del", "code", "pre",
     "blockquote", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "span",
     "sup", "sub", "table", "thead", "tbody", "tr", "th", "td", "img",
+    "details", "summary",
 }
 ALLOWED_ATTRS = {
     "a": {"href", "title"},
@@ -20,7 +33,15 @@ ALLOWED_ATTRS = {
     "code": {"class"},
     "th": {"align"},
     "td": {"align"},
+    "details": {"class"},
 }
+
+# A username as it appears in a quote header: "alice" or "alice@other.server".
+NAME_RE = r"[A-Za-z0-9_.\-]+(?:@[A-Za-z0-9_.\-]+(?::\d+)?)?"
+
+
+def normalize_format(fmt: str | None) -> str:
+    return fmt if fmt in FORMATS else DEFAULT_FORMAT
 
 
 def sanitize_html(raw: str | None) -> str:
@@ -35,18 +56,254 @@ def sanitize_html(raw: str | None) -> str:
     )
 
 
+def render(source: str, fmt: str | None = DEFAULT_FORMAT) -> str:
+    """Render a local post body in the given format to sanitized HTML."""
+    if not source or not source.strip():
+        return ""
+    if normalize_format(fmt) == "bbcode":
+        return sanitize_html(render_bbcode_unsafe(source))
+    return render_markdown(source)
+
+
+def _quote_header(name: str) -> str:
+    """'alice wrote:' with the name linked to the profile."""
+    href = "/u/" + urlquote(name, safe="@.:-_")
+    return f'<span class="quote-author"><a href="{href}">{html.escape(name)}</a> wrote:</span>'
+
+
+# ---- Markdown -----------------------------------------------------------------------
+
+
+class _SpoilerInline(InlineProcessor):
+    """||hidden text|| -> <span class="spoiler">hidden text</span>"""
+
+    def handleMatch(self, m, data):
+        el = etree.Element("span")
+        el.set("class", "spoiler")
+        el.text = m.group(1)
+        return el, m.start(0), m.end(0)
+
+
+_BLOCK_SPOILER_RE = re.compile(r"^:::[ \t]*spoiler[ \t]*(.*?)[ \t]*\n(.*?)\n:::[ \t]*$", re.M | re.S)
+
+
+class _SpoilerBlocks(Preprocessor):
+    """Lemmy-style block spoilers:
+
+        ::: spoiler Optional title
+        hidden *markdown*
+        :::
+    """
+
+    def run(self, lines):
+        text = "\n".join(lines)
+
+        def repl(m):
+            title = html.escape(m.group(1) or "Spoiler")
+            return f'<details class="spoiler" markdown="1"><summary>{title}</summary>\n\n{m.group(2)}\n\n</details>'
+
+        return _BLOCK_SPOILER_RE.sub(repl, text).split("\n")
+
+
+class ForumExtension(Extension):
+    def extendMarkdown(self, m):
+        m.preprocessors.register(_SpoilerBlocks(m), "fedibbs_spoiler_blocks", 28)
+        m.inlinePatterns.register(SimpleTagInlineProcessor(r"(~~)(.+?)~~", "del"), "fedibbs_del", 105)
+        m.inlinePatterns.register(_SpoilerInline(r"\|\|(.+?)\|\|", m), "fedibbs_spoiler", 104)
+
+
+# "> @alice" as the first line of a blockquote becomes an "alice wrote:" header.
+_MD_QUOTE_RE = re.compile(
+    r"<blockquote>\s*<p>@(" + NAME_RE + r")\s*(?:(<br\s*/?>\s*)|(</p>\s*<p>)|(</p>))"
+)
+
+
+def _md_quote_headers(rendered: str) -> str:
+    def repl(m):
+        head = "<blockquote>" + _quote_header(m.group(1))
+        return head if m.group(4) else head + "<p>"
+    return _MD_QUOTE_RE.sub(repl, rendered)
+
+
 def render_markdown(source: str) -> str:
     # Raw HTML in the source is allowed through Markdown, then everything is
     # reduced to the safe allow-list by the sanitizer.
     rendered = md.markdown(
         source,
-        extensions=["fenced_code", "tables", "sane_lists", "nl2br"],
+        extensions=["fenced_code", "tables", "sane_lists", "nl2br", "md_in_html", ForumExtension()],
         output_format="html",
     )
-    return sanitize_html(rendered)
+    return sanitize_html(_md_quote_headers(rendered))
+
+
+# ---- BBCode -------------------------------------------------------------------------
+
+_BB_TAG_RE = re.compile(r"\[(/?)(\*|[A-Za-z]+)(?:=([^\]\n]*))?\]")
+_BB_TAGS = {"b", "i", "u", "s", "url", "img", "quote", "code", "spoiler", "list", "*"}
+_BB_BLOCK = {"quote", "code", "spoiler", "list", "*"}
+# Absolute http(s)/mailto URLs, or a path on this site ("/static/x.png", but not "//other.host").
+_SAFE_URL_RE = re.compile(r"^(https?://|mailto:|/(?!/))[^\s\"'<>]+$", re.I)
+
+
+class _Node:
+    __slots__ = ("name", "arg", "raw", "children")
+
+    def __init__(self, name: str | None, arg: str | None = None, raw: str = ""):
+        self.name, self.arg, self.raw, self.children = name, arg, raw, []
+
+
+def _bb_parse(text: str) -> _Node:
+    root = _Node(None)
+    stack = [root]
+    pos = 0
+    for m in _BB_TAG_RE.finditer(text):
+        if m.start() > pos:
+            stack[-1].children.append(text[pos:m.start()])
+        pos = m.end()
+        closing, name, arg = m.group(1) == "/", m.group(2).lower(), m.group(3)
+        top = stack[-1]
+        # Inside [code] everything is literal until [/code].
+        if top.name == "code" and not (closing and name == "code"):
+            top.children.append(m.group(0))
+            continue
+        if name not in _BB_TAGS:
+            top.children.append(m.group(0))
+            continue
+        if not closing:
+            if name == "*":
+                if top.name == "*":          # a new item ends the previous one
+                    stack.pop()
+                    top = stack[-1]
+                if top.name != "list":       # [*] only means something in a list
+                    top.children.append(m.group(0))
+                    continue
+            node = _Node(name, arg, m.group(0))
+            top.children.append(node)
+            stack.append(node)
+            continue
+        # closing tag: close back to the matching open tag, if there is one
+        for i in range(len(stack) - 1, 0, -1):
+            if stack[i].name == name:
+                del stack[i:]
+                break
+        else:
+            top.children.append(m.group(0))
+    if pos < len(text):
+        stack[-1].children.append(text[pos:])
+    # Tags never closed are shown as typed (except list items, closed by their list).
+    for node in stack[1:]:
+        if node.name != "*":
+            node.name = "unclosed"
+    return root
+
+
+def _bb_text(s: str) -> str:
+    return html.escape(s, quote=False).replace("\n", "<br>\n")
+
+
+def _bb_plain(node) -> str:
+    if isinstance(node, str):
+        return node
+    return "".join(_bb_plain(c) for c in node.children)
+
+
+def _bb_inner(node: _Node) -> str:
+    children = list(node.children)
+    # Ignore one newline just inside block tags, so tags on their own lines don't add blank lines.
+    if node.name in _BB_BLOCK:
+        if children and isinstance(children[0], str):
+            children[0] = children[0][1:] if children[0].startswith("\n") else children[0]
+        if children and isinstance(children[-1], str):
+            children[-1] = children[-1][:-1] if children[-1].endswith("\n") else children[-1]
+    out = []
+    after_block = False
+    for c in children:
+        if isinstance(c, str):
+            if after_block and c.startswith("\n"):
+                c = c[1:]
+            if node.name == "list":
+                c = c.strip()   # stray text between list items
+            out.append(_bb_text(c))
+            after_block = False
+        else:
+            out.append(_bb_node(c))
+            after_block = c.name in _BB_BLOCK
+    return "".join(out)
+
+
+def _bb_node(n: _Node) -> str:
+    name, arg = n.name, (n.arg or "").strip().strip('"').strip("'").strip()
+    if name == "unclosed":
+        return _bb_text(n.raw) + _bb_inner(n)
+    if name in ("b", "i", "u", "s"):
+        tag = {"b": "strong", "i": "em", "u": "u", "s": "del"}[name]
+        return f"<{tag}>{_bb_inner(n)}</{tag}>"
+    if name == "url":
+        href = arg or _bb_plain(n).strip()
+        label = _bb_inner(n) if n.children else html.escape(href)
+        if not _SAFE_URL_RE.match(href):
+            return label
+        return f'<a href="{html.escape(href)}">{label}</a>'
+    if name == "img":
+        src = _bb_plain(n).strip()
+        if not _SAFE_URL_RE.match(src) or src.lower().startswith("mailto:"):
+            return _bb_text(n.raw + _bb_plain(n) + "[/img]")
+        return f'<img src="{html.escape(src)}" alt="">'
+    if name == "code":
+        body = _bb_plain(n)
+        body = body[1:] if body.startswith("\n") else body
+        body = body[:-1] if body.endswith("\n") else body
+        return f"<pre><code>{html.escape(body, quote=False)}</code></pre>"
+    if name == "quote":
+        # phpBB writes [quote="alice" post_id=1 ...]; use the first word as the name.
+        who = arg.split('"')[0].split()[0] if arg.split() else ""
+        if who and re.fullmatch(NAME_RE, who):
+            head = _quote_header(who)
+        elif who:
+            head = f'<span class="quote-author">{html.escape(who)} wrote:</span>'
+        else:
+            head = ""
+        return f"<blockquote>{head}{_bb_inner(n)}</blockquote>"
+    if name == "spoiler":
+        title = html.escape(arg or "Spoiler")
+        return f'<details class="spoiler"><summary>{title}</summary>{_bb_inner(n)}</details>'
+    if name == "list":
+        tag = "ol" if arg in ("1", "a", "A", "i", "I") else "ul"
+        return f"<{tag}>{_bb_inner(n)}</{tag}>"
+    if name == "*":
+        return f"<li>{_bb_inner(n)}</li>"
+    return _bb_text(n.raw) + _bb_inner(n)
+
+
+def render_bbcode_unsafe(source: str) -> str:
+    """BBCode -> HTML. Not yet sanitized: call render() instead."""
+    root = _bb_parse(source.replace("\r\n", "\n"))
+    root.name = None
+    return _bb_inner(root)
+
+
+# ---- quoting & excerpts -------------------------------------------------------------
 
 
 _TAG_RE = re.compile(r"<[^>]+>")
+_BREAK_RE = re.compile(r"<br\s*/?>|</(p|li|h[1-6]|pre|blockquote|tr|details|summary)>", re.I)
+
+
+def html_to_text(html_text: str) -> str:
+    """Rough plain text of rendered HTML, keeping line and paragraph breaks."""
+    text = _BREAK_RE.sub(lambda m: "\n\n" if m.group(1) and m.group(1).lower() == "p" else "\n", html_text or "")
+    text = html.unescape(_TAG_RE.sub("", text))
+    text = re.sub(r"[ \t]+\n", "\n", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def quote_for_reply(name: str, body: str, fmt: str) -> str:
+    """Text to pre-fill a reply box with, quoting `body` by `name`."""
+    body = body.strip()
+    if normalize_format(fmt) == "bbcode":
+        return f"[quote={name}]\n{body}\n[/quote]\n\n"
+    lines = [f"> {line}" if line else ">" for line in body.split("\n")]
+    return f"> @{name}\n" + "\n".join(lines) + "\n\n"
 
 
 def excerpt(html_text: str, length: int = 160) -> str:

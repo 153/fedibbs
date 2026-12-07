@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Formatting help · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<h1>Formatting help</h1>
+<p>Posts can be written in <a href="#markdown">Markdown</a> or <a href="#bbcode">BBCode</a>.
+Pick one with the <strong>Markdown / BBCode</strong> switch above the text box; your last choice is remembered.
+The <strong>Quote</strong> button under a post adds a quote of it to your reply in whichever syntax is selected.</p>
+
+{% for anchor, name, rows in sections %}
+<section class="card help" id="{{ anchor }}">
+  <h2>{{ name }}</h2>
+  <table class="list syntax">
+    <thead><tr><th></th><th>You type</th><th>You get</th></tr></thead>
+    <tbody>
+    {% for label, src, html in rows %}
+      <tr>
+        <td class="what">{{ label }}</td>
+        <td><pre class="src">{{ src }}</pre></td>
+        <td class="content">{{ html|safe }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if anchor == 'markdown' %}
+  <p class="hint">Inline spoilers are revealed by hovering over them or tapping them.
+  Other fediverse software may show spoilers and quote headers as plain text.</p>
+  {% else %}
+  <p class="hint">Tags can be nested, e.g. <code>[b][i]bold italic[/i][/b]</code>.
+  Tags that aren't closed are shown as typed.</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}
