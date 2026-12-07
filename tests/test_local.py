@@ -288,12 +288,12 @@ def test_markdown_and_bbcode_rendering():
     from fedibbs.content import render
     md = render("~~gone~~ ||secret||\n\n> @alice\n> hi", "markdown")
     assert "<del>gone</del>" in md and '<span class="spoiler">secret</span>' in md
-    assert 'class="quote-author"><a href="/u/alice"' in md and "wrote:" in md
+    assert 'class="quote-author"><a href="http://testserver/u/alice"' in md and "wrote:" in md
     assert "<details" in render("::: spoiler Plot\nhidden\n:::", "markdown")
 
     bb = render("[b]b[/b] [s]s[/s] [quote=bob]q[/quote] [spoiler=T]x[/spoiler] [url=javascript:x]y[/url]", "bbcode")
     assert "<strong>b</strong>" in bb and "<del>s</del>" in bb
-    assert '<a href="/u/bob"' in bb and "<summary>T</summary>" in bb
+    assert '<a href="http://testserver/u/bob"' in bb and "<summary>T</summary>" in bb
     assert "javascript" not in bb
     assert "&lt;script&gt;" in render("<script>alert(1)</script>", "bbcode")
     assert "<strong>" not in render("[code][b]x[/b][/code]", "bbcode")
@@ -344,3 +344,139 @@ def test_bbcode_posts_quotes_and_guide(make_client):
     guide = c.get("/help/formatting")
     assert guide.status_code == 200
     assert 'id="markdown"' in guide.text and 'id="bbcode"' in guide.text and "<del>" in guide.text
+
+
+def _unread(client) -> int:
+    m = re.search(r'class="badge">(\d+)<', client.get("/").text)
+    return int(m.group(1)) if m else 0
+
+
+def test_notifications_and_thread_subscriptions(make_client):
+    owner, poster = make_client(), make_client()
+    otok = register(owner, "nowner")
+    ptok = register(poster, "nposter")
+    owner.post("/new-subforum", data={"name": "notes", "title": "Notes", "csrf": otok})
+
+    # Subscribing is off by default: the box is unchecked and nothing is subscribed.
+    form = owner.get("/f/notes/new").text
+    assert 'name="subscribe" value="true">' in form
+    tid = _thread_id(owner.post("/f/notes/new", data={"title": "Plans", "body": "Ideas?", "csrf": otok}))
+    assert "Subscribe to replies" in owner.get(f"/t/{tid}").text
+
+    # A plain reply to an unsubscribed thread notifies nobody.
+    poster.post(f"/t/{tid}/reply", data={"body": "plain reply", "csrf": ptok})
+    assert _unread(owner) == 0
+
+    # @mention -> mention notification, and the mention is a link.
+    poster.post(f"/t/{tid}/reply", data={"body": "what do you think @nowner?", "csrf": ptok})
+    assert _unread(owner) == 1
+    page = owner.get("/notifications").text
+    assert "mentioned you in" in page and "Plans" in page
+    assert 'class="mention">@nowner</a>' in owner.get(f"/t/{tid}").text
+
+    # Quoting (even with an @mention inside) -> one "quote" notification, not two.
+    poster.post(f"/t/{tid}/reply", data={"body": "> @nowner\n> Ideas?\n\nyes @nowner", "csrf": ptok})
+    assert _unread(owner) == 2
+    assert "quoted you in" in owner.get("/notifications").text
+
+    # Subscribe by ticking the box while replying; then every new reply notifies.
+    owner.post(f"/t/{tid}/reply", data={"body": "my reply", "subscribe": "true", "csrf": otok})
+    assert "Notify me of new replies" in owner.get(f"/t/{tid}").text
+    assert 'name="subscribe" value="true" checked' in owner.get(f"/t/{tid}").text
+    poster.post(f"/t/{tid}/reply", data={"body": "another plain reply", "csrf": ptok})
+    assert _unread(owner) == 3
+    assert "replied in" in owner.get("/notifications").text
+
+    # Your own posts never notify you.
+    owner.post(f"/t/{tid}/reply", data={"body": "talking to myself @nowner", "subscribe": "true", "csrf": otok})
+    assert _unread(owner) == 3
+
+    # Editing a post doesn't notify again.
+    page = owner.get(f"/t/{tid}").text
+    pid = re.findall(r'data-quote="(\d+)"', page)[2]
+    poster.post(f"/p/{pid}/edit", data={"body": "> @nowner\n> Ideas?\n\nedited", "csrf": ptok})
+    assert _unread(owner) == 3
+
+    # Opening a notification marks it read and goes to the post.
+    nid = re.search(r'href="/notifications/(\d+)"', owner.get("/notifications").text).group(1)
+    r = owner.get(f"/notifications/{nid}")
+    assert r.status_code == 303 and r.headers["location"].startswith("/p/")
+    assert _unread(owner) == 2
+    assert poster.get(f"/notifications/{nid}").status_code == 404   # not yours
+
+    # Mark all as read.
+    owner.post("/notifications/read-all", data={"csrf": otok})
+    assert _unread(owner) == 0 and "Mark all as read" not in owner.get("/notifications").text
+
+    # Unsubscribe with the button: replies stop notifying.
+    owner.post(f"/t/{tid}/subscribe", data={"on": "false", "csrf": otok})
+    poster.post(f"/t/{tid}/reply", data={"body": "nobody hears this", "csrf": ptok})
+    assert _unread(owner) == 0
+
+    # Notifications about deleted posts disappear.
+    poster.post(f"/t/{tid}/reply", data={"body": "hey @nowner", "csrf": ptok})
+    assert _unread(owner) == 1
+    last = re.findall(r'id="p(\d+)"', poster.get(f"/t/{tid}").text)[-1]
+    poster.post(f"/p/{last}/delete", data={"csrf": ptok})
+    assert _unread(owner) == 0
+
+    # Mention tags are published for federation.
+    poster.post(f"/t/{tid}/reply", data={"body": "cc @nowner", "csrf": ptok})
+    last = re.findall(r'id="p(\d+)"', poster.get(f"/t/{tid}").text)[-1]
+    note = poster.get(f"/p/{last}", headers=AP).json()
+    assert {"type": "Mention", "href": "http://testserver/u/nowner", "name": "@nowner"} in note["tag"]
+
+
+def test_remote_content_notifies_local_users(make_client):
+    from fedibbs import services
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import Notification, Post, Thread, User
+
+    c = make_client()
+    tok = register(c, "rlocal")
+    c.post("/new-subforum", data={"name": "rsf", "title": "R", "csrf": tok})
+    tid = _thread_id(c.post("/f/rsf/new", data={"title": "T", "body": "x", "csrf": tok}))
+    with SessionLocal() as db:
+        remote = User(username="far", domain="far.example", local=False, ap_id="https://far.example/u/far")
+        db.add(remote)
+        db.flush()
+        me = db.scalar(__import__("sqlalchemy").select(User).where(User.username == "rlocal"))
+        # Mastodon-style mention link to our user, and a fedibbs quote header naming us with our domain.
+        html = ('<p><span class="h-card"><a href="http://testserver/u/rlocal" class="u-url mention">@<span>rlocal'
+                '</span></a></span> hi</p>')
+        p1 = Post(thread_id=tid, author_id=remote.id, local=False, ap_id="https://far.example/p/1", content_html=html)
+        quote = ('<blockquote><span class="quote-author"><a href="https://far.example/u/rlocal@testserver">'
+                 'rlocal@testserver</a> wrote:</span>x</blockquote>')
+        p2 = Post(thread_id=tid, author_id=remote.id, local=False, ap_id="https://far.example/p/2", content_html=quote)
+        # A bare "rlocal" in a remote quote means *their* rlocal, not ours.
+        other = ('<blockquote><span class="quote-author"><a href="https://far.example/u/rlocal">rlocal</a> wrote:'
+                 '</span>x</blockquote>')
+        p3 = Post(thread_id=tid, author_id=remote.id, local=False, ap_id="https://far.example/p/3", content_html=other)
+        db.add_all([p1, p2, p3])
+        db.flush()
+        assert services.notify_for(db, p1, new=True) == 1
+        assert services.notify_for(db, p2, new=True) == 1
+        assert services.notify_for(db, p3, new=True) == 0
+        kinds = sorted(n.kind for n in db.scalars(
+            __import__("sqlalchemy").select(Notification).where(Notification.user_id == me.id)))
+        assert kinds == ["mention", "quote"]
+        db.rollback()
+
+
+def test_timestamp_preference(make_client):
+    c = make_client()
+    tok = register(c, "clock")
+    c.post("/new-subforum", data={"name": "clocks", "title": "Clock", "csrf": tok})
+    tid = _thread_id(c.post("/f/clocks/new", data={"title": "Time", "body": "x", "csrf": tok}))
+
+    assert "just now" in c.get(f"/t/{tid}").text
+    assert 'value="relative" checked' in c.get("/settings").text
+
+    c.post("/settings/display", data={"time_format": "absolute", "csrf": tok})
+    page = c.get(f"/t/{tid}").text
+    assert re.search(r">\d{4}-\d\d-\d\d \d\d:\d\d</time>", page)
+    assert 'title="just now"' in page
+    assert 'value="absolute" checked' in c.get("/settings").text
+
+    c.post("/settings/display", data={"time_format": "relative", "csrf": tok})
+    assert ">just now</time>" in c.get(f"/t/{tid}").text

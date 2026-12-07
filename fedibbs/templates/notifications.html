@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "macros.html" import avatar, pager %}
+{% block title %}Notifications · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="heading-row">
+  <h1>Notifications</h1>
+  {% if unread_notifications %}
+  <form method="post" action="/notifications/read-all">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn small secondary">Mark all as read</button>
+  </form>
+  {% endif %}
+</div>
+{% if items %}
+<ul class="notifications">
+  {% for n in items %}
+  {% set item = n.post or n.thread %}
+  <li class="notification{% if not n.read %} unread{% endif %}">
+    {{ avatar(n.actor) }}
+    <a class="notif-body" href="/notifications/{{ n.id }}">
+      <span class="notif-text">
+        <strong>{{ n.actor.name }}</strong>
+        {% if n.kind == 'quote' %}quoted you in
+        {% elif n.kind == 'mention' %}mentioned you in
+        {% else %}replied in
+        {% endif %}
+        <strong>{{ n.thread.title }}</strong>
+      </span>
+      <span class="notif-excerpt">{{ item.content_html|excerpt }}</span>
+      <time class="meta" title="{{ n.created_at|iso }}">{{ n.created_at|timeago }}</time>
+    </a>
+    {% if not n.read %}<span class="dot" title="Unread"></span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{{ pager(page, pages, '/notifications') }}
+{% else %}
+<p class="empty">No notifications yet. You'll get one when someone quotes or @mentions you,
+or replies in a thread you've subscribed to.</p>
+{% endif %}
+{% endblock %}

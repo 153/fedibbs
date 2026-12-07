@@ -11,6 +11,15 @@
   </h1>
 </div>
 
+{% if user %}
+<form class="inline thread-sub" method="post" action="/t/{{ thread.id }}/subscribe">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="on" value="{{ 'false' if subscribed else 'true' }}">
+  {% if subscribed %}<span class="meta">You're notified of new replies.</span> <button class="link">Unsubscribe</button>
+  {% else %}<button class="link">Subscribe to replies</button>{% endif %}
+</form>
+{% endif %}
+
 {% if is_mod and sf.local %}
 <div class="modbar">
   <span>Moderation:</span>
@@ -125,6 +134,8 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if reply_to and reply_to.isdigit() %}<input type="hidden" name="parent_id" value="{{ reply_to }}">{% endif %}
     {{ editor(quote_text, fmt, rows=8, required=True, placeholder="Write a reply", id="reply-body", autofocus=quote_text != "") }}
+    <label class="check subscribe-check"><input type="checkbox" name="subscribe" value="true"{% if subscribed %} checked{% endif %}>
+      Notify me of new replies to this thread</label>
     <button class="btn">Post reply</button>
     {% if reply_to %}<a href="/t/{{ thread.id }}?page={{ page }}#reply">Reply to the thread instead</a>{% endif %}
   </form>

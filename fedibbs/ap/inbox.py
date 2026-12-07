@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -195,6 +195,7 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
         if sf is not None and _target_group(db, obj, False) not in (None, sf):
             raise InboxError("object addressed to a different subforum", 400)
         thread = db.scalar(select(Thread).where(Thread.ap_id == ap_id))
+        is_new = thread is None
         if thread is not None:
             if thread.author_id != author.id:
                 raise InboxError("cannot change the author of an existing thread", 403)
@@ -221,6 +222,7 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
             if "stickied" in obj:
                 thread.pinned = bool(obj.get("stickied"))
         db.flush()
+        _notify_recent(db, thread, is_new, published)
         return thread
 
     parent = _resolve_parent(db, in_reply_to, depth, allow_fetch)
@@ -230,6 +232,7 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
     if sf is not None and thread.subforum_id != sf.id:
         raise InboxError("reply belongs to a different subforum", 400)
     post = db.scalar(select(Post).where(Post.ap_id == ap_id))
+    is_new = post is None
     if post is not None:
         if post.author_id != author.id:
             raise InboxError("cannot change the author of an existing post", 403)
@@ -251,7 +254,17 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
     post.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
     post.updated_at = updated
     db.flush()
+    _notify_recent(db, post, is_new, published)
     return post
+
+
+NOTIFY_MAX_AGE = timedelta(days=2)
+
+
+def _notify_recent(db: Session, item: Thread | Post, is_new: bool, published: datetime) -> None:
+    """Notify local users about remote content, unless it's old (e.g. fetched by a backfill)."""
+    if utcnow() - published <= NOTIFY_MAX_AGE:
+        services.notify_for(db, item, new=is_new)
 
 
 # ---- entry point --------------------------------------------------------------------------

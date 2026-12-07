@@ -138,6 +138,13 @@ def test_two_instances_federate(instances):
     alice.post(f"{a_thread}/reply", data={"body": "Welcome, bob!", "csrf": atok})
     wait_for(lambda: "Welcome, bob!" in bob.get(b_thread).text, what="announced reply on B")
 
+    # 3b. Notifications across servers: Bob @mentions Alice from B; Alice quotes Bob on A.
+    bob.post(f"{b_thread}/reply", data={"body": f"Thanks @alice@{a.domain}!", "csrf": btok})
+    wait_for(lambda: "mentioned you in" in alice.get("/notifications").text, what="mention notification on A")
+    alice.post(f"{a_thread}/reply", data={"body": f"> @bob@{b.domain}\n> Greetings from beta\n\nHi!",
+                                          "csrf": atok})
+    wait_for(lambda: "quoted you in" in bob.get("/notifications").text, what="quote notification on B")
+
     # 4. Bob starts a new thread in the remote subforum.
     r = bob.post(f"{remote_sf}/new", data={"title": "Bob's topic", "body": "Posted remotely", "csrf": btok})
     assert r.status_code == 303

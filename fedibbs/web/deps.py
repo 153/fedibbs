@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import hmac
+import re
 import secrets
 from datetime import datetime
 from pathlib import Path
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
 from sqlalchemy.orm import Session
 
 from .. import __version__
@@ -94,14 +96,62 @@ templates.env.globals.update(
     settings=settings,
     version=__version__,
 )
-templates.env.filters["timeago"] = timeago
-templates.env.filters["iso"] = lambda dt: dt.strftime("%Y-%m-%d %H:%M UTC") if dt else ""
+def absolute_time(dt: datetime | None) -> str:
+    return dt.strftime("%Y-%m-%d %H:%M") if dt else ""
+
+
+@pass_context
+def when(ctx, dt: datetime | None) -> str:
+    """A timestamp in the viewer's preferred style: "17 minutes ago" or "2026-12-07 19:04" (UTC)."""
+    user = ctx.get("user")
+    if user is not None and user.time_format == "absolute":
+        return absolute_time(dt)
+    return timeago(dt)
+
+
+@pass_context
+def when_other(ctx, dt: datetime | None) -> str:
+    """The other style, for hover text."""
+    user = ctx.get("user")
+    if user is not None and user.time_format == "absolute":
+        return timeago(dt)
+    return (absolute_time(dt) + " UTC") if dt else ""
+
+
+templates.env.filters["timeago"] = when
+templates.env.filters["iso"] = when_other
 
 
 def render(request: Request, name: str, user: User | None, status_code: int = 200, **ctx):
+    unread = 0
+    if user is not None:
+        from ..db import SessionLocal
+        from ..services import unread_count
+        with SessionLocal() as db:
+            unread = unread_count(db, user)
     ctx.update(
         user=user,
         csrf=csrf_token(request),
         flashes=pop_flashes(request),
+        unread_notifications=unread,
     )
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
+
+
+_BLOCKQUOTE_RE = re.compile(r"<blockquote\b[^>]*>(?:(?!<blockquote\b).)*?</blockquote>", re.S | re.I)
+
+
+def _excerpt(html_text: str | None, length: int = 140) -> str:
+    """One line of a post's own words: quoted blocks are left out (innermost first)."""
+    from ..content import html_to_text
+    text = html_text or ""
+    while True:
+        stripped = _BLOCKQUOTE_RE.sub(" ", text)
+        if stripped == text:
+            break
+        text = stripped
+    text = " ".join(html_to_text(text).split()) or " ".join(html_to_text(html_text or "").split())
+    return text if len(text) <= length else text[: length - 1] + "…"
+
+
+templates.env.filters["excerpt"] = _excerpt

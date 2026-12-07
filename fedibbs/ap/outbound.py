@@ -68,11 +68,22 @@ def publish(db: Session, sf: Subforum, activity: dict, actor: User, extra_inboxe
         worker.wake()
 
 
-def _reply_extra_inboxes(post: Post) -> list[str]:
+def _mention_inboxes(db: Session, html: str) -> list[str]:
+    """Inboxes of remote users @mentioned in `html`."""
+    from ..content import mentioned_urls
+    hrefs = [h for h in mentioned_urls(html) if not urls.is_local(h)]
+    if not hrefs:
+        return []
+    users = db.scalars(select(User).where(User.ap_id.in_(hrefs), User.local.is_(False))).all()
+    return [u.delivery_inbox for u in users if u.delivery_inbox]
+
+
+def _reply_extra_inboxes(db: Session, post: Post) -> list[str]:
+    inboxes = _mention_inboxes(db, post.content_html)
     parent_author = post.parent.author if post.parent else post.thread.author
     if not parent_author.local and parent_author.delivery_inbox:
-        return [parent_author.delivery_inbox]
-    return []
+        inboxes.append(parent_author.delivery_inbox)
+    return list(dict.fromkeys(inboxes))
 
 
 # ---- content ------------------------------------------------------------------
@@ -81,27 +92,27 @@ def _reply_extra_inboxes(post: Post) -> list[str]:
 def thread_created(db: Session, thread: Thread) -> None:
     page = thread_object(thread)
     act = _activity("Create", thread.author.ap_id, page, thread.subforum, to=page["to"], cc=page["cc"])
-    publish(db, thread.subforum, act, thread.author)
+    publish(db, thread.subforum, act, thread.author, _mention_inboxes(db, thread.content_html))
 
 
 def thread_updated(db: Session, thread: Thread, actor: User) -> None:
     page = thread_object(thread)
     act = _activity("Update", actor.ap_id, page, thread.subforum, to=page["to"], cc=page["cc"])
-    publish(db, thread.subforum, act, actor)
+    publish(db, thread.subforum, act, actor, _mention_inboxes(db, thread.content_html))
 
 
 def post_created(db: Session, post: Post) -> None:
     note = post_object(post)
     sf = post.thread.subforum
     act = _activity("Create", post.author.ap_id, note, sf, to=note["to"], cc=note["cc"])
-    publish(db, sf, act, post.author, _reply_extra_inboxes(post))
+    publish(db, sf, act, post.author, _reply_extra_inboxes(db, post))
 
 
 def post_updated(db: Session, post: Post, actor: User) -> None:
     note = post_object(post)
     sf = post.thread.subforum
     act = _activity("Update", actor.ap_id, note, sf, to=note["to"], cc=note["cc"])
-    publish(db, sf, act, actor)
+    publish(db, sf, act, actor, _mention_inboxes(db, post.content_html))
 
 
 def deleted(db: Session, sf: Subforum, object_ap_id: str, actor: User, reason: str | None = None) -> None:

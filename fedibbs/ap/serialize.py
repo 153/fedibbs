@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from .. import urls
 from ..config import settings
+from ..content import mentioned_urls
 from ..models import Post, Subforum, SubforumModerator, Subscription, Thread, User
 from . import AS_PUBLIC, CONTEXT
 
@@ -86,6 +87,15 @@ def instance_actor(public_pem: str) -> dict:
     })
 
 
+def _add_mentions(obj: dict, html: str) -> None:
+    """Mention tags (so other servers notify the people mentioned) and cc them."""
+    hrefs = mentioned_urls(html)
+    if not hrefs:
+        return
+    obj["tag"] = [{"type": "Mention", "href": h, "name": "@" + h.rstrip("/").rsplit("/", 1)[-1]} for h in hrefs]
+    obj["cc"] = list(dict.fromkeys([*obj["cc"], *(h for h in hrefs if not urls.is_local(h))]))
+
+
 def thread_object(thread: Thread) -> dict:
     sf = thread.subforum
     obj = {
@@ -104,6 +114,7 @@ def thread_object(thread: Thread) -> dict:
         "commentsEnabled": not thread.locked,
         "stickied": thread.pinned,
     }
+    _add_mentions(obj, thread.content_html)
     if thread.source is not None and (thread.source_format or "markdown") == "markdown":
         obj["source"] = {"content": thread.source, "mediaType": "text/markdown"}
     if thread.updated_at:
@@ -135,6 +146,7 @@ def post_object(post: Post) -> dict:
         "published": iso(post.created_at),
         "distinguished": False,
     }
+    _add_mentions(obj, post.content_html)
     if post.source is not None and (post.source_format or "markdown") == "markdown":
         obj["source"] = {"content": post.source, "mediaType": "text/markdown"}
     if post.updated_at:

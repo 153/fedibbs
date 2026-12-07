@@ -19,6 +19,8 @@
       {% if user %}
         <a href="/new-subforum">New subforum</a>
         {% if user.is_admin %}<a href="/admin">Admin</a>{% endif %}
+        <a class="notif-link{% if unread_notifications %} has-unread{% endif %}" href="/notifications"
+           title="Notifications">Notifications{% if unread_notifications %} <span class="badge">{{ unread_notifications if unread_notifications < 100 else '99+' }}</span>{% endif %}</a>
         <a class="me" href="{{ user_path(user) }}">{% if user.avatar_url %}<img class="avatar tiny" src="{{ user.avatar_url }}" alt="">{% endif %}{{ user.username }}</a>
         <form class="inline" method="post" action="/logout">
           <input type="hidden" name="csrf" value="{{ csrf }}">

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from . import urls
@@ -195,13 +195,14 @@ def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str
     now = utcnow()
     thread = Thread(
         subforum_id=sf.id, author_id=author.id, local=True, title=title,
-        source=body, source_format=fmt, content_html=render(body, fmt),
+        source=body, source_format=fmt, content_html=render(body, fmt, mention_lookup(db)),
         created_at=now, last_activity_at=now,
     )
     author.post_format = fmt
     db.add(thread)
     db.flush()
     thread.ap_id = thread.url = urls.thread(thread.id)
+    notify_for(db, thread, new=True)
     db.commit()
     outbound.thread_created(db, thread)
     db.commit()
@@ -217,7 +218,7 @@ def create_reply(db: Session, author: User, thread: Thread, body: str, parent: P
     fmt = normalize_format(fmt)
     post = Post(
         thread_id=thread.id, author_id=author.id, parent_id=parent.id if parent else None,
-        local=True, source=body, source_format=fmt, content_html=render(body, fmt),
+        local=True, source=body, source_format=fmt, content_html=render(body, fmt, mention_lookup(db)),
     )
     author.post_format = fmt
     db.add(post)
@@ -225,6 +226,8 @@ def create_reply(db: Session, author: User, thread: Thread, body: str, parent: P
     post.ap_id = post.url = urls.post(post.id)
     thread.reply_count += 1
     thread.last_activity_at = post.created_at
+    db.flush()
+    notify_for(db, post, new=True)
     db.commit()
     outbound.post_created(db, post)
     db.commit()
@@ -241,8 +244,9 @@ def edit_thread(db: Session, actor: User, thread: Thread, title: str, body: str,
     body = _clean_text(body, MAX_BODY, "Body", required=False)
     thread.source = body
     thread.source_format = normalize_format(fmt)
-    thread.content_html = render(body, thread.source_format)
+    thread.content_html = render(body, thread.source_format, mention_lookup(db))
     thread.updated_at = utcnow()
+    notify_for(db, thread, new=False)
     db.commit()
     outbound.thread_updated(db, thread, actor)
     db.commit()
@@ -256,8 +260,9 @@ def edit_post(db: Session, actor: User, post: Post, body: str, fmt: str = "markd
     body = _clean_text(body, MAX_BODY, "Reply")
     post.source = body
     post.source_format = normalize_format(fmt)
-    post.content_html = render(body, post.source_format)
+    post.content_html = render(body, post.source_format, mention_lookup(db))
     post.updated_at = utcnow()
+    notify_for(db, post, new=False)
     db.commit()
     outbound.post_updated(db, post, actor)
     db.commit()
@@ -480,4 +485,139 @@ def set_avatar(db: Session, user: User, png: bytes | None) -> None:
         db.flush()
         # A new id per upload, so the URL can be cached forever.
         user.avatar_url = f"/avatars/{avatar.id}.png"
+    db.commit()
+
+
+# ---- mentions & notifications ---------------------------------------------------
+
+
+def mention_lookup(db: Session):
+    """For rendering: "name" / "name@domain" -> that user's profile URL (ActivityPub id), if known.
+
+    Remote users are only matched if this server has already seen them; nothing is fetched.
+    """
+    cache: dict[str, str | None] = {}
+    own = settings.domain.lower()
+
+    def lookup(handle: str) -> str | None:
+        key = handle.lower()
+        if key not in cache:
+            name, _, domain = key.partition("@")
+            q = select(User).where(func.lower(User.username) == name)
+            if not domain or domain == own:
+                q = q.where(User.local.is_(True))
+            else:
+                q = q.where(User.local.is_(False), func.lower(User.domain) == domain)
+            user = db.scalar(q.limit(1))
+            cache[key] = user.ap_id if user is not None and not user.is_suspended else None
+        return cache[key]
+
+    return lookup
+
+
+def _quoted_local_user(db: Session, name: str, item_is_local: bool) -> User | None:
+    """The local user named in a quote header, if any.
+
+    On our own posts "alice" means our alice; on remote posts only "alice@<our domain>" does.
+    """
+    name, _, domain = name.strip().lower().partition("@")
+    if domain:
+        if domain != settings.domain.lower():
+            return None
+    elif not item_is_local:
+        return None
+    return db.scalar(select(User).where(User.local.is_(True), User.username == name))
+
+
+def notify_for(db: Session, item: Thread | Post, *, new: bool) -> int:
+    """Create notifications for `item` (local or remote, just created or edited).
+
+    quote > mention > reply: each user gets at most one notification per post, and
+    never a second one when the post is edited. Thread subscribers are only told about
+    new replies. Returns how many notifications were added (caller commits).
+    """
+    from .content import mentioned_urls, quoted_names
+    from .models import Notification, ThreadSubscription
+
+    if item.deleted:
+        return 0
+    thread = item if isinstance(item, Thread) else item.thread
+    post = item if isinstance(item, Post) else None
+    kinds: dict[int, str] = {}
+
+    for name in quoted_names(item.content_html):
+        user = _quoted_local_user(db, name, item.local)
+        if user is not None:
+            kinds.setdefault(user.id, "quote")
+    urls_ = mentioned_urls(item.content_html)
+    if urls_:
+        for user in db.scalars(select(User).where(User.local.is_(True), User.ap_id.in_(urls_))):
+            kinds.setdefault(user.id, "mention")
+    if new and post is not None:
+        for uid in db.scalars(select(ThreadSubscription.user_id).where(ThreadSubscription.thread_id == thread.id)):
+            kinds.setdefault(uid, "reply")
+
+    kinds.pop(item.author_id, None)
+    if not kinds:
+        return 0
+    same_item = Notification.post_id == post.id if post is not None else Notification.post_id.is_(None)
+    already = set(db.scalars(select(Notification.user_id).where(Notification.thread_id == thread.id, same_item)))
+    added = 0
+    for uid, kind in kinds.items():
+        if uid in already:
+            continue
+        db.add(Notification(user_id=uid, kind=kind, actor_id=item.author_id, thread_id=thread.id,
+                            post_id=post.id if post is not None else None))
+        added += 1
+    return added
+
+
+def is_subscribed(db: Session, user: User | None, thread: Thread) -> bool:
+    from .models import ThreadSubscription
+    if user is None:
+        return False
+    return db.scalar(select(ThreadSubscription.id).where(
+        ThreadSubscription.thread_id == thread.id, ThreadSubscription.user_id == user.id)) is not None
+
+
+def set_thread_subscription(db: Session, user: User, thread: Thread, on: bool) -> None:
+    from .models import ThreadSubscription
+    if not user.local:
+        raise ServiceError("Only local users can subscribe to threads.", 403)
+    existing = db.scalar(select(ThreadSubscription).where(
+        ThreadSubscription.thread_id == thread.id, ThreadSubscription.user_id == user.id))
+    if on and existing is None:
+        db.add(ThreadSubscription(thread_id=thread.id, user_id=user.id))
+    elif not on and existing is not None:
+        db.delete(existing)
+    db.commit()
+
+
+def _visible_notifications(user: User):
+    """Notifications for `user` whose thread/post still exist (deleted content is hidden)."""
+    from .models import Notification
+    return (select(Notification)
+            .join(Thread, Thread.id == Notification.thread_id)
+            .outerjoin(Post, Post.id == Notification.post_id)
+            .where(Notification.user_id == user.id, Thread.deleted.is_(False),
+                   or_(Notification.post_id.is_(None), Post.deleted.is_(False))))
+
+
+def unread_count(db: Session, user: User) -> int:
+    from .models import Notification
+    q = _visible_notifications(user).where(Notification.read.is_(False))
+    return db.scalar(select(func.count()).select_from(q.subquery())) or 0
+
+
+def list_notifications(db: Session, user: User, offset: int, limit: int):
+    from .models import Notification
+    q = _visible_notifications(user).order_by(Notification.created_at.desc(), Notification.id.desc())
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
+    return db.scalars(q.offset(offset).limit(limit)).all(), total
+
+
+def mark_all_read(db: Session, user: User) -> None:
+    from .models import Notification
+    db.execute(update(Notification).where(Notification.user_id == user.id, Notification.read.is_(False))
+               .values(read=True))
     db.commit()

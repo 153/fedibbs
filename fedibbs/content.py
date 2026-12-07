@@ -16,6 +16,9 @@ from markdown.extensions import Extension
 from markdown.inlinepatterns import InlineProcessor, SimpleTagInlineProcessor
 from markdown.preprocessors import Preprocessor
 import xml.etree.ElementTree as etree
+from typing import Callable
+
+from .config import settings
 
 FORMATS = ("markdown", "bbcode")
 DEFAULT_FORMAT = "markdown"
@@ -27,7 +30,7 @@ ALLOWED_TAGS = {
     "details", "summary",
 }
 ALLOWED_ATTRS = {
-    "a": {"href", "title"},
+    "a": {"href", "title", "class"},
     "img": {"src", "alt", "title"},
     "span": {"class"},
     "code": {"class"},
@@ -56,18 +59,27 @@ def sanitize_html(raw: str | None) -> str:
     )
 
 
-def render(source: str, fmt: str | None = DEFAULT_FORMAT) -> str:
-    """Render a local post body in the given format to sanitized HTML."""
+MentionLookup = Callable[[str], "str | None"]
+
+
+def render(source: str, fmt: str | None = DEFAULT_FORMAT, mention_lookup: MentionLookup | None = None) -> str:
+    """Render a local post body in the given format to sanitized HTML.
+
+    `mention_lookup(name)` returns the profile URL (ActivityPub id) for "name" or
+    "name@domain", or None; known @mentions become links to it.
+    """
     if not source or not source.strip():
         return ""
     if normalize_format(fmt) == "bbcode":
-        return sanitize_html(render_bbcode_unsafe(source))
-    return render_markdown(source)
+        out = sanitize_html(render_bbcode_unsafe(source))
+    else:
+        out = render_markdown(source)
+    return link_mentions(out, mention_lookup) if mention_lookup else out
 
 
 def _quote_header(name: str) -> str:
-    """'alice wrote:' with the name linked to the profile."""
-    href = "/u/" + urlquote(name, safe="@.:-_")
+    """'alice wrote:' with the name linked to the profile (absolute, so it works once federated)."""
+    href = settings.base_url + "/u/" + urlquote(name, safe="@.:-_")
     return f'<span class="quote-author"><a href="{href}">{html.escape(name)}</a> wrote:</span>'
 
 
@@ -280,6 +292,52 @@ def render_bbcode_unsafe(source: str) -> str:
     root = _bb_parse(source.replace("\r\n", "\n"))
     root.name = None
     return _bb_inner(root)
+
+
+# ---- @mentions ----------------------------------------------------------------------
+
+MENTION_RE = re.compile(
+    r"(?<![\w.@/&#-])@([A-Za-z0-9_]+(?:@[A-Za-z0-9](?:[A-Za-z0-9.\-]*[A-Za-z0-9])?(?::\d+)?)?)"
+)
+_SPLIT_TAGS_RE = re.compile(r"(<[^>]+>)")
+_SKIP_TAG_RE = re.compile(r"<(/?)(a|code|pre)\b", re.I)
+
+
+def link_mentions(html_text: str, lookup: MentionLookup) -> str:
+    """Turn @name / @name@domain in text (not inside links or code) into profile links."""
+    out, skip = [], 0
+    for part in _SPLIT_TAGS_RE.split(html_text):
+        if part.startswith("<"):
+            m = _SKIP_TAG_RE.match(part)
+            if m:
+                skip = max(0, skip - 1) if m.group(1) else skip + 1
+            out.append(part)
+        elif skip or "@" not in part:
+            out.append(part)
+        else:
+            def repl(m):
+                href = lookup(m.group(1))
+                if not href:
+                    return m.group(0)
+                return f'<a href="{html.escape(href)}" class="mention">@{m.group(1)}</a>'
+            out.append(MENTION_RE.sub(repl, part))
+    return "".join(out)
+
+
+# A link whose text starts with "@" is a mention: ours look like <a class="mention">@bob</a>,
+# Mastodon's like <a class="u-url mention">@<span>bob</span></a>.
+_MENTION_LINK_RE = re.compile(r'<a\b[^>]*\bhref="([^"]+)"[^>]*>\s*(?:<span[^>]*>)?@', re.I)
+_QUOTE_NAME_RE = re.compile(r'<span class="quote-author">(?:<a\b[^>]*>)?([^<]+?)(?:</a>)?(?: wrote:)?</span>')
+
+
+def mentioned_urls(html_text: str) -> list[str]:
+    """Profile URLs @mentioned in rendered HTML, in order, without duplicates."""
+    return list(dict.fromkeys(html.unescape(u) for u in _MENTION_LINK_RE.findall(html_text or "")))
+
+
+def quoted_names(html_text: str) -> list[str]:
+    """Names in "alice wrote:" quote headers."""
+    return list(dict.fromkeys(html.unescape(n).strip() for n in _QUOTE_NAME_RE.findall(html_text or "")))
 
 
 # ---- quoting & excerpts -------------------------------------------------------------

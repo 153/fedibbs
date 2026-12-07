@@ -21,6 +21,7 @@ from ..models import (
     Avatar,
     Delivery,
     InstanceBlock,
+    Notification,
     ModLogEntry,
     Post,
     Subforum,
@@ -283,14 +284,16 @@ def new_thread_form(request: Request, handle: str, db: Session = Depends(get_db)
 
 @router.post("/f/{handle}/new", dependencies=[Depends(verify_csrf)])
 def new_thread(request: Request, handle: str, title: str = Form(""), body: str = Form(""),
-               fmt: str = Form("markdown", alias="format"), db: Session = Depends(get_db), user: User = Depends(require_user)):
+               fmt: str = Form("markdown", alias="format"), subscribe: bool = Form(False), db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle)
     try:
         thread = services.create_thread(db, user, sf, title, body, fmt)
     except ServiceError as e:
         flash(request, e.message, "error")
         return render(request, "thread_new.html", user, sf=sf, title=title, body=body, fmt=fmt,
-                      status_code=e.status)
+                      subscribe=subscribe, status_code=e.status)
+    if subscribe:
+        services.set_thread_subscription(db, user, thread, True)
     return redirect(f"/t/{thread.id}")
 
 
@@ -402,7 +405,8 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
     fmt = (user.post_format if user else None) or "markdown"
     quote_text = _quote_text(db, thread, quote, fmt) if can_reply and quote else ""
     return render(request, "thread.html", user, thread=thread, sf=sf, posts=posts, page=page, pages=pages,
-                  is_mod=is_mod, can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text)
+                  is_mod=is_mod, can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
+                  subscribed=services.is_subscribed(db, user, thread))
 
 
 @router.get("/t/{thread_id}/quote")
@@ -441,7 +445,7 @@ def _quote_text(db: Session, thread: Thread, which: str, fmt: str) -> str:
 
 @router.post("/t/{thread_id}/reply", dependencies=[Depends(verify_csrf)])
 def reply(request: Request, thread_id: int, body: str = Form(""), parent_id: int | None = Form(None),
-          fmt: str = Form("markdown", alias="format"), db: Session = Depends(get_db), user: User = Depends(require_user)):
+          fmt: str = Form("markdown", alias="format"), subscribe: bool = Form(False), db: Session = Depends(get_db), user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id)
     parent = db.get(Post, parent_id) if parent_id else None
     try:
@@ -449,6 +453,8 @@ def reply(request: Request, thread_id: int, body: str = Form(""), parent_id: int
     except ServiceError as e:
         flash(request, e.message, "error")
         return redirect(f"/t/{thread.id}")
+    # The box starts out showing the current state, so leaving it alone changes nothing.
+    services.set_thread_subscription(db, user, thread, subscribe)
     total = db.scalar(select(func.count()).select_from(Post).where(Post.thread_id == thread.id))
     last_page = max(1, math.ceil(total / POSTS_PER_PAGE))
     return redirect(f"/t/{thread.id}?page={last_page}#p{post.id}")
@@ -468,6 +474,15 @@ def edit_thread(request: Request, thread_id: int, title: str = Form(""), body: s
                 fmt: str = Form("markdown", alias="format"), db: Session = Depends(get_db), user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id)
     _try(request, services.edit_thread, db, user, thread, title, body, fmt)
+    return redirect(f"/t/{thread.id}")
+
+
+@router.post("/t/{thread_id}/subscribe", dependencies=[Depends(verify_csrf)])
+def subscribe_thread(request: Request, thread_id: int, on: bool = Form(True), db: Session = Depends(get_db),
+                     user: User = Depends(require_user)):
+    thread = get_thread_or_404(db, thread_id)
+    if _try(request, services.set_thread_subscription, db, user, thread, on):
+        flash(request, "You'll be notified of new replies." if on else "Unsubscribed from this thread.")
     return redirect(f"/t/{thread.id}")
 
 
@@ -567,6 +582,15 @@ def save_settings(request: Request, display_name: str = Form(""), bio: str = For
     return redirect(user_path(user))
 
 
+@router.post("/settings/display", dependencies=[Depends(verify_csrf)])
+def save_display_settings(request: Request, time_format: str = Form("relative"), db: Session = Depends(get_db),
+                          user: User = Depends(require_user)):
+    user.time_format = "absolute" if time_format == "absolute" else None
+    db.commit()
+    flash(request, "Display settings saved.")
+    return redirect("/settings")
+
+
 @router.post("/settings/avatar", dependencies=[Depends(verify_csrf)])
 def save_avatar(request: Request, avatar: UploadFile | None = File(None), action: str = Form("upload"),
                 db: Session = Depends(get_db), user: User = Depends(require_user)):
@@ -590,14 +614,48 @@ def avatar_image(avatar_id: int, db: Session = Depends(get_db)):
                     headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
+# ---- notifications --------------------------------------------------------------------------
+
+NOTIFICATIONS_PER_PAGE = 50
+
+
+@router.get("/notifications")
+def notifications_page(request: Request, page: int = 1, db: Session = Depends(get_db),
+                       user: User = Depends(require_user)):
+    page = max(1, page)
+    items, total = services.list_notifications(db, user, (page - 1) * NOTIFICATIONS_PER_PAGE,
+                                               NOTIFICATIONS_PER_PAGE)
+    pages = max(1, math.ceil(total / NOTIFICATIONS_PER_PAGE))
+    return render(request, "notifications.html", user, items=items, page=page, pages=pages)
+
+
+@router.post("/notifications/read-all", dependencies=[Depends(verify_csrf)])
+def notifications_read_all(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    services.mark_all_read(db, user)
+    flash(request, "All notifications marked as read.")
+    return redirect("/notifications")
+
+
+@router.get("/notifications/{notification_id}")
+def notification_open(notification_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """Mark one notification read and go to the post it's about."""
+    n = db.get(Notification, notification_id)
+    if n is None or n.user_id != user.id:
+        raise HTTPException(404, "No such notification.")
+    n.read = True
+    db.commit()
+    return redirect(f"/p/{n.post_id}" if n.post_id else f"/t/{n.thread_id}#op")
+
+
 # ---- live preview ---------------------------------------------------------------------------
 
 
 @router.post("/preview", dependencies=[Depends(verify_csrf)])
-def preview(body: str = Form(""), fmt: str = Form("markdown", alias="format"), user: User = Depends(require_user)):
+def preview(body: str = Form(""), fmt: str = Form("markdown", alias="format"), db: Session = Depends(get_db),
+            user: User = Depends(require_user)):
     """Render a draft exactly as it will appear once posted (same renderer + sanitizer)."""
     from ..content import render as render_source
-    return HTMLResponse(render_source(body[:services.MAX_BODY], fmt), headers={"Cache-Control": "no-store"})
+    return HTMLResponse(render_source(body[:services.MAX_BODY], fmt, services.mention_lookup(db)), headers={"Cache-Control": "no-store"})
 
 
 # Examples on the formatting guide; each is rendered by the real renderer so the guide can't drift.
@@ -608,6 +666,7 @@ MARKDOWN_EXAMPLES = [
     ("Spoiler (block)", "::: spoiler Ending\nThey all **lived** happily ever after.\n:::"),
     ("Link", "[fedibbs](https://example.com)"),
     ("Image", "![a picture](/static/sample.svg)"),
+    ("Mention someone", "Thanks @alice! (or @bob@other.server)"),
     ("Quote someone", "> @alice\n> I think we should meet on Friday."),
     ("Plain quote", "> Just a quote, no name."),
     ("Inline code", "Run `pip install -e .` first."),
@@ -624,6 +683,7 @@ BBCODE_EXAMPLES = [
     ("Spoiler with title", "[spoiler=Ending]They all lived happily ever after.[/spoiler]"),
     ("Link", "[url=https://example.com]fedibbs[/url] or [url]https://example.com[/url]"),
     ("Image", "[img]/static/sample.svg[/img]"),
+    ("Mention someone", "Thanks @alice! (or @bob@other.server)"),
     ("Quote someone", "[quote=alice]I think we should meet on Friday.[/quote]"),
     ("Plain quote", "[quote]Just a quote, no name.[/quote]"),
     ("Code", "[code]print(\"hello\")[/code]"),
@@ -635,9 +695,15 @@ BBCODE_EXAMPLES = [
 @router.get("/help/formatting")
 def formatting_help(request: Request, user: User | None = Depends(current_user)):
     from ..content import render as render_source
+
+    def example_profile(handle: str) -> str:   # pretend every name exists, to show what a mention looks like
+        return "/u/" + handle
+
     sections = [
-        ("markdown", "Markdown", [(lbl, src, render_source(src, "markdown")) for lbl, src in MARKDOWN_EXAMPLES]),
-        ("bbcode", "BBCode", [(lbl, src, render_source(src, "bbcode")) for lbl, src in BBCODE_EXAMPLES]),
+        ("markdown", "Markdown", [(lbl, src, render_source(src, "markdown", example_profile))
+                                  for lbl, src in MARKDOWN_EXAMPLES]),
+        ("bbcode", "BBCode", [(lbl, src, render_source(src, "bbcode", example_profile))
+                              for lbl, src in BBCODE_EXAMPLES]),
     ]
     return render(request, "formatting_help.html", user, sections=sections)
 

@@ -24,6 +24,21 @@
   </div>
 </section>
 <section class="narrow card">
+  <h1>Display</h1>
+  <form method="post" action="/settings/display">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset class="plain">
+      <legend>Show times as</legend>
+      <label class="check"><input type="radio" name="time_format" value="relative"{% if user.time_format != 'absolute' %} checked{% endif %}>
+        Relative <span class="meta">(e.g. "17 minutes ago")</span></label>
+      <label class="check"><input type="radio" name="time_format" value="absolute"{% if user.time_format == 'absolute' %} checked{% endif %}>
+        Date and time <span class="meta">(e.g. "2026-12-07 19:04", UTC)</span></label>
+    </fieldset>
+    <p class="hint">Hover over a time to see it the other way.</p>
+    <button class="btn small">Save</button>
+  </form>
+</section>
+<section class="narrow card">
   <h1>Profile</h1>
   <form method="post" action="/settings">
     <input type="hidden" name="csrf" value="{{ csrf }}">

@@ -51,6 +51,7 @@ class User(Base):
     # Local users: "/avatars/<id>.png" (served from the avatars table). Remote users: their icon URL.
     avatar_url: Mapped[str | None] = mapped_column(String(2048))
     post_format: Mapped[str | None] = mapped_column(String(16))  # last format used: markdown/bbcode
+    time_format: Mapped[str | None] = mapped_column(String(16))  # "relative" (None) or "absolute"
     public_key_pem: Mapped[str | None] = mapped_column(Text)
     private_key_pem: Mapped[str | None] = mapped_column(Text)
     password_hash: Mapped[str | None] = mapped_column(String(255))
@@ -199,6 +200,38 @@ class Post(Base):
     thread: Mapped[Thread] = relationship()
     author: Mapped[User] = relationship()
     parent: Mapped["Post | None"] = relationship(remote_side=[id])
+
+
+class ThreadSubscription(Base):
+    """A local user who wants a notification for every new reply in a thread."""
+
+    __tablename__ = "thread_subscriptions"
+    __table_args__ = (UniqueConstraint("thread_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Notification(Base):
+    """Something a local user should see: they were quoted or @mentioned, or a thread
+    they subscribed to got a reply. `post_id` is None when it's about the opening post."""
+
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # quote | mention | reply
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    thread_id: Mapped[int] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
+    post_id: Mapped[int | None] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True)
+    read: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    actor: Mapped[User] = relationship(foreign_keys=[actor_id])
+    thread: Mapped[Thread] = relationship()
+    post: Mapped["Post | None"] = relationship()
 
 
 class SubforumBan(Base):

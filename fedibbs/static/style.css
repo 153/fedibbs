@@ -200,3 +200,26 @@ blockquote.quote { max-height: 9em; overflow: hidden; }
   .help table.syntax td { display: block; border: 0; padding: 4px 10px; }
   .help table.syntax tr { display: block; border-bottom: 1px solid var(--line); padding: 6px 0; }
 }
+
+/* notifications */
+.badge { display: inline-block; min-width: 1.4em; padding: 0 6px; border-radius: 999px; background: var(--danger);
+  color: #fff; font-size: .72rem; font-weight: 700; text-align: center; line-height: 1.5; vertical-align: 1px; }
+ul.notifications { list-style: none; padding: 0; margin: 0; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); }
+.notification { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.notification:last-child { border-bottom: 0; }
+.notification .avatar { width: 36px; height: 36px; font-size: 1rem; }
+.notification.unread { background: color-mix(in srgb, var(--tag) 55%, var(--panel)); }
+.notif-body { flex: 1; min-width: 0; color: var(--text); display: flex; flex-direction: column; gap: 2px; }
+.notif-body:hover { text-decoration: none; }
+.notif-body:hover .notif-text { text-decoration: underline; }
+.notif-excerpt { color: var(--muted); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notification .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin-top: 8px; flex: none; }
+
+/* thread subscriptions */
+.thread-sub { display: block; margin: -6px 0 12px; font-size: .88rem; }
+.subscribe-check { font-size: .9rem; margin: 6px 0 12px; }
+a.mention { font-weight: 600; }
+fieldset.plain { border: 0; padding: 0; margin: 0 0 6px; }
+fieldset.plain legend { font-weight: 500; margin-bottom: 4px; }
+fieldset.plain label.check { margin: 4px 0; }

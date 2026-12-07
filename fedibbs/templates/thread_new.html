@@ -11,6 +11,8 @@
     <label>Title <input name="title" required maxlength="300" value="{{ title or '' }}"></label>
     <label for="body">Body</label>
     {{ editor(body or '', fmt, rows=12) }}
+    <label class="check subscribe-check"><input type="checkbox" name="subscribe" value="true"{% if subscribe %} checked{% endif %}>
+      Notify me of replies to this thread</label>
     <button class="btn">Post thread</button>
   </form>
 </section>
