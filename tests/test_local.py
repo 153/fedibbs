@@ -616,3 +616,62 @@ def test_captcha_expiry_and_limits(monkeypatch):
     ids = [captcha.new_challenge() for _ in range(25)]
     assert len(captcha._pending) <= 10 and ids[-1] in captcha._pending and ids[0] not in captcha._pending
     assert not captcha.check(None, "x") and not captcha.check("nope", "x")
+
+
+def test_atom_feeds(make_client):
+    import xml.etree.ElementTree as ET
+    A = "{http://www.w3.org/2005/Atom}"
+
+    c = make_client()
+    tok = register(c, "feeder")
+    c.post("/new-subforum", data={"name": "feedsf", "title": "Feed & Co", "csrf": tok})
+    first = _thread_id(c.post("/f/feedsf/new", data={"title": "First <thread>", "body": "Hello **world**",
+                                                     "csrf": tok}))
+    second = _thread_id(c.post("/f/feedsf/new", data={"title": "Second", "body": "bye\x01", "csrf": tok}))
+    gone = _thread_id(c.post("/f/feedsf/new", data={"title": "Gone", "body": "x", "csrf": tok}))
+    c.post(f"/t/{gone}/delete", data={"csrf": tok})
+
+    # Subforum feed: newest threads first, deleted ones left out, valid XML.
+    r = c.get("/f/feedsf/feed.atom")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/atom+xml")
+    feed = ET.fromstring(r.content)
+    assert feed.tag == A + "feed"
+    assert feed.get("{http://www.w3.org/XML/1998/namespace}base") == "http://testserver/"
+    assert feed.find(A + "title").text.startswith("Feed & Co")
+    assert feed.find(A + "link[@rel='self']").get("href") == "http://testserver/f/feedsf/feed.atom"
+    entries = feed.findall(A + "entry")
+    assert [e.find(A + "title").text for e in entries] == ["Second", "First <thread>"]
+    assert entries[1].find(A + "id").text == f"http://testserver/t/{first}"
+    assert entries[1].find(A + "content").get("type") == "html"
+    assert "<strong>world</strong>" in entries[1].find(A + "content").text
+    assert entries[1].find(A + "author/" + A + "name").text == "feeder"
+    assert "\x01" not in r.text
+
+    # Readers polling an unchanged feed get 304.
+    etag = r.headers["etag"]
+    assert c.get("/f/feedsf/feed.atom", headers={"If-None-Match": etag}).status_code == 304
+
+    # Thread feed: replies newest first, then the opening post; deleted replies left out.
+    c.post(f"/t/{first}/reply", data={"body": "reply one", "csrf": tok})
+    c.post(f"/t/{first}/reply", data={"body": "reply two", "csrf": tok})
+    c.post(f"/t/{first}/reply", data={"body": "reply removed", "csrf": tok})
+    removed = re.findall(r'id="p(\d+)"', c.get(f"/t/{first}").text)[-1]
+    c.post(f"/p/{removed}/delete", data={"csrf": tok})
+    r = c.get(f"/t/{first}/feed.atom")
+    feed = ET.fromstring(r.content)
+    contents = [e.find(A + "content").text for e in feed.findall(A + "entry")]
+    assert "reply two" in contents[0] and "reply one" in contents[1] and "Hello" in contents[-1]
+    assert not any("reply removed" in x for x in contents)
+    assert feed.findall(A + "entry")[-1].find(A + "id").text == f"http://testserver/t/{first}"
+    assert c.get(f"/t/{first}/feed.atom", headers={"If-None-Match": etag}).status_code == 200
+
+    # The subforum feed changed too (no stale 304), deleted/unknown things are refused.
+    assert c.get(f"/t/{gone}/feed.atom").status_code == 410
+    assert c.get("/t/999999/feed.atom").status_code == 404
+    assert c.get("/f/nosuchforum/feed.atom").status_code == 404
+
+    # Pages advertise their feeds to feed readers and show a link.
+    page = c.get("/f/feedsf").text
+    assert '<link rel="alternate" type="application/atom+xml"' in page and 'href="/f/feedsf/feed.atom"' in page
+    page = c.get(f"/t/{first}").text
+    assert f'href="/t/{first}/feed.atom"' in page and "Atom feed" in page

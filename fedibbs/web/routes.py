@@ -274,6 +274,39 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
                   banned=bool(user and services.is_banned(db, user, sf)))
 
 
+# ---- Atom feeds ------------------------------------------------------------------------------
+
+
+def _feed_response(request: Request, body: bytes) -> Response:
+    """Atom with an ETag, so feed readers polling an unchanged feed get a tiny 304."""
+    import hashlib
+    etag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
+    headers = {"ETag": etag, "Cache-Control": "public, max-age=300"}
+    if etag in [t.strip() for t in request.headers.get("if-none-match", "").split(",")]:
+        return Response(status_code=304, headers=headers)
+    return Response(body, media_type="application/atom+xml; charset=utf-8", headers=headers)
+
+
+@router.get("/f/{handle}/feed.atom")
+def subforum_feed(request: Request, handle: str, db: Session = Depends(get_db)):
+    from .. import feeds
+    sf = get_subforum_or_404(db, handle)
+    threads = db.scalars(select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False))
+                         .order_by(Thread.created_at.desc()).limit(feeds.FEED_THREADS)).all()
+    return _feed_response(request, feeds.subforum_feed(sf, threads, sf_path(sf)))
+
+
+@router.get("/t/{thread_id}/feed.atom")
+def thread_feed(request: Request, thread_id: int, db: Session = Depends(get_db)):
+    from .. import feeds
+    thread = get_thread_or_404(db, thread_id)
+    if thread.deleted:
+        raise HTTPException(410, "This thread was deleted.")
+    posts = db.scalars(select(Post).where(Post.thread_id == thread.id, Post.deleted.is_(False))
+                       .order_by(Post.created_at.desc(), Post.id.desc()).limit(feeds.FEED_POSTS)).all()
+    return _feed_response(request, feeds.thread_feed(thread, posts))
+
+
 @router.post("/f/{handle}/subscribe", dependencies=[Depends(verify_csrf)])
 def subscribe(request: Request, handle: str, db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle)

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "macros.html" import author_link, sf_link, pager, avatar, editor %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
+{% block head %}{% if not thread.deleted %}<link rel="alternate" type="application/atom+xml" title="{{ thread.title }}: replies" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
 <div class="crumbs"><a href="/">Home</a> › {{ sf_link(sf) }}</div>
 <div class="heading-row">
@@ -11,6 +12,8 @@
   </h1>
 </div>
 
+<div class="thread-tools">
+{% if not thread.deleted %}<a class="feed-link" href="/t/{{ thread.id }}/feed.atom" title="Follow this thread in a feed reader">Atom feed</a>{% endif %}
 {% if user %}
 <form class="inline thread-sub" method="post" action="/t/{{ thread.id }}/subscribe">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -19,6 +22,7 @@
   {% else %}<button class="link">Subscribe to replies</button>{% endif %}
 </form>
 {% endif %}
+</div>
 
 {% if is_mod and sf.local %}
 <div class="modbar">

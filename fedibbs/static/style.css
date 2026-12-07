@@ -231,3 +231,12 @@ fieldset.plain label.check { margin: 4px 0; }
   margin-bottom: 6px; background: #eee; }
 .captcha input { max-width: 260px; text-transform: uppercase; letter-spacing: .15em; font-family: ui-monospace, monospace; }
 .captcha .hint { margin-top: 6px; }
+
+/* Atom feed links */
+.thread-tools { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: -6px 0 12px; font-size: .88rem; }
+.thread-tools .thread-sub { margin: 0; }
+a.feed-link::before { content: ""; display: inline-block; width: .8em; height: .8em; margin-right: 5px; vertical-align: -1px;
+  border-radius: 2px; background:
+    radial-gradient(circle at 22% 78%, #fff 0 12%, transparent 13%),
+    radial-gradient(circle at 0 100%, transparent 0 38%, #fff 39% 52%, transparent 53% 66%, #fff 67% 80%, transparent 81%),
+    #f26522; }
