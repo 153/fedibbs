@@ -206,6 +206,21 @@ def _str(value) -> str | None:
     return None
 
 
+def _image_url(value) -> str | None:
+    """URL of an actor's icon, which may be a string, Image/Link object, or a list of them."""
+    if isinstance(value, list):
+        value = value[0] if value else None
+    if isinstance(value, dict):
+        value = value.get("url") or value.get("href")
+        if isinstance(value, list):
+            value = value[0] if value else None
+        if isinstance(value, dict):
+            value = value.get("href")
+    if isinstance(value, str) and value.startswith(("https://", "http://")) and len(value) <= 2048:
+        return value
+    return None
+
+
 def upsert_actor(db: Session, data: dict) -> User | Subforum:
     ap_id = data.get("id")
     kind = data.get("type")
@@ -244,6 +259,7 @@ def upsert_actor(db: Session, data: dict) -> User | Subforum:
             db.add(user)
         user.display_name = (data.get("name") or None) and str(data["name"])[:255]
         user.bio = sanitize_html(data.get("summary"))
+        user.avatar_url = _image_url(data.get("icon"))
         user.inbox = data.get("inbox")
         user.shared_inbox = _shared_inbox(data)
         user.url = _str(data.get("url")) or ap_id

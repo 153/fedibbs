@@ -1,6 +1,28 @@
 {% extends "base.html" %}
+{% from "macros.html" import avatar %}
 {% block title %}Settings · {{ settings.instance_name }}{% endblock %}
 {% block content %}
+<section class="narrow card">
+  <h1>Avatar</h1>
+  <div class="avatar-edit">
+    {{ avatar(user, "large") }}
+    <div>
+      <form method="post" action="/settings/avatar" enctype="multipart/form-data">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="file" name="avatar" accept="image/png,image/jpeg,image/gif,image/webp" required>
+        <p class="hint">PNG, JPEG, GIF or WebP, up to 5 MB. It's cropped to a square and shrunk to 128×128.</p>
+        <button class="btn small">Upload</button>
+      </form>
+      {% if user.avatar_url %}
+      <form method="post" action="/settings/avatar">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="remove">
+        <button class="link danger">Remove avatar</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
 <section class="narrow card">
   <h1>Profile</h1>
   <form method="post" action="/settings">

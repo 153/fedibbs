@@ -136,3 +136,30 @@ blockquote.quote { max-height: 9em; overflow: hidden; }
   border: 1px dashed var(--line); border-radius: var(--radius); padding: 8px 14px; margin-bottom: 14px; font-size: .9rem; }
 .pager { display: flex; gap: 16px; justify-content: center; margin: 16px 0; color: var(--muted); }
 .box input { margin-bottom: 6px; }
+
+/* avatars */
+.avatar { display: block; width: 48px; height: 48px; border-radius: 50%; object-fit: cover;
+  background: var(--tag); flex: none; }
+.avatar.placeholder { display: flex; align-items: center; justify-content: center;
+  color: var(--accent); font-weight: 700; font-size: 1.2rem; user-select: none; }
+.avatar.large { width: 96px; height: 96px; font-size: 2.4rem; }
+.avatar.tiny { display: inline-block; width: 22px; height: 22px; vertical-align: middle; margin-right: 6px; }
+.post-author .avatar { margin-bottom: 8px; }
+.profile-head { display: flex; gap: 16px; align-items: center; }
+.profile-head h1 { margin: 0 0 4px; }
+.avatar-edit { display: flex; gap: 16px; align-items: flex-start; }
+.avatar-edit input[type=file] { padding: 5px; margin-bottom: 6px; }
+.avatar-edit form + form { margin-top: 10px; }
+@media (max-width: 640px) {
+  .post-author { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .post-author .avatar { width: 32px; height: 32px; font-size: .95rem; margin: 0; }
+}
+
+/* live preview above the editor */
+.preview { border: 1px dashed var(--line); border-radius: 6px; padding: 8px 12px 10px; margin: 10px 0;
+  background: var(--bg); max-height: 420px; overflow-y: auto; }
+.preview[hidden] { display: none; }
+.preview-label { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--muted); margin-bottom: 4px; }
+.preview-body > :first-child { margin-top: 0; }
+.preview-body > :last-child { margin-bottom: 0; }

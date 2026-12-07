@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -18,6 +18,7 @@ from ..ap.inbox import start_backfill
 from ..config import settings
 from ..db import get_db
 from ..models import (
+    Avatar,
     Delivery,
     InstanceBlock,
     ModLogEntry,
@@ -527,6 +528,40 @@ def save_settings(request: Request, display_name: str = Form(""), bio: str = For
     db.commit()
     flash(request, "Profile saved.")
     return redirect(user_path(user))
+
+
+@router.post("/settings/avatar", dependencies=[Depends(verify_csrf)])
+def save_avatar(request: Request, avatar: UploadFile | None = File(None), action: str = Form("upload"),
+                db: Session = Depends(get_db), user: User = Depends(require_user)):
+    from ..avatars import MAX_UPLOAD_BYTES, process_avatar
+    if action == "remove":
+        services.set_avatar(db, user, None)
+        flash(request, "Avatar removed.")
+        return redirect("/settings")
+    raw = avatar.file.read(MAX_UPLOAD_BYTES + 1) if avatar is not None else b""
+    if _try(request, lambda: services.set_avatar(db, user, process_avatar(raw))):
+        flash(request, "Avatar updated.")
+    return redirect("/settings")
+
+
+@router.get("/avatars/{avatar_id}.png")
+def avatar_image(avatar_id: int, db: Session = Depends(get_db)):
+    avatar = db.get(Avatar, avatar_id)
+    if avatar is None:
+        raise HTTPException(404, "No such avatar.")
+    return Response(avatar.data, media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+# ---- live preview ---------------------------------------------------------------------------
+
+
+@router.post("/preview", dependencies=[Depends(verify_csrf)])
+def preview(body: str = Form(""), user: User = Depends(require_user)):
+    """Render a draft exactly as it will appear once posted (same Markdown + sanitizer)."""
+    from ..content import render_markdown
+    html = render_markdown(body[:services.MAX_BODY]) if body.strip() else ""
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 
 # ---- moderation log & admin -----------------------------------------------------------------

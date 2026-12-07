@@ -25,6 +25,21 @@
   </li>
 {%- endmacro %}
 
+{% macro avatar(u, cls="") -%}
+  {%- if u.avatar_url -%}
+    <img class="avatar {{ cls }}" src="{{ u.avatar_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+  {%- else -%}
+    <span class="avatar placeholder {{ cls }}" aria-hidden="true">{{ (u.name or '?')[:1]|upper }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro preview_box(id) -%}
+  <div class="preview" id="{{ id }}" hidden aria-live="polite">
+    <div class="preview-label">Preview</div>
+    <div class="preview-body content"></div>
+  </div>
+{%- endmacro %}
+
 {% macro csrf_field(csrf) -%}<input type="hidden" name="csrf" value="{{ csrf }}">{%- endmacro %}
 
 {% macro pager(page, pages, base) -%}

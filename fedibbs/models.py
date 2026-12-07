@@ -15,6 +15,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -47,6 +48,8 @@ class User(Base):
     shared_inbox: Mapped[str | None] = mapped_column(String(2048))
     display_name: Mapped[str | None] = mapped_column(String(255))
     bio: Mapped[str | None] = mapped_column(Text)
+    # Local users: "/avatars/<id>.png" (served from the avatars table). Remote users: their icon URL.
+    avatar_url: Mapped[str | None] = mapped_column(String(2048))
     public_key_pem: Mapped[str | None] = mapped_column(Text)
     private_key_pem: Mapped[str | None] = mapped_column(Text)
     password_hash: Mapped[str | None] = mapped_column(String(255))
@@ -66,6 +69,18 @@ class User(Base):
     @property
     def delivery_inbox(self) -> str | None:
         return self.shared_inbox or self.inbox
+
+
+
+class Avatar(Base):
+    """A local user's uploaded avatar, already resized and re-encoded as PNG."""
+
+    __tablename__ = "avatars"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Subforum(Base):

@@ -187,3 +187,98 @@ def test_markdown_is_sanitized():
     assert "<script" not in render_markdown("<script>alert(1)</script>")
     out = sanitize_html('<p onclick="x">hi <a href="javascript:alert(1)">l</a></p>')
     assert "onclick" not in out and "javascript" not in out
+
+
+def _png(w=300, h=200, color=(200, 30, 30)):
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), color).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_live_preview(make_client):
+    c = make_client()
+    tok = register(c, "previewer")
+
+    r = c.post("/preview", data={"body": "Hi **there**\n\n<script>alert(1)</script>", "csrf": tok})
+    assert r.status_code == 200
+    assert "<strong>there</strong>" in r.text and "<script" not in r.text
+    assert c.post("/preview", data={"body": "   ", "csrf": tok}).text == ""
+
+    # CSRF required; anonymous users are sent to log in.
+    assert c.post("/preview", data={"body": "x"}).status_code == 403
+    anon = make_client()
+    anon_tok = csrf_of(anon.get("/login").text)
+    assert anon.post("/preview", data={"body": "x", "csrf": anon_tok}).status_code == 303
+
+    # Editors carry the preview hook; the script is allowed by the CSP.
+    r = c.post("/new-subforum", data={"name": "previews", "title": "Previews", "csrf": tok})
+    page = c.get("/f/previews/new")
+    assert 'data-preview="body-preview"' in page.text and "/static/preview.js" in page.text
+    assert "script-src 'self'" in page.headers["content-security-policy"]
+
+
+def test_avatar_upload_display_federate_remove(make_client):
+    c = make_client()
+    tok = register(c, "picuser")
+
+    r = c.post("/settings/avatar", data={"csrf": tok}, files={"avatar": ("me.png", _png(), "image/png")})
+    assert r.status_code == 303
+    profile = c.get("/u/picuser").text
+    m = re.search(r'src="(/avatars/\d+\.png)"', profile)
+    assert m, "avatar not shown on profile"
+
+    img = c.get(m.group(1))
+    assert img.headers["content-type"] == "image/png" and "immutable" in img.headers["cache-control"]
+    import io
+    from PIL import Image
+    assert Image.open(io.BytesIO(img.content)).size == (128, 128)
+
+    person = c.get("/u/picuser", headers=AP).json()
+    assert person["icon"]["url"] == "http://testserver" + m.group(1)
+
+    # Replacing deletes the old image.
+    c.post("/settings/avatar", data={"csrf": tok}, files={"avatar": ("b.png", _png(color=(0, 0, 255)), "image/png")})
+    assert c.get(m.group(1)).status_code == 404
+
+    # Non-images are rejected with a message, and nothing changes.
+    r = c.post("/settings/avatar", data={"csrf": tok}, files={"avatar": ("x.png", b"not an image", "image/png")})
+    assert r.status_code == 303
+    assert "readable image" in c.get("/settings").text
+
+    r = c.post("/settings/avatar", data={"csrf": tok, "action": "remove"})
+    assert r.status_code == 303
+    assert "/avatars/" not in c.get("/u/picuser").text
+    assert "icon" not in c.get("/u/picuser", headers=AP).json()
+
+
+def test_remote_actor_icon_parsing():
+    from fedibbs.ap.fetch import _image_url
+    assert _image_url({"type": "Image", "url": "https://x.example/a.png"}) == "https://x.example/a.png"
+    assert _image_url([{"type": "Image", "url": "https://x.example/b.png"}]) == "https://x.example/b.png"
+    assert _image_url({"url": {"type": "Link", "href": "https://x.example/c.png"}}) == "https://x.example/c.png"
+    assert _image_url("javascript:alert(1)") is None
+    assert _image_url(None) is None
+
+
+def test_old_database_gets_new_columns(tmp_path):
+    import sqlite3
+    from sqlalchemy import create_engine, inspect
+    import fedibbs.db as dbmod
+
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR(64))")
+    con.commit()
+    con.close()
+
+    old_engine = dbmod.engine
+    dbmod.engine = create_engine(f"sqlite:///{path}")
+    try:
+        dbmod._add_missing_columns()
+        cols = {c["name"] for c in inspect(dbmod.engine).get_columns("users")}
+    finally:
+        dbmod.engine.dispose()
+        dbmod.engine = old_engine
+    assert "avatar_url" in cols

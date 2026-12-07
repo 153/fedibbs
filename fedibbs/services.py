@@ -451,3 +451,24 @@ def unblock_domain(db: Session, admin: User, domain: str) -> None:
     db.execute(delete(InstanceBlock).where(InstanceBlock.domain == domain))
     modlog(db, "unblock_domain", domain, admin)
     db.commit()
+
+
+# ---- avatars --------------------------------------------------------------------
+
+
+def set_avatar(db: Session, user: User, png: bytes | None) -> None:
+    """Replace (or with None, remove) a local user's avatar. `png` is already processed."""
+    from .models import Avatar
+
+    if not user.local:
+        raise ServiceError("Only local users have uploaded avatars.", 403)
+    for old in db.scalars(select(Avatar).where(Avatar.user_id == user.id)).all():
+        db.delete(old)
+    user.avatar_url = None
+    if png is not None:
+        avatar = Avatar(user_id=user.id, data=png)
+        db.add(avatar)
+        db.flush()
+        # A new id per upload, so the URL can be cached forever.
+        user.avatar_url = f"/avatars/{avatar.id}.png"
+    db.commit()

@@ -64,7 +64,7 @@ def create_app() -> FastAPI:
         response.headers.setdefault("Referrer-Policy", "same-origin")
         response.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; img-src * data:; style-src 'self'; script-src 'none'; frame-ancestors 'none'",
+            "default-src 'self'; img-src * data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'",
         )
         return response
 

@@ -27,7 +27,7 @@ def _public_key(owner: str, pem: str | None) -> dict:
 
 def user_actor(user: User) -> dict:
     ap_id = user.ap_id
-    return with_context({
+    actor = {
         "type": "Person",
         "id": ap_id,
         "preferredUsername": user.username,
@@ -41,7 +41,11 @@ def user_actor(user: User) -> dict:
         "published": iso(user.created_at),
         "discoverable": True,
         "manuallyApprovesFollowers": False,
-    })
+    }
+    if user.avatar_url:
+        url = settings.base_url + user.avatar_url if user.avatar_url.startswith("/") else user.avatar_url
+        actor["icon"] = {"type": "Image", "mediaType": "image/png", "url": url}
+    return with_context(actor)
 
 
 def subforum_actor(sf: Subforum) -> dict:

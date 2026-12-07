@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import author_link, sf_link, pager %}
+{% from "macros.html" import author_link, sf_link, pager, avatar, preview_box %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
 {% block content %}
 <div class="crumbs"><a href="/">Home</a> › {{ sf_link(sf) }}</div>
@@ -37,6 +37,7 @@
 {% if page == 1 %}
 <article class="post op" id="op">
   <aside class="post-author">
+    {{ avatar(thread.author) }}
     {{ author_link(thread.author) }}
     <div class="meta">Thread starter</div>
   </aside>
@@ -71,6 +72,7 @@
 {% for p in posts %}
 <article class="post{% if p.deleted %} deleted{% endif %}" id="p{{ p.id }}">
   <aside class="post-author">
+    {{ avatar(p.author) }}
     {{ author_link(p.author) }}
     {% if p.author_id == thread.author_id %}<div class="meta">OP</div>{% endif %}
   </aside>
@@ -120,7 +122,8 @@
   <form method="post" action="/t/{{ thread.id }}/reply">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if reply_to and reply_to.isdigit() %}<input type="hidden" name="parent_id" value="{{ reply_to }}">{% endif %}
-    <textarea name="body" rows="7" required placeholder="Write a reply (Markdown supported)"></textarea>
+    {{ preview_box("reply-preview") }}
+    <textarea name="body" rows="7" required placeholder="Write a reply (Markdown supported)" data-preview="reply-preview"></textarea>
     <button class="btn">Post reply</button>
     {% if reply_to %}<a href="/t/{{ thread.id }}?page={{ page }}#reply">Reply to the thread instead</a>{% endif %}
   </form>

@@ -1,14 +1,19 @@
 {% extends "base.html" %}
-{% from "macros.html" import thread_row %}
+{% from "macros.html" import thread_row, avatar %}
 {% block title %}{{ profile.name }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <div class="profile card">
+  <div class="profile-head">
+  {{ avatar(profile, "large") }}
+  <div>
   <h1>{{ profile.name }}</h1>
   <div class="meta">@{{ profile.handle }}
     {% if profile.is_admin and profile.local %}<span class="tag">Admin</span>{% endif %}
     {% if profile.is_suspended %}<span class="tag danger">Suspended</span>{% endif %}
     · joined {{ profile.created_at|timeago }}
     {% if not profile.local %} · <a href="{{ profile.url or profile.ap_id }}" rel="nofollow noopener">remote profile</a>{% endif %}
+  </div>
+  </div>
   </div>
   {% if profile.bio %}<div class="desc">{{ profile.bio|safe }}</div>{% endif %}
   {% if user and user.id == profile.id %}<p><a href="/settings">Edit profile</a></p>{% endif %}

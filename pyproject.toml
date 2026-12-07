@@ -16,6 +16,7 @@ dependencies = [
     "itsdangerous>=2.1",
     "markdown>=3.5",
     "nh3>=0.2",
+    "pillow>=10",
     # fastapi 0.165's built-in telemetry calls an opentelemetry API removed in 1.46.
     "opentelemetry-api<1.46",
 ]

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ settings.instance_name }}{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/preview.js" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -18,7 +19,7 @@
       {% if user %}
         <a href="/new-subforum">New subforum</a>
         {% if user.is_admin %}<a href="/admin">Admin</a>{% endif %}
-        <a href="{{ user_path(user) }}">{{ user.username }}</a>
+        <a class="me" href="{{ user_path(user) }}">{% if user.avatar_url %}<img class="avatar tiny" src="{{ user.avatar_url }}" alt="">{% endif %}{{ user.username }}</a>
         <form class="inline" method="post" action="/logout">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button class="link">Log out</button>
