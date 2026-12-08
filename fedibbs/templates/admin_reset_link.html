@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "macros.html" import author_link %}
+{% block title %}Password reset link · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<section class="narrow card">
+  <h1>Password reset link</h1>
+  <p>For {{ author_link(target) }}. Send it to them privately (not in a public post).</p>
+  <div class="row-form">
+    <input id="reset-link" value="{{ link }}" readonly aria-label="Password reset link">
+    <button type="button" class="btn small" data-copy="reset-link" hidden>Copy</button>
+  </div>
+  <p class="hint">It works once, until {{ reset.expires_at.strftime('%Y-%m-%d %H:%M') }} UTC. Whoever opens it can
+    choose a new password for this account and is logged in. Using it logs the account out everywhere else.</p>
+  <p class="hint">This page is the only time the link is shown. Making another link cancels this one.</p>
+  <p><a href="/admin">Back to administration</a></p>
+</section>
+{% endblock %}

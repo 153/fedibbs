@@ -21,6 +21,12 @@ fedibbs users can also follow and post in communities hosted on those servers.
 ## Features
 
 - Accounts (the first registered user becomes instance admin), profiles, Markdown posts (sanitized)
+- Passwords: users change theirs in Settings. Admins can make a one-time **reset link** for anyone who
+  has forgotten theirs (Admin › Users › Reset link, or `python -m fedibbs reset-link <username>`)
+  and send it to them. A link works once, for 72 hours; making a new one cancels the old one. Only a
+  hash of it is stored. Changing a password either way logs the account out on every other device.
+- Wrong passwords are limited: 5 tries per account and 20 in all per IP address, per 15 minutes
+  (counted in memory, so a restart clears them)
 - Subforums, paginated threads, replies with quoting of the parent post, edit and delete
 - Likes on other users' posts; each author's likes received are shown on their profile and under
   their avatar in threads, along with when they joined
@@ -119,7 +125,21 @@ nginx refuses request bodies over 1 MB by default, which blocks larger attachmen
 `client_max_body_size` a little above `upload_max_mb` (for example `client_max_body_size 3m;`).
 Caddy has no such limit by default.
 
-Other commands: `python -m fedibbs init-db`, `python -m fedibbs make-admin <username>`.
+Other commands:
+
+- `python -m fedibbs init-db`: create the database, or upgrade it (the server also does this when it starts)
+- `python -m fedibbs make-admin <username>`
+- `python -m fedibbs reset-link <username>`: print a password reset link, e.g. when the only admin is locked out
+
+### Upgrading
+
+Stop the server, update the code (`git pull`, then `pip install -e .` again in case the dependencies
+changed), and start it. If the new version changes the database, the server first copies it next to
+itself (`fedibbs.db.backup-<date>-<time>`) and then upgrades it. Keep the backup until you're happy
+with the new version: to go back, stop the server, replace `fedibbs.db` with the backup and run the
+older code. The server refuses to start on a database that a newer version has already upgraded.
+
+Databases from before fedibbs used migrations are upgraded the same way.
 
 ### Moving to a new address
 
@@ -142,9 +162,29 @@ address keep their copies under it.
 .\.venv\Scripts\python -m pytest -q
 ```
 
+`tests/test_migrations.py` checks that the migrations build exactly the schema in `models.py`, so a
+model change without a migration fails the tests.
+
 `tests/test_federation.py` starts **two real fedibbs servers** on random local ports. They talk to
 each other over signed HTTP. The test checks discovery, follow/accept, backfill, replies in both
 directions, posting a thread to a remote subforum, and federated lock, pin, delete and ban.
+
+## Changing the database
+
+Every change to `models.py` that changes the schema needs a migration:
+
+```powershell
+.\.venv\Scripts\python -m fedibbs new-migration "add bookmarks"
+```
+
+This compares the models with a scratch database built from the existing migrations (your own
+database isn't touched) and writes `fedibbs/migrations/versions/NNNN_add_bookmarks.py`. Read it
+before committing: it can't tell a
+rename from a drop and an add, it doesn't move data, and a new column that can't be empty needs a
+`server_default` for the rows already there. `--empty` writes a blank migration for data changes.
+SQLite can't change most columns in place, so migrations use Alembic's batch mode, which rebuilds the
+table; fedibbs turns foreign keys off while migrations run so rebuilding a table doesn't delete the
+rows that point at it. Don't edit a migration once it has been released; add another.
 
 ## Layout
 
@@ -153,6 +193,8 @@ fedibbs/
   app.py            FastAPI app, middleware, error pages
   config.py         settings from config.toml / environment
   models.py         SQLAlchemy models (users, subforums, threads, posts, bans, deliveries, …)
+  db.py             engine, sessions, running migrations
+  migrations/       Alembic migrations (versions/0001_baseline.py, 0002_…, …)
   services.py       domain logic + permission checks (used by the web UI)
   content.py        Markdown rendering, HTML sanitizing
   ap/
@@ -182,8 +224,8 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
 - Signatures are published as a `signature` property (HTML, namespace `https://github.com/153/fedibbs/ns#`)
   on the user's actor, so other fedibbs servers show them. Lemmy, Mastodon and others ignore it.
 - No account deletion or migration (`Move`) yet.
-- SQLite is fine for a small to medium instance. Moving to Postgres means changing the engine URL
-  and adding migrations (Alembic). There are no migrations yet, so schema changes currently need a
-  fresh DB.
+- SQLite is fine for a small to medium instance. Moving to Postgres means changing the engine URL;
+  the migrations are Alembic's, but they have only been run on SQLite.
+- No email yet, so there is no "forgot password" link on the login page: an admin makes reset links.
 - Not yet tested against live Lemmy/Mbin/Mastodon instances. The shapes follow their
   documented formats, but real-world interop testing is the next step.

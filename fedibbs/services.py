@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import logging
+import secrets
+from datetime import timedelta
+
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
@@ -12,6 +17,7 @@ from .content import normalize_format, render, render_markdown
 from .models import (
     InstanceBlock,
     Like,
+    PasswordReset,
     ModLogEntry,
     Post,
     Subforum,
@@ -22,7 +28,7 @@ from .models import (
     User,
     utcnow,
 )
-from .security import generate_keypair, hash_password, valid_name
+from .security import generate_keypair, hash_password, valid_name, verify_password
 
 MAX_TITLE = 300
 MAX_BODY = 50_000
@@ -119,8 +125,7 @@ def register(db: Session, username: str, password: str, display_name: str = "") 
     username = username.strip().lower()
     if not valid_name(username):
         raise ServiceError("Username must be 2-32 characters: a-z, 0-9 and _.")
-    if len(password) < 8:
-        raise ServiceError("Password must be at least 8 characters.")
+    check_new_password(password)
     if _name_taken(db, username):
         raise ServiceError("That name is taken.")
     first = db.scalar(select(func.count()).select_from(User).where(User.local.is_(True))) == 0
@@ -461,6 +466,89 @@ def unsubscribe(db: Session, user: User, sf: Subforum) -> None:
 
 
 # ---- instance administration ----------------------------------------------------
+
+
+# ---- passwords -----------------------------------------------------------------------------
+
+MIN_PASSWORD = 8
+MAX_PASSWORD = 1024  # scrypt is slow on purpose; don't let anyone hash megabytes
+RESET_LINK_HOURS = 72
+
+
+def check_new_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD:
+        raise ServiceError(f"Password must be at least {MIN_PASSWORD} characters.")
+    if len(password) > MAX_PASSWORD:
+        raise ServiceError(f"Password can be at most {MAX_PASSWORD} characters.")
+
+
+def _set_password(db: Session, user: User, password: str) -> None:
+    """Store a new password, log out the user's other sessions and cancel unused reset links."""
+    check_new_password(password)
+    user.password_hash = hash_password(password)
+    user.session_version = (user.session_version or 0) + 1
+    db.execute(update(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))
+               .values(used_at=utcnow()))
+
+
+def change_password(db: Session, user: User, current: str, new: str, confirm: str) -> None:
+    if not verify_password(current, user.password_hash):
+        raise ServiceError("Your current password isn't right.")
+    if new != confirm:
+        raise ServiceError("The two new passwords don't match.")
+    _set_password(db, user, new)
+    db.commit()
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_password_reset(db: Session, user: User, created_by: User | None) -> tuple[str, PasswordReset]:
+    """Make a one-time link that lets `user` set a new password, cancelling any earlier unused ones.
+    Returns (link, row). The link's token isn't stored, so it can only be shown now.
+    `created_by` is the admin making it, or None from the command line."""
+    if created_by is not None:
+        require_admin(created_by)
+    if not user.local or not user.password_hash:
+        raise ServiceError("Only local accounts have passwords to reset.")
+    now = utcnow()
+    db.execute(update(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))
+               .values(used_at=now))
+    token = secrets.token_urlsafe(32)
+    reset = PasswordReset(user_id=user.id, token_hash=_token_hash(token),
+                          created_by_id=created_by.id if created_by else None,
+                          created_at=now, expires_at=now + timedelta(hours=RESET_LINK_HOURS))
+    db.add(reset)
+    db.commit()
+    logging.getLogger("fedibbs").info("password reset link for %s made by %s", user.username,
+                                      created_by.username if created_by else "the command line")
+    return urls.password_reset(token), reset
+
+
+def find_password_reset(db: Session, token: str) -> PasswordReset | None:
+    """The reset link for `token` if it can still be used (not used, not expired, account usable)."""
+    if not token or len(token) > 100:
+        return None
+    reset = db.scalar(select(PasswordReset).where(PasswordReset.token_hash == _token_hash(token)))
+    if reset is None or reset.used_at is not None or reset.expires_at <= utcnow():
+        return None
+    if not reset.user.local or not reset.user.password_hash:
+        return None
+    return reset
+
+
+def use_password_reset(db: Session, token: str, new: str, confirm: str) -> User:
+    reset = find_password_reset(db, token)
+    if reset is None:
+        raise ServiceError("This password reset link has expired or was already used. Ask an admin for a new one.",
+                           status=404)
+    if new != confirm:
+        raise ServiceError("The two passwords don't match.")
+    user = reset.user
+    _set_password(db, user, new)  # also marks this link used
+    db.commit()
+    return user
 
 
 def set_suspended(db: Session, admin: User, target: User, suspended: bool, reason: str = "") -> None:

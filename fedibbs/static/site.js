@@ -91,4 +91,18 @@
     var s = ev.target.closest && ev.target.closest(".spoiler");
     if (s && s.tagName === "SPAN") s.classList.toggle("revealed");
   });
+
+  // ---- copy buttons ------------------------------------------------------------------
+  // <button data-copy="id-of-input">: copies that input's value.
+  document.querySelectorAll("button[data-copy]").forEach(function (btn) {
+    btn.hidden = false;  // only useful with scripts on
+    btn.addEventListener("click", function () {
+      var input = document.getElementById(btn.dataset.copy);
+      if (!input) return;
+      input.select();
+      var done = function () { btn.textContent = "Copied"; };
+      if (navigator.clipboard) navigator.clipboard.writeText(input.value).then(done, function () {});
+      else if (document.execCommand("copy")) done();
+    });
+  });
 })();

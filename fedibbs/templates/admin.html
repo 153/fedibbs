@@ -38,6 +38,10 @@
               <input type="hidden" name="action" value="{{ 'remove_admin' if u.is_admin else 'make_admin' }}">
               <button class="link">{{ 'Remove admin' if u.is_admin else 'Make admin' }}</button>
             </form>
+            <form class="inline" method="post" action="/admin/users/{{ u.id }}/reset-link">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="link" title="Make a one-time link that lets them choose a new password">Reset link</button>
+            </form>
             {% endif %}
             {% endif %}
           </td>

@@ -48,6 +48,7 @@ nav { display: flex; align-items: center; gap: 14px; }
 .crumbs { color: var(--muted); font-size: .9rem; margin-bottom: 6px; }
 .heading-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
+[hidden] { display: none !important; }
 input, textarea, select {
   font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; width: 100%;

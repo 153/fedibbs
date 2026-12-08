@@ -262,28 +262,6 @@ def test_remote_actor_icon_parsing():
     assert _image_url(None) is None
 
 
-def test_old_database_gets_new_columns(tmp_path):
-    import sqlite3
-    from sqlalchemy import create_engine, inspect
-    import fedibbs.db as dbmod
-
-    path = tmp_path / "old.db"
-    con = sqlite3.connect(path)
-    con.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR(64))")
-    con.commit()
-    con.close()
-
-    old_engine = dbmod.engine
-    dbmod.engine = create_engine(f"sqlite:///{path}")
-    try:
-        dbmod._add_missing_columns()
-        cols = {c["name"] for c in inspect(dbmod.engine).get_columns("users")}
-    finally:
-        dbmod.engine.dispose()
-        dbmod.engine = old_engine
-    assert "avatar_url" in cols
-
-
 def test_markdown_and_bbcode_rendering():
     from fedibbs.content import render
     md = render("~~gone~~ ||secret||\n\n> @alice\n> hi", "markdown")

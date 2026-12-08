@@ -30,10 +30,17 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User | None
     if not uid:
         return None
     user = db.get(User, uid)
-    if user is None or not user.local:
-        request.session.pop("uid", None)
+    if user is None or not user.local or request.session.get("sv", 0) != (user.session_version or 0):
+        request.session.pop("uid", None)  # gone, or logged out everywhere by a password change
         return None
     return user
+
+
+def log_in(request: Request, user: User) -> None:
+    """Start a fresh session for `user` (dropping anything kept from before logging in)."""
+    request.session.clear()
+    request.session["uid"] = user.id
+    request.session["sv"] = user.session_version or 0
 
 
 def require_user(user: User | None = Depends(current_user)) -> User:

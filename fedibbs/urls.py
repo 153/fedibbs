@@ -41,3 +41,7 @@ def activity(kind: str) -> str:
 
 def is_local(url: str | None) -> bool:
     return bool(url) and (url == base() or url.startswith(base() + "/"))
+
+
+def password_reset(token: str) -> str:
+    return f"{base()}/reset/{token}"

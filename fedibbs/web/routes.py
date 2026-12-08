@@ -34,7 +34,7 @@ from ..models import (
 )
 from ..security import verify_password
 from ..services import ServiceError
-from .deps import current_user, flash, render, require_user, sf_path, user_path, verify_csrf
+from .deps import current_user, flash, log_in, render, require_user, sf_path, user_path, verify_csrf
 
 router = APIRouter()
 
@@ -229,7 +229,7 @@ def register(request: Request, username: str = Form(...), password: str = Form(.
     except ServiceError as e:
         flash(request, e.message, "error")
         return _register_page(request, None, status_code=400, username=username, display_name=display_name)
-    request.session["uid"] = new.id
+    log_in(request, new)
     flash(request, f"Welcome, {new.username}!" + (" You are the instance admin." if new.is_admin else ""))
     return redirect("/")
 
@@ -239,18 +239,34 @@ def login_form(request: Request, user: User | None = Depends(current_user)):
     return render(request, "auth.html", user, mode="login")
 
 
+def _client_address(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
 @router.post("/login", dependencies=[Depends(verify_csrf)])
 def login(request: Request, username: str = Form(...), password: str = Form(...), next: str = Form("/"),
           db: Session = Depends(get_db)):
-    u = db.scalar(select(User).where(User.local.is_(True), User.username == username.strip().lower()))
+    from ..ratelimit import account_failures, address_failures, wait_message
+    name = username.strip().lower()[:64]
+    address = _client_address(request)
+    account_key, address_key = (address, name), (address,)
+    wait = max(account_failures.retry_after(account_key), address_failures.retry_after(address_key))
+    if wait:
+        flash(request, wait_message(wait), "error")
+        response = render(request, "auth.html", None, mode="login", status_code=429, username=username)
+        response.headers["Retry-After"] = str(wait)
+        return response
+    u = db.scalar(select(User).where(User.local.is_(True), User.username == name))
     if u is None or not verify_password(password, u.password_hash):
+        account_failures.fail(account_key)
+        address_failures.fail(address_key)
         flash(request, "Wrong username or password.", "error")
         return render(request, "auth.html", None, mode="login", status_code=400, username=username)
+    account_failures.clear(account_key)
     if u.is_suspended:
         flash(request, "This account is suspended.", "error")
         return render(request, "auth.html", None, mode="login", status_code=403)
-    request.session.clear()
-    request.session["uid"] = u.id
+    log_in(request, u)
     safe_next = next if next.startswith("/") and not next.startswith("//") and "\\" not in next else "/"
     return redirect(safe_next)
 
@@ -784,6 +800,28 @@ def save_signature(request: Request, body: str = Form(""), fmt: str = Form("mark
     return redirect("/settings")
 
 
+@router.post("/settings/password", dependencies=[Depends(verify_csrf)])
+def change_password(request: Request, current: str = Form(""), new: str = Form(""), confirm: str = Form(""),
+                    db: Session = Depends(get_db), user: User = Depends(require_user)):
+    from ..ratelimit import account_failures, wait_message
+    key = ("change-password", user.id)
+    wait = account_failures.retry_after(key)
+    if wait:
+        flash(request, wait_message(wait), "error")
+        return render(request, "settings.html", user, status_code=429)
+    try:
+        services.change_password(db, user, current, new, confirm)
+    except ServiceError as e:
+        if not verify_password(current, user.password_hash):
+            account_failures.fail(key)
+        flash(request, e.message, "error")
+        return render(request, "settings.html", user, status_code=e.status)
+    account_failures.clear(key)
+    log_in(request, user)  # keep this session; the version bump logged out the others
+    flash(request, "Password changed. Any other devices you were logged in on are now logged out.")
+    return redirect("/settings")
+
+
 @router.post("/settings/display", dependencies=[Depends(verify_csrf)])
 def save_display_settings(request: Request, time_format: str = Form("relative"), db: Session = Depends(get_db),
                           user: User = Depends(require_user)):
@@ -1037,6 +1075,41 @@ def formatting_help(request: Request, user: User | None = Depends(current_user))
     return render(request, "formatting_help.html", user, sections=sections)
 
 
+# ---- password reset links ------------------------------------------------------------------
+
+
+def _reset_page(request: Request, token: str, reset, status_code: int = 200):
+    response = render(request, "reset_password.html", None, token=token, reset=reset, status_code=status_code)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"  # keep the token out of Referer headers
+    return response
+
+
+@router.get("/reset/{token}")
+def reset_password_form(request: Request, token: str, db: Session = Depends(get_db)):
+    reset = services.find_password_reset(db, token)
+    return _reset_page(request, token, reset, status_code=200 if reset else 404)
+
+
+@router.post("/reset/{token}", dependencies=[Depends(verify_csrf)])
+def reset_password(request: Request, token: str, new: str = Form(""), confirm: str = Form(""),
+                   db: Session = Depends(get_db)):
+    try:
+        target = services.use_password_reset(db, token, new, confirm)
+    except ServiceError as e:
+        reset = services.find_password_reset(db, token)
+        if reset is not None:   # otherwise the page itself says the link has expired
+            flash(request, e.message, "error")
+        return _reset_page(request, token, reset, status_code=e.status)
+    if target.is_suspended:
+        request.session.clear()
+        flash(request, "Your password was changed, but this account is suspended.", "error")
+        return redirect("/login")
+    log_in(request, target)
+    flash(request, "Your password was changed and you're logged in. Any other devices were logged out.")
+    return redirect("/")
+
+
 # ---- moderation log & admin -----------------------------------------------------------------
 
 
@@ -1139,6 +1212,20 @@ def admin_user_action(request: Request, user_id: int, action: str = Form(...), r
     if _try(request, fn):
         flash(request, f"{action.replace('_', ' ').capitalize()}: {target.handle}")
     return redirect("/admin")
+
+
+@router.post("/admin/users/{user_id}/reset-link", dependencies=[Depends(verify_csrf)])
+def admin_reset_link(request: Request, user_id: int, db: Session = Depends(get_db),
+                     user: User = Depends(require_user)):
+    services.require_admin(user)
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(404)
+    link, reset = services.create_password_reset(db, target, created_by=user)
+    # Shown on this page only (not in a redirect or flash message): the token isn't stored anywhere.
+    response = render(request, "admin_reset_link.html", user, target=target, link=link, reset=reset)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @router.post("/admin/blocks", dependencies=[Depends(verify_csrf)])

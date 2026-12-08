@@ -22,6 +22,14 @@ def csrf_of(html: str) -> str:
     return m.group(1)
 
 
+@pytest.fixture(autouse=True)
+def _reset_login_limits():
+    from fedibbs import ratelimit
+    ratelimit.account_failures.clear()
+    ratelimit.address_failures.clear()
+    yield
+
+
 @pytest.fixture(scope="session")
 def app():
     from fedibbs.app import app as fastapi_app

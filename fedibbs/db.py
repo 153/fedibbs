@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Iterator
 
-from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import settings
@@ -32,28 +33,95 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 def init_db() -> None:
+    """Create the database, or bring an existing one up to date, by running any pending migrations."""
+    migrate()
+
+
+def alembic_config():
+    from alembic.config import Config
+
+    cfg = Config()
+    cfg.set_main_option("script_location", "fedibbs:migrations")
+    cfg.set_main_option("file_template", "%%(rev)s_%%(slug)s")
+    return cfg
+
+
+def migration_heads() -> tuple[str, ...]:
+    from alembic.script import ScriptDirectory
+
+    return tuple(ScriptDirectory.from_config(alembic_config()).get_heads())
+
+
+def migrate(backup: bool = True) -> Path | None:
+    """Upgrade the database to the newest migration.
+
+    An existing database that needs upgrading is backed up first (next to it, like
+    `change-url` does) and the backup's path is returned. Returns None when nothing was
+    backed up: a new database, an up-to-date one, or backup=False.
+    """
+    import logging
+
+    from alembic import command
+
     from . import models  # noqa: F401  (register tables)
 
-    Base.metadata.create_all(engine)
-    _add_missing_columns()
+    log = logging.getLogger("fedibbs")
+    heads = migration_heads()
+    with engine.connect() as conn:
+        current = _current_heads(conn)
+        has_tables = bool(inspect(conn).get_table_names())
+        conn.rollback()
+    if current == set(heads):
+        return None
+    if not _known(current):
+        raise RuntimeError(f"The database is at migration {', '.join(sorted(current))}, which this version of "
+                           "fedibbs doesn't know: it was probably used by a newer version. Upgrade fedibbs.")
+
+    saved = None
+    if backup and has_tables:
+        from .maintenance import backup_database
+        saved = backup_database()
+        log.info("Backed up the database to %s before upgrading it", saved)
+
+    cfg = alembic_config()
+    with engine.connect() as conn:
+        # A rebuilt table is dropped and recreated; with foreign keys on, dropping a parent
+        # table would cascade-delete its children's rows. The pragma only works outside a transaction.
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        conn.commit()
+        try:
+            cfg.attributes["connection"] = conn
+            command.upgrade(cfg, "head")
+            conn.commit()
+            problems = conn.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+            conn.rollback()
+            if problems:
+                log.warning("After upgrading, %d rows point at rows that don't exist (PRAGMA foreign_key_check)",
+                            len(problems))
+        finally:
+            conn.rollback()
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+            conn.commit()
+    log.info("Database upgraded to migration %s", ", ".join(heads))
+    return saved
 
 
-def _add_missing_columns() -> None:
-    """Bring databases created by older versions up to date.
+def _current_heads(conn) -> set[str]:
+    from alembic.migration import MigrationContext
 
-    create_all() only creates missing tables, so new nullable columns on existing
-    tables are added here with ALTER TABLE.
-    """
-    insp = inspect(engine)
-    with engine.begin() as conn:
-        for table in Base.metadata.sorted_tables:
-            if not insp.has_table(table.name):
-                continue
-            existing = {c["name"] for c in insp.get_columns(table.name)}
-            for col in table.columns:
-                if col.name not in existing and col.nullable:
-                    ddl_type = col.type.compile(dialect=engine.dialect)
-                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {ddl_type}'))
+    return set(MigrationContext.configure(conn).get_current_heads())
+
+
+def _known(revisions: set[str]) -> bool:
+    from alembic.script import ScriptDirectory
+    from alembic.util import CommandError
+
+    script = ScriptDirectory.from_config(alembic_config())
+    try:
+        script.get_revisions(tuple(revisions))
+    except CommandError:
+        return False
+    return True
 
 
 def get_db() -> Iterator[Session]:
