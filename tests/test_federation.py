@@ -145,6 +145,12 @@ def test_two_instances_federate(instances):
                                           "csrf": atok})
     wait_for(lambda: "quoted you in" in bob.get("/notifications").text, what="quote notification on B")
 
+    # 3c. Signatures travel with the profile: changes are pushed with Update(Person) both ways.
+    alice.post("/settings/signature", data={"body": "Alice **signs** here", "csrf": atok})
+    wait_for(lambda: "Alice <strong>signs</strong> here" in bob.get(b_thread).text, what="A's signature on B")
+    bob.post("/settings/signature", data={"body": "[i]Bob from beta[/i]", "format": "bbcode", "csrf": btok})
+    wait_for(lambda: "<em>Bob from beta</em>" in alice.get(a_thread).text, what="B's signature on A")
+
     # 4. Bob starts a new thread in the remote subforum.
     r = bob.post(f"{remote_sf}/new", data={"title": "Bob's topic", "body": "Posted remotely", "csrf": btok})
     assert r.status_code == 303

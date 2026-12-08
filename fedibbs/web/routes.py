@@ -660,10 +660,7 @@ def settings_form(request: Request, user: User = Depends(require_user)):
 @router.post("/settings", dependencies=[Depends(verify_csrf)])
 def save_settings(request: Request, display_name: str = Form(""), bio: str = Form(""),
                   db: Session = Depends(get_db), user: User = Depends(require_user)):
-    from ..content import render_markdown
-    user.display_name = display_name.strip()[:255] or None
-    user.bio = render_markdown(bio.strip()[:5000]) if bio.strip() else None
-    db.commit()
+    services.update_profile(db, user, display_name, bio)
     flash(request, "Profile saved.")
     return redirect(user_path(user))
 

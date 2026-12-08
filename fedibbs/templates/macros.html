@@ -79,7 +79,7 @@
 {%- endmacro %}
 
 {% macro signature(u) -%}
-  {%- if u.local and u.signature_html %}
+  {%- if u.signature_html %}
   <div class="signature content">{{ u.signature_html|safe }}</div>
   {%- endif %}
 {%- endmacro %}

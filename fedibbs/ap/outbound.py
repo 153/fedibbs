@@ -89,6 +89,43 @@ def _reply_extra_inboxes(db: Session, post: Post) -> list[str]:
 # ---- content ------------------------------------------------------------------
 
 
+def profile_updated(db: Session, user: User) -> None:
+    """Tell servers that show this user's posts that their profile changed (name, bio,
+    avatar, signature), so they refresh it now instead of at their next periodic fetch.
+
+    Sent to remote subforums the user follows or has posted in, and to the remote
+    followers of local subforums the user has posted in.
+    """
+    from sqlalchemy import union
+    from .serialize import user_actor
+
+    posted_in = union(
+        select(Thread.subforum_id).where(Thread.author_id == user.id),
+        select(Thread.subforum_id).join(Post, Post.thread_id == Thread.id).where(Post.author_id == user.id),
+        select(Subscription.subforum_id).where(Subscription.user_id == user.id),
+    ).subquery()
+    subforums = db.scalars(select(Subforum).where(Subforum.id.in_(select(posted_in.c[0])))).all()
+    inboxes: list[str] = []
+    for sf in subforums:
+        if sf.local:
+            inboxes.extend(follower_inboxes(db, sf))
+        elif sf.delivery_inbox:
+            inboxes.append(sf.delivery_inbox)
+    if not inboxes:
+        return
+    person = {k: v for k, v in user_actor(user).items() if k != "@context"}
+    act = {
+        "@context": CONTEXT,
+        "type": "Update",
+        "id": urls.activity("update"),
+        "actor": user.ap_id,
+        "to": [AS_PUBLIC],
+        "object": person,
+    }
+    enqueue(db, act, user, inboxes)
+    worker.wake()
+
+
 def thread_created(db: Session, thread: Thread) -> None:
     page = thread_object(thread)
     act = _activity("Create", thread.author.ap_id, page, thread.subforum, to=page["to"], cc=page["cc"])

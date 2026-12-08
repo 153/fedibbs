@@ -90,7 +90,24 @@ def timeago(dt: datetime | None) -> str:
     return "just now"
 
 
+_STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+_static_versions: dict[str, str] = {}
+
+
+def static_url(name: str) -> str:
+    """/static/<name>?v=<content hash>, so browsers fetch the new file after an upgrade."""
+    import hashlib
+    if name not in _static_versions:
+        try:
+            _static_versions[name] = hashlib.sha256((_STATIC_DIR / name).read_bytes()).hexdigest()[:10]
+        except OSError:
+            _static_versions[name] = ""
+    v = _static_versions[name]
+    return f"/static/{name}?v={v}" if v else f"/static/{name}"
+
+
 templates.env.globals.update(
+    static_url=static_url,
     sf_path=sf_path,
     user_path=user_path,
     settings=settings,

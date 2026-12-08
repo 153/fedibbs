@@ -221,6 +221,16 @@ def _image_url(value) -> str | None:
     return None
 
 
+MAX_REMOTE_SIGNATURE = 5000  # characters of HTML; anything longer is dropped
+
+
+def _signature(value) -> str | None:
+    """A fedibbs `signature` (HTML) from a remote actor, sanitized like post content."""
+    if not isinstance(value, str) or not value.strip() or len(value) > MAX_REMOTE_SIGNATURE:
+        return None
+    return sanitize_html(value) or None
+
+
 def upsert_actor(db: Session, data: dict) -> User | Subforum:
     ap_id = data.get("id")
     kind = data.get("type")
@@ -260,6 +270,7 @@ def upsert_actor(db: Session, data: dict) -> User | Subforum:
         user.display_name = (data.get("name") or None) and str(data["name"])[:255]
         user.bio = sanitize_html(data.get("summary"))
         user.avatar_url = _image_url(data.get("icon"))
+        user.signature_html = _signature(data.get("signature"))
         user.inbox = data.get("inbox")
         user.shared_inbox = _shared_inbox(data)
         user.url = _str(data.get("url")) or ap_id

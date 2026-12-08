@@ -26,7 +26,7 @@
 <h2 id="posts">Recent posts</h2>
 {% if items %}
 {{ pager(page, pages, user_path(profile), "#posts") }}
-<ol class="activity">
+<ul class="activity">
   {% for item in items %}
   {% set is_thread = item.__tablename__ == 'threads' %}
   {% set t = item if is_thread else item.thread %}
@@ -41,7 +41,7 @@
     <div class="content">{{ item.content_html|safe }}</div>
   </li>
   {% endfor %}
-</ol>
+</ul>
 {{ pager(page, pages, user_path(profile), "#posts") }}
 {% else %}
 <p class="empty">No posts yet.</p>

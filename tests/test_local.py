@@ -753,11 +753,23 @@ def test_signatures(make_client):
     r = c.post("/settings/signature", data={"body": "y" * 501, "csrf": tok})
     assert r.status_code == 400 and "at most 500" in r.text and "y" * 501 in r.text
 
-    # The signature isn't sent to other servers.
+    # Other servers get it from the profile (not baked into each post).
     assert "ok" not in json.dumps(c.get(f"/t/{tid}", headers=AP).json()).replace("opening", "")
+    actor = c.get("/u/signer", headers=AP).json()
+    assert actor["signature"].strip() == "<p>ok</p>"
+    assert {"fedibbs": "https://github.com/153/fedibbs/ns#", "signature": "fedibbs:signature"}.items()         <= actor["@context"][2].items()
 
     c.post("/settings/signature", data={"body": "  ", "csrf": tok})
     assert 'class="signature' not in c.get(f"/t/{tid}").text
+    assert "signature" not in c.get("/u/signer", headers=AP).json()
+
+
+def test_remote_signature_parsing():
+    from fedibbs.ap.fetch import _signature
+    assert _signature('<p>hi <a href="https://x.example">site</a></p><script>bad()</script>') ==         '<p>hi <a href="https://x.example" rel="nofollow noopener noreferrer">site</a></p>'
+    assert _signature("<img src=x onerror=alert(1)>") in (None, '<img src="x">')
+    assert _signature(None) is None and _signature(42) is None and _signature("  ") is None
+    assert _signature("x" * 5001) is None
 
 
 def test_private_messages(make_client):

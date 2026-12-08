@@ -46,6 +46,8 @@ def user_actor(user: User) -> dict:
     if user.avatar_url:
         url = settings.base_url + user.avatar_url if user.avatar_url.startswith("/") else user.avatar_url
         actor["icon"] = {"type": "Image", "mediaType": "image/png", "url": url}
+    if user.signature_html:
+        actor["signature"] = user.signature_html
     return with_context(actor)
 
 

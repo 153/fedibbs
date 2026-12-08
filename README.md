@@ -149,7 +149,8 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
 - Subforums are moderated only by local users. Remote moderators are not supported yet.
 - No votes/likes, image uploads in posts, or full-text search beyond titles.
 - Private messages only work between users on the same server (they are not federated yet).
-- Signatures are shown only on the server the user belongs to; other servers never receive them.
+- Signatures are published as a `signature` property (HTML, namespace `https://github.com/153/fedibbs/ns#`)
+  on the user's actor, so other fedibbs servers show them. Lemmy, Mastodon and others ignore it.
 - No account deletion or migration (`Move`) yet.
 - SQLite is fine for a small to medium instance. Moving to Postgres means changing the engine URL
   and adding migrations (Alembic). There are no migrations yet, so schema changes currently need a

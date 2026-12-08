@@ -485,6 +485,7 @@ def set_avatar(db: Session, user: User, png: bytes | None) -> None:
         db.flush()
         # A new id per upload, so the URL can be cached forever.
         user.avatar_url = f"/avatars/{avatar.id}.png"
+    outbound.profile_updated(db, user)
     db.commit()
 
 
@@ -623,6 +624,15 @@ def mark_all_read(db: Session, user: User) -> None:
     db.commit()
 
 
+def update_profile(db: Session, user: User, display_name: str, bio: str) -> None:
+    if not user.local:
+        raise ServiceError("Only local users can edit their profile.", 403)
+    user.display_name = display_name.strip()[:255] or None
+    user.bio = render_markdown(bio.strip()[:5000]) if bio.strip() else None
+    outbound.profile_updated(db, user)
+    db.commit()
+
+
 # ---- signatures ---------------------------------------------------------------------
 
 MAX_SIGNATURE = 500
@@ -642,6 +652,7 @@ def set_signature(db: Session, user: User, source: str, fmt: str = "markdown") -
         user.signature_html = render(source, fmt, mention_lookup(db))
     else:
         user.signature_source = user.signature_format = user.signature_html = None
+    outbound.profile_updated(db, user)
     db.commit()
 
 
