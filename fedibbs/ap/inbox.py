@@ -348,6 +348,8 @@ def handle(db: Session, activity: dict, signer: User | Subforum) -> None:
         "Delete": _on_delete,
         "Like": _on_like,
         "Flag": _on_flag,
+        "Block": _on_block,
+        "Resolve": _on_resolve,
     }.get(kind)
     if handler is None:
         log.debug("ignoring %s from %s", kind, actor_id)
@@ -461,6 +463,9 @@ def _on_undo(db: Session, act: dict, actor: User | Subforum) -> None:
         item = _apply_like(db, actor, inner, on=False)
         if item is not None and _subforum_of(item).local:
             outbound.announce(db, _subforum_of(item), act)
+        return
+    if isinstance(inner, dict) and inner.get("type") == "Block":
+        _site_ban(db, inner, actor, ban=False)
         return
     if isinstance(inner, dict) and inner.get("type") == "Delete":
         item = _find_content(db, id_of(inner.get("object")))
@@ -739,9 +744,69 @@ def _apply_ban(db: Session, group: Subforum, block: dict, ban: bool) -> None:
             existing = SubforumBan(subforum_id=group.id, user_id=target.id)
             db.add(existing)
         existing.reason = block.get("summary") if isinstance(block.get("summary"), str) else None
-        existing.expires_at = _parse_time(block.get("expires"), allow_future=True)   # Lemmy's temporary bans
+        existing.expires_at = _block_end(block)
+        if block.get("removeData") is True:
+            _remove_content(db, target, Thread.subforum_id == group.id)
     elif existing is not None:
         db.delete(existing)
+
+
+def _block_end(block: dict) -> datetime | None:
+    """When a temporary ban ends: Lemmy 0.18-0.19 send `expires`, Lemmy 1.0 sends `endTime`."""
+    return _parse_time(block.get("endTime") or block.get("expires"), allow_future=True)
+
+
+def _remove_content(db: Session, user: User, where) -> None:
+    """A ban with removeData: remove `user`'s threads and replies in the threads matching `where`
+    (Lemmy doesn't send separate Deletes for them)."""
+    for item in db.scalars(select(Thread).where(Thread.author_id == user.id, where)).all():
+        services.set_remote_deleted(db, item, True)
+    for item in db.scalars(select(Post).join(Thread, Thread.id == Post.thread_id)
+                           .where(Post.author_id == user.id, where)).all():
+        services.set_remote_deleted(db, item, True)
+
+
+def _site_ban(db: Session, block: dict, actor: User, ban: bool) -> None:
+    """A Lemmy instance banning a user site-wide (Block whose target is the instance itself).
+
+    Banned by their own server: they're suspended here too (until the ban ends), and with
+    removeData all their content is removed. Banned by another server: only their content in
+    that server's subforums is removed, as Lemmy does."""
+    target = id_of(block.get("target")) or ""
+    if not target or find_actor(db, target) is not None:
+        return   # a subforum ban sent directly: those only count when the subforum announces them
+    if host_of(target) != host_of(actor.ap_id):
+        return   # only an instance's own admins ban from it
+    user = find_actor(db, id_of(block.get("object")) or "")
+    if not isinstance(user, User) or user.local:
+        return
+    home = host_of(user.ap_id) == host_of(target)
+    if not ban:
+        if home and user.suspended:
+            user.suspended, user.suspended_until = False, None
+        return
+    if home:
+        user.suspended, user.suspended_until = True, _block_end(block)
+    if block.get("removeData") is True:
+        if home:
+            _remove_content(db, user, Thread.id.is_not(None))
+        else:
+            instance_groups = select(Subforum.id).where(Subforum.local.is_(False),
+                                                        Subforum.ap_id.like(f"%://{host_of(target)}/%"))
+            _remove_content(db, user, Thread.subforum_id.in_(instance_groups))
+
+
+def _on_block(db: Session, act: dict, actor: User | Subforum) -> None:
+    if isinstance(actor, User):
+        _site_ban(db, act, actor, ban=True)
+
+
+def _on_resolve(db: Session, act: dict, actor: User | Subforum) -> None:
+    """Lemmy 1.0: a moderator on the server we sent a report to marked it handled."""
+    flag = act.get("object")
+    report = db.scalar(select(Report).where(Report.ap_id == id_of(flag), Report.status == "open")) if id_of(flag) else None
+    if report is not None and report.sent_to and report.sent_to == host_of(actor.ap_id):
+        report.status, report.handled_at = "resolved", utcnow()
 
 
 # ---- backfill -------------------------------------------------------------------------------

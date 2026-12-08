@@ -63,7 +63,11 @@ fedibbs users can also follow and post in communities hosted on those servers.
     who moderates both. Other servers see the old subforum `Delete` it and the new one announce it,
     and fedibbs servers move their copy.
   - Every moderation action federates: `Lock`, `Add`/`Remove` on `featured`, `Delete`, `Block`
-    (with `expires` for a ban that ends, as Lemmy does; incoming ones are honoured too)
+    (a ban that ends carries both `expires`, read by Lemmy 0.18-0.19, and `endTime`, read by Lemmy
+    1.0; incoming ones are honoured too, including `removeData`, which removes the user's posts there)
+  - Site-wide bans from Lemmy: a server banning one of its own users suspends them here too (until
+    the ban ends), and with `removeData` removes their posts. A server banning someone from elsewhere
+    only removes their posts in that server's communities, as Lemmy does.
   - Instance admins: suspend users (no logging in or posting) or silence them (they can read but
     not post, reply, message or create subforums), either until lifted or for a set time; limit
     other servers, either blocking them (federation stops in both directions) or holding their new
@@ -265,7 +269,11 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
   likes this server has seen, so a remote user's total can be lower here than on their home server.
 - Attachments are stored in the database, which suits small files (the default limit is 2 MB).
 - Search uses an English stemmer, so other languages match exact words only.
-- Report outcomes aren't federated: a moderator elsewhere resolving your Flag doesn't update it here.
+- Report outcomes: Lemmy 1.0 sends `Resolve` when its moderators handle a report we sent, which
+  marks it resolved here. Older Lemmy versions and other servers don't say, so those reports stay open
+  here until someone closes them.
+- Lifting a Lemmy site ban lifts the suspension here even if an admin here had also suspended the
+  user.
 - Private messages only work between users on the same server (they are not federated yet).
 - Signatures are published as a `signature` property (HTML, namespace `https://github.com/153/fedibbs/ns#`)
   on the user's actor, so other fedibbs servers show them. Lemmy, Mastodon and others ignore it.
@@ -277,5 +285,6 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
 - SQLite is fine for a small to medium instance. Moving to Postgres means changing the engine URL;
   the migrations are Alembic's, but they have only been run on SQLite.
 - No email yet, so there is no "forgot password" link on the login page: an admin makes reset links.
-- Not yet tested against live Lemmy/Mbin/Mastodon instances. The shapes follow their
-  documented formats, but real-world interop testing is the next step.
+- Checked against Lemmy's own sample activities (every post, comment, vote, lock, pin, deletion,
+  ban and report shape it sends, and the ones fedibbs sends back), but not yet against a live Lemmy,
+  Mbin or Mastodon server.

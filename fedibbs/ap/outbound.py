@@ -199,7 +199,8 @@ def banned(db: Session, sf: Subforum, target: User, actor: User, ban: bool, reas
     if reason:
         block["summary"] = reason
     if expires is not None:
-        block["expires"] = expires.strftime("%Y-%m-%dT%H:%M:%SZ")   # as Lemmy sends temporary bans
+        # Lemmy 0.18-0.19 read `expires`, Lemmy 1.0 reads `endTime`.
+        block["expires"] = block["endTime"] = expires.strftime("%Y-%m-%dT%H:%M:%SZ")
     act = block if ban else _activity("Undo", actor.ap_id, {k: v for k, v in block.items() if k != "@context"}, sf)
     extra = [target.delivery_inbox] if (not target.local and target.delivery_inbox) else []
     publish(db, sf, act, actor, extra)
