@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
@@ -156,35 +157,57 @@ def index(request: Request, db: Session = Depends(get_db), user: User | None = D
                   unread_sf=services.subforums_with_unread(db, user, [sf.id for sf in (*local, *remote)]))
 
 
+SEARCH_PER_PAGE = 20
+
+
 @router.get("/search")
-def search(request: Request, q: str = "", db: Session = Depends(get_db),
-           user: User | None = Depends(current_user)):
+def search(request: Request, q: str = "", f: str = "", by: str = "", sort: str = "relevance", page: int = 1,
+           db: Session = Depends(get_db), user: User | None = Depends(current_user)):
+    from .. import search as fts
     q = q.strip()
-    results_sf, results_threads, error = [], [], None
-    if q:
-        if "@" in q or q.startswith(("http://", "https://")):
-            if user is None:
-                error = "Log in to look up remote subforums and users."
-            else:
-                try:
-                    actor = resolve_handle_or_url(db, q)
-                    db.commit()
-                    if isinstance(actor, Subforum):
-                        return redirect(sf_path(actor))
-                    return redirect(user_path(actor))
-                except FetchError as e:
-                    db.rollback()
-                    error = f"Could not resolve {q}: {e}"
+    results_sf, hits, total, error = [], [], 0, None
+    sf_filter = author = None
+    if q and not any(ch.isspace() for ch in q) and ("@" in q or q.startswith(("http://", "https://"))):
+        if user is None:
+            error = "Log in to look up remote subforums and users."
         else:
-            like = f"%{q}%"
-            results_sf = db.scalars(select(Subforum).where(or_(Subforum.name.like(like), Subforum.title.like(like)))
-                                    .limit(20)).all()
-            results_threads = db.scalars(select(Thread).where(Thread.deleted.is_(False), Thread.title.like(like))
-                                         .order_by(Thread.last_activity_at.desc()).limit(30)).all()
-    return render(request, "search.html", user, q=q, results_sf=results_sf,
-                  results_threads=results_threads, error=error,
-                  last_replies=services.last_replies(db, results_threads),
-                  unread=_unread_map(db, user, results_threads))
+            try:
+                actor = resolve_handle_or_url(db, q)
+                db.commit()
+                if isinstance(actor, Subforum):
+                    return redirect(sf_path(actor))
+                return redirect(user_path(actor))
+            except FetchError as e:
+                db.rollback()
+                error = f"Could not resolve {q}: {e}"
+    elif q:
+        sort = "new" if sort == "new" else "relevance"
+        if f:
+            try:
+                sf_filter = get_subforum_or_404(db, f.strip().lstrip("!"))
+            except HTTPException:
+                error = f"No subforum {f} here."
+        if by and error is None:
+            name, domain = _split_handle(by.strip().lstrip("@"))
+            uq = select(User).where(User.username == name)
+            uq = uq.where(User.local.is_(True)) if domain is None or domain == settings.domain.lower()                 else uq.where(User.domain == domain)
+            author = db.scalar(uq)
+            if author is None:
+                error = f"No user {by} known here."
+        if error is None:
+            if page == 1 and sf_filter is None and author is None:
+                like = f"%{q}%"
+                results_sf = db.scalars(select(Subforum).where(or_(Subforum.name.like(like), Subforum.title.like(like)))
+                                        .limit(20)).all()
+            page = max(1, page)
+            hits, total = fts.search(db, q, subforum_id=sf_filter.id if sf_filter else None,
+                                     author_id=author.id if author else None, sort=sort,
+                                     offset=(page - 1) * SEARCH_PER_PAGE, limit=SEARCH_PER_PAGE)
+    params = {"q": q, "f": f, "by": by, "sort": sort if sort == "new" else ""}
+    base = "/search?" + urlencode({k: v for k, v in params.items() if v})
+    return render(request, "search.html", user, q=q, f=f, by=by, sort=sort, results_sf=results_sf, hits=hits,
+                  total=total, page=page, pages=_pages(total, SEARCH_PER_PAGE), base=base, error=error,
+                  unread=_unread_map(db, user, [h.thread for h in hits]))
 
 
 # ---- auth ------------------------------------------------------------------------------

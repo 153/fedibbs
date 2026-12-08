@@ -7,7 +7,7 @@ from __future__ import annotations
 from alembic import context
 
 from fedibbs import models  # noqa: F401  (register tables)
-from fedibbs.db import Base, engine
+from fedibbs.db import Base, engine, include_object
 
 
 def _run(connection) -> None:
@@ -18,6 +18,7 @@ def _run(connection) -> None:
         # rebuilds the table (create new, copy rows, drop old, rename) when needed.
         render_as_batch=True,
         compare_type=True,
+        include_object=include_object,
     )
     with context.begin_transaction():
         context.run_migrations()

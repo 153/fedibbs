@@ -35,7 +35,8 @@ def _diff_with_models():
     from alembic.migration import MigrationContext
     from fedibbs import models  # noqa: F401
     with dbmod.engine.connect() as c:
-        return compare_metadata(MigrationContext.configure(c, opts={"compare_type": True}), dbmod.Base.metadata)
+        ctx = MigrationContext.configure(c, opts={"compare_type": True, "include_object": dbmod.include_object})
+        return compare_metadata(ctx, dbmod.Base.metadata)
 
 
 def _version(path):

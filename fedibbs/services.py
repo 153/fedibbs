@@ -10,6 +10,7 @@ from datetime import timedelta
 from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
+from . import search as _search  # noqa: F401  (keeps the search index up to date)
 from . import urls
 from .ap import outbound
 from .config import settings

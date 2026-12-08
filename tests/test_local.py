@@ -1216,8 +1216,8 @@ def test_thread_list_shows_last_replier(make_client):
     assert 'class="meta last-reply"' in busy_row and 'href="/u/replier"' in busy_row
     assert f'href="/p/{last_id}"' in busy_row
     assert "last-reply" not in row(page, quiet) and "active" in row(page, quiet)
-    # Search results get the same column.
-    assert 'href="/u/replier"' in row(a.get("/search?q=Busy").text, busy)
+    # Search lists matching posts (see test_search.py), not thread rows.
+    assert f'href="/t/{busy}"' in a.get("/search?q=Busy").text
 
     # Deleting the newest reply falls back to the one before it.
     b.post(f"/p/{last_id}/delete", data={"csrf": tb})

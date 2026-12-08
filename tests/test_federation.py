@@ -136,6 +136,7 @@ def test_two_instances_federate(instances):
     r = bob.post(f"{b_thread}/reply", data={"body": "Greetings from beta", "csrf": btok})
     assert r.status_code == 303
     wait_for(lambda: "Greetings from beta" in alice.get(a_thread).text, what="reply on A")
+    assert "<mark>Greetings</mark>" in alice.get("/search", params={"q": "greetings beta"}).text  # indexed on A
 
     # 3. Alice replies on A -> Group Announces to B.
     alice.post(f"{a_thread}/reply", data={"body": "Welcome, bob!", "csrf": atok})

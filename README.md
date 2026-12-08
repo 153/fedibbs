@@ -34,6 +34,9 @@ fedibbs users can also follow and post in communities hosted on those servers.
   first unread post), subforums with unread threads are marked on the front page, and **Unread** lists
   them all. Pages you view mark their posts read; "Mark all read" works per subforum or everywhere.
   Posts older than 30 days always count as read.
+- Full-text search of thread titles, opening posts and replies (SQLite FTS5): every word must match, in
+  any form the English stemmer treats as the same ("reply" finds "replies"); "quoted phrases" match
+  together. Filter by subforum or author, sort by best match or newest. Results show the matching text.
 - Federation:
   - WebFinger and NodeInfo
   - HTTP Signatures for incoming and outgoing requests; GET requests are signed by an instance actor
@@ -208,6 +211,7 @@ fedibbs/
   migrations/       Alembic migrations (versions/0001_baseline.py, 0002_…, …)
   services.py       domain logic + permission checks (used by the web UI)
   content.py        Markdown rendering, HTML sanitizing
+  search.py         full-text search index (FTS5), kept up to date by ORM events
   ratelimit.py      counting wrong passwords
   ap/
     signatures.py   HTTP Signatures (sign/verify)
@@ -230,8 +234,8 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
 - Subforums are moderated only by local users. Remote moderators are not supported yet.
 - Likes only, no downvotes (an incoming `Dislike` is ignored). A user's "likes received" counts only the
   likes this server has seen, so a remote user's total can be lower here than on their home server.
-- No full-text search beyond titles. Attachments are stored in the database, which suits
-  small files (the default limit is 2 MB).
+- Attachments are stored in the database, which suits small files (the default limit is 2 MB).
+- Search uses an English stemmer, so other languages match exact words only.
 - Report outcomes aren't federated: a moderator elsewhere resolving your Flag doesn't update it here.
 - Private messages only work between users on the same server (they are not federated yet).
 - Signatures are published as a `signature` property (HTML, namespace `https://github.com/153/fedibbs/ns#`)

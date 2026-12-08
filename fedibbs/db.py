@@ -46,6 +46,14 @@ def alembic_config():
     return cfg
 
 
+def include_object(obj, name, type_, reflected, compare_to) -> bool:
+    """For Alembic's comparisons: leave out tables the models don't describe (the search index)."""
+    from .search import is_search_table
+    if type_ == "table" and name and is_search_table(name):
+        return False
+    return True
+
+
 def migration_heads() -> tuple[str, ...]:
     from alembic.script import ScriptDirectory
 
