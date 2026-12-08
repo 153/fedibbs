@@ -148,7 +148,20 @@ def day(dt: datetime | None) -> str:
     return f"{dt:%b} {dt.day}, {dt.year}" if dt else ""
 
 
+def timeleft(dt: datetime | None) -> str:
+    """Time until `dt`: "in 3 days", "in 5 hours", "in a moment"."""
+    if dt is None:
+        return ""
+    secs = int((dt - utcnow()).total_seconds())
+    for unit, size in (("day", 86400), ("hour", 3600), ("minute", 60)):
+        if secs >= size:
+            n = secs // size
+            return f"in {n} {unit}{'s' if n != 1 else ''}"
+    return "in a moment"
+
+
 templates.env.filters["timeago"] = when
+templates.env.filters["timeleft"] = timeleft
 templates.env.filters["day"] = day
 templates.env.filters["iso"] = when_other
 

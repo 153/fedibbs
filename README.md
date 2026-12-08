@@ -34,6 +34,9 @@ fedibbs users can also follow and post in communities hosted on those servers.
 - Edit history: when a thread or reply is edited (here, or on its home server), the version it
   replaces is kept. The "edited" marker links to the earlier versions for the author, moderators and
   admins, or for everyone if the admin turns on `edit_history_public`.
+- Polls: a new thread can have a poll (its title is the question) with 2 to 10 options, one or several
+  choices, and an optional closing time. Results show after you vote (or with "Show results"); you can
+  change or remove your vote on this server's polls until they close.
 - Bare web addresses in posts become links.
 - Link previews: a card under a post shows the title, description and image of its first outside
   link (not links in quotes, mentions, or YouTube links, which get a player). The server fetches the
@@ -63,6 +66,13 @@ fedibbs users can also follow and post in communities hosted on those servers.
   - Follow / Accept / Undo
   - Create / Update / Delete
   - Like / Undo(Like), sent to the subforum like Lemmy's votes
+  - Polls the way Mastodon does them: a thread with a poll goes out as a `Page` (Lemmy accepts
+    nothing else) carrying Mastodon's `oneOf`/`anyOf`, `votersCount` and `endTime`, with the options
+    also listed in the text and a link to vote here, for servers that don't show polls (Lemmy).
+    Votes from other servers arrive as Notes named after the option and are counted, not shown as
+    replies. Polls from other servers (including Mastodon's `Question`) can be voted on here: the vote
+    is sent to the poll's author and can't be changed. Their counts are fetched again when someone
+    views the thread, at most every 10 minutes.
   - Flag (reports): sent to a remote subforum like Lemmy does; received from Lemmy (about posts in
     our subforums) and Mastodon (about posts here or about local accounts)
   - Announce relay
@@ -295,6 +305,9 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
   here until someone closes them.
 - Lifting a Lemmy site ban lifts the suspension here even if an admin here had also suspended the
   user.
+- Polls: Lemmy has none, so Lemmy users see a poll's options as a list and vote here, which needs
+  an account here. Counts on other servers update when they fetch the thread again. Options can't be
+  edited after posting, and drafts don't keep a poll.
 - Private messages only work between users on the same server (they are not federated yet).
 - Signatures are published as a `signature` property (HTML, namespace `https://github.com/153/fedibbs/ns#`)
   on the user's actor, so other fedibbs servers show them. Lemmy, Mastodon and others ignore it.

@@ -196,3 +196,53 @@
 {% macro draft_button() -%}
   <button class="btn secondary" name="action" value="draft" formnovalidate>Save draft</button>
 {%- endmacro %}
+
+
+{% macro poll_box(p, thread, csrf) -%}
+{%- set poll = p.poll %}
+{%- set denom = (poll.voters_count if poll.multiple else p.total) or 0 %}
+<section class="poll" id="poll" aria-label="Poll">
+  <div class="poll-head">
+    <strong>Poll</strong> · {{ 'Choose one or more' if poll.multiple else 'Choose one' }}
+    {%- if poll.closed %} · <span class="tag muted">Closed</span>
+    {%- elif poll.closes_at %} · <span title="{{ poll.closes_at|iso }}">closes {{ poll.closes_at|timeleft }}</span>{% endif %}
+  </div>
+  {%- if p.voting %}
+  <form method="post" action="/t/{{ thread.id }}/vote" class="poll-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {%- for o in poll.options %}
+    <label class="check poll-choice"><input type="{{ 'checkbox' if poll.multiple else 'radio' }}" name="option" value="{{ o.id }}"
+      {%- if o.id in p.mine %} checked{% endif %}{% if not poll.multiple %} required{% endif %}> {{ o.name }}</label>
+    {%- endfor %}
+    <div class="poll-actions">
+      <button class="btn small">{{ 'Change vote' if p.mine else 'Vote' }}</button>
+      {%- if p.mine %}<a href="/t/{{ thread.id }}#poll">Cancel</a>
+      {%- else %}<a href="/t/{{ thread.id }}?poll=results#poll">Show results</a>{% endif %}
+      {%- if not thread.local %}<span class="hint">Your vote goes to {{ thread.author.domain }} and can't be changed.</span>{% endif %}
+    </div>
+  </form>
+  {%- else %}
+  <ul class="poll-results">
+    {%- for o in poll.options %}
+    {%- set pct = ((o.votes * 100 / denom)|round|int) if denom else 0 %}
+    <li{% if o.id in p.mine %} class="mine"{% endif %}>
+      <span class="poll-label">{{ o.name }}{% if o.id in p.mine %} <span class="poll-mine" title="Your vote">✓</span>{% endif %}</span>
+      <span class="poll-count">{{ pct }}% <span class="meta">({{ o.votes }})</span></span>
+      <progress class="poll-bar" max="100" value="{{ pct }}" aria-label="{{ o.name }}: {{ pct }}%">{{ pct }}%</progress>
+    </li>
+    {%- endfor %}
+  </ul>
+  <div class="poll-foot meta">
+    {{ poll.voters_count }} {{ 'person' if poll.voters_count == 1 else 'people' }} voted
+    {%- if not thread.local %} · counts from {{ thread.author.domain }}{% endif %}
+    {%- if p.can_change %} · <a href="/t/{{ thread.id }}?poll=vote#poll">Change your vote</a> ·
+    <form method="post" action="/t/{{ thread.id }}/vote" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="remove"><button class="link">Remove it</button></form>
+    {%- elif p.mine and not thread.local and not poll.closed %} · your vote was sent and can't be changed
+    {%- elif not p.mine and not p.vote_block %} · <a href="/t/{{ thread.id }}#poll">Vote</a>
+    {%- elif p.vote_block and not p.mine and not poll.closed %} · {% if p.vote_block == 'Log in to vote.' %}<a href="/login?next=/t/{{ thread.id }}%23poll">Log in to vote</a>{% else %}{{ p.vote_block }}{% endif %}
+    {%- endif %}
+  </div>
+  {%- endif %}
+</section>
+{%- endmacro %}

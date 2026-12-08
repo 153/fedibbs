@@ -176,6 +176,21 @@ def liked(db: Session, user: User, item: Thread | Post, like_id: str, on: bool) 
     publish(db, sf, act, user, extra)
 
 
+def poll_voted(db: Session, user: User, thread: Thread, votes: list[tuple[str, str]]) -> None:
+    """A local user's vote on a remote poll, sent the way Mastodon does: a Note per chosen option,
+    named after it, in reply to the poll, addressed only to the poll's author."""
+    author = thread.author
+    if not author.delivery_inbox:
+        return
+    for vote_id, name in votes:
+        note = {"id": vote_id, "type": "Note", "attributedTo": user.ap_id, "name": name,
+                "inReplyTo": thread.ap_id, "to": [author.ap_id]}
+        act = {"@context": CONTEXT, "type": "Create", "id": f"{vote_id}/activity", "actor": user.ap_id,
+               "to": [author.ap_id], "object": note}
+        enqueue(db, act, user, [author.delivery_inbox])
+    worker.wake()
+
+
 # ---- moderation (local subforums) -------------------------------------------
 
 

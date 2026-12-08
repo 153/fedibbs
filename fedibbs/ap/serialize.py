@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import html
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -115,6 +117,37 @@ def _add_attachment(obj: dict, item: Thread | Post) -> None:
         obj["image"] = {"type": "Image", "url": url}   # Lemmy's thumbnail
 
 
+POLL_FALLBACK_MARK = "<hr><p>Poll ("
+
+
+def poll_fallback(thread: Thread) -> str:
+    """The poll as text, for servers that don't show polls (Lemmy): appended to the content.
+    Fedibbs servers recognise it by POLL_FALLBACK_MARK and strip it."""
+    poll = thread.poll
+    how = "choose one or more" if poll.multiple else "choose one"
+    when = ""
+    if poll.closes_at:
+        when = f", {'closed' if poll.closed else 'closes'} {poll.closes_at.strftime('%Y-%m-%d %H:%M')} UTC"
+    items = "".join(f"<li>{html.escape(o.name)}</li>" for o in poll.options)
+    link = html.escape(thread.url or thread.ap_id)
+    return (f'{POLL_FALLBACK_MARK}{how}{when}):</p><ul>{items}</ul>'
+            f'<p><a href="{link}">Vote on {html.escape(urlsplit(link).netloc)}</a></p>')
+
+
+def _add_poll(obj: dict, thread: Thread) -> None:
+    """Mastodon's Question fields on our Page (Lemmy only accepts Page, and ignores these)."""
+    poll = thread.poll
+    obj["oneOf" if not poll.multiple else "anyOf"] = [
+        {"type": "Note", "name": o.name, "replies": {"type": "Collection", "totalItems": o.votes}}
+        for o in poll.options]
+    obj["votersCount"] = poll.voters_count
+    if poll.closes_at:
+        obj["endTime"] = iso(poll.closes_at)
+        if poll.closed:
+            obj["closed"] = iso(poll.closes_at)
+    obj["content"] = (obj["content"] or "") + poll_fallback(thread)
+
+
 def thread_object(thread: Thread) -> dict:
     sf = thread.subforum
     obj = {
@@ -135,6 +168,8 @@ def thread_object(thread: Thread) -> dict:
     }
     if thread.local:
         obj["replies"] = f"{thread.ap_id}/replies"
+    if thread.poll is not None:
+        _add_poll(obj, thread)
     _add_mentions(obj, thread.content_html)
     _add_attachment(obj, thread)
     if thread.source is not None and (thread.source_format or "markdown") == "markdown":

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import author_link, sf_link, pager, avatar, editor, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button %}
+{% from "macros.html" import author_link, sf_link, pager, avatar, editor, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button, poll_box %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
 {% block head %}{% if not thread.deleted %}<link rel="alternate" type="application/atom+xml" title="{{ thread.title }}: replies" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
@@ -83,6 +83,7 @@
     </div>
     {% if thread.held %}<p class="held-note">Only you and the moderators can see this until a moderator approves it.{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">Review it in the reports queue.</a>{% endif %}</p>{% endif %}
     <div class="content">{{ thread.content_html|safe }}</div>
+    {% if poll %}{{ poll_box(poll, thread, csrf) }}{% endif %}
     {{ post_extras(thread) }}
     {{ signature(thread.author) }}
     {% if user or likers.get('t' ~ thread.id) %}

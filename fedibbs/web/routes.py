@@ -16,6 +16,7 @@ from ..ap import routes as ap_views
 from ..ap import wants_activitypub
 from ..ap.delivery import worker
 from ..ap.fetch import FetchError, get_actor, resolve_handle_or_url
+from ..ap import inbox as poll_inbox
 from ..ap.inbox import start_backfill
 from ..config import settings
 from ..db import get_db
@@ -463,28 +464,33 @@ def new_thread_form(request: Request, handle: str, draft: bool = False, db: Sess
     if ctx["draft_loaded"]:
         d = ctx["draft"]
         ctx.update(title=d.title or "", body=d.body, fmt=d.format or fmt)
-    return render(request, "thread_new.html", user, sf=sf, **{"fmt": fmt, **ctx})
+    return render(request, "thread_new.html", user, sf=sf, durations=services.POLL_DURATIONS, **{"fmt": fmt, **ctx})
 
 
 @router.post("/f/{handle}/new", dependencies=[Depends(verify_csrf)])
 def new_thread(request: Request, handle: str, title: str = Form(""), body: str = Form(""),
                fmt: str = Form("markdown", alias="format"), subscribe: bool = Form(False),
                action: str = Form("post"), attachment: UploadFile | None = File(None),
+               poll_options: str = Form(""), poll_multiple: bool = Form(False), poll_duration: str = Form(""),
                db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle)
     key = services.draft_key("thread", sf.id)
+    poll = services.PollSpec(poll_options, poll_multiple, poll_duration)
+    poll_form = {"poll_options": poll_options, "poll_multiple": poll_multiple, "poll_duration": poll_duration}
     try:
         if action == "draft":
             services.save_draft(db, user, key, body, fmt, title=title)
             flash(request, "Draft saved." + (" Attachments aren't saved with drafts; attach the file again "
                                              "when you post." if _chose_file(attachment) else ""))
             return redirect(f"{sf_path(sf)}/new?draft=1")
-        thread = services.create_thread(db, user, sf, title, body, fmt, _read_attachment(attachment))
+        thread = services.create_thread(db, user, sf, title, body, fmt, _read_attachment(attachment),
+                                        poll=None if poll.empty else poll)
     except ServiceError as e:
         flash(request, e.message, "error")
         ctx = _draft_context(db, user, key, False, f"{sf_path(sf)}/new")
         return render(request, "thread_new.html", user, sf=sf, title=title, body=body, fmt=fmt,
-                      subscribe=subscribe, status_code=e.status, **ctx)
+                      subscribe=subscribe, status_code=e.status, durations=services.POLL_DURATIONS,
+                      **poll_form, **ctx)
     services.delete_draft(db, user, key)
     if subscribe:
         services.set_thread_subscription(db, user, thread, True)
@@ -580,7 +586,7 @@ def mod_ban(request: Request, handle: str, target: str = Form(...), reason: str 
 
 @router.get("/t/{thread_id}")
 def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = "", draft: bool = False,
-                db: Session = Depends(get_db), user: User | None = Depends(current_user)):
+                poll: str = "", db: Session = Depends(get_db), user: User | None = Depends(current_user)):
     thread = get_thread_or_404(db, thread_id)
     if wants_activitypub(request.headers.get("accept")):
         return ap_views.thread_json(thread)
@@ -620,6 +626,9 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
         if comments.needs_backfill(thread):
             comments.start(thread.id)
         fetching_comments = comments.is_running(thread.id)
+        if page == 1 and poll_inbox.poll_needs_refresh(thread):
+            poll_inbox.start_poll_refresh(thread.id)
+    poll_ctx = _poll_context(db, user, thread, poll) if page == 1 and thread.poll else {}
     on_page = [thread] if page == 1 else []
     new_keys: set[str] = set()
     if user is not None:
@@ -646,7 +655,31 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
                   post_counts=services.post_counts(db, authors), fetching_comments=fetching_comments,
                   new_keys=new_keys, history_links=history_links,
                   bookmarked=services.bookmarked_keys(db, user, thread), ignored=services.ignored_ids(db, user),
-                  move_targets=services.move_targets(db, user, sf) if is_mod and not thread.deleted else [], **ctx)
+                  move_targets=services.move_targets(db, user, sf) if is_mod and not thread.deleted else [],
+                  poll=poll_ctx, **ctx)
+
+
+def _poll_context(db: Session, user: User | None, thread: Thread, view: str) -> dict:
+    """What the poll box shows: the voting form, or the results.
+
+    `view` (from ?poll=): "results" to peek at results before voting; "vote" to change a vote
+    on a local poll."""
+    poll = thread.poll
+    mine = services.my_poll_votes(db, user, poll)
+    vote_block = None
+    if user is None:
+        vote_block = "Log in to vote."
+    else:
+        try:
+            services.check_can_vote(db, user, thread)
+        except ServiceError as e:
+            vote_block = e.message
+    if mine and not thread.local and vote_block is None:
+        vote_block = "Votes on polls from other servers can't be changed."
+    voting = vote_block is None and ((not mine and view != "results") or (bool(mine) and view == "vote"))
+    return {"poll": poll, "mine": mine, "vote_block": vote_block, "voting": voting,
+            "can_change": vote_block is None and bool(mine) and thread.local,
+            "total": sum(o.votes for o in poll.options)}
 
 
 def _history_page(request: Request, db: Session, user: User | None, item):
@@ -805,6 +838,19 @@ def edit_thread_form(request: Request, thread_id: int, db: Session = Depends(get
     if thread.author_id != user.id:
         raise HTTPException(403)
     return render(request, "edit.html", user, kind="thread", item=thread, action=f"/t/{thread.id}/edit")
+
+
+@router.post("/t/{thread_id}/vote", dependencies=[Depends(verify_csrf)])
+def poll_vote(request: Request, thread_id: int, option: list[int] = Form([]), action: str = Form("vote"),
+              db: Session = Depends(get_db), user: User = Depends(require_user)):
+    thread = get_thread_or_404(db, thread_id)
+    if action == "remove":
+        if _try(request, services.remove_vote, db, user, thread):
+            flash(request, "Your vote was removed.")
+    elif _try(request, services.vote, db, user, thread, option):
+        flash(request, "Your vote was counted." if thread.local else
+              f"Your vote was sent to {thread.author.domain}.")
+    return redirect(f"/t/{thread.id}#poll")
 
 
 @router.post("/t/{thread_id}/edit", dependencies=[Depends(verify_csrf)])

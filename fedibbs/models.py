@@ -20,7 +20,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, backref, mapped_column, relationship
 
 from .db import Base
 
@@ -312,6 +312,55 @@ class Post(Base):
     author: Mapped[User] = relationship()
     parent: Mapped["Post | None"] = relationship(remote_side=[id])
     preview: Mapped[LinkPreview | None] = relationship()
+
+
+class Poll(Base):
+    """A poll on a thread (the thread's title is the question).
+
+    Local polls count their votes from PollVote rows. A remote poll's counts come from its home
+    server (its `oneOf`/`anyOf` options' `replies.totalItems`); our own users' votes are kept too,
+    so we know who voted, and are sent there as Mastodon-style votes.
+    """
+
+    __tablename__ = "polls"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), unique=True)
+    multiple: Mapped[bool] = mapped_column(Boolean, default=False)
+    closes_at: Mapped[datetime | None] = mapped_column(DateTime)
+    voters_count: Mapped[int] = mapped_column(Integer, default=0)
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime)   # remote polls: counts last refreshed
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    thread: Mapped[Thread] = relationship(backref=backref("poll", uselist=False, passive_deletes=True))
+    options: Mapped[list["PollOption"]] = relationship(order_by="PollOption.position",
+                                                       cascade="all, delete-orphan", passive_deletes=True)
+
+    @property
+    def closed(self) -> bool:
+        return self.closes_at is not None and self.closes_at <= utcnow()
+
+
+class PollOption(Base):
+    __tablename__ = "poll_options"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    poll_id: Mapped[int] = mapped_column(ForeignKey("polls.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    name: Mapped[str] = mapped_column(String(200))
+    votes: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PollVote(Base):
+    __tablename__ = "poll_votes"
+    __table_args__ = (UniqueConstraint("option_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    poll_id: Mapped[int] = mapped_column(ForeignKey("polls.id", ondelete="CASCADE"), index=True)
+    option_id: Mapped[int] = mapped_column(ForeignKey("poll_options.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    ap_id: Mapped[str | None] = mapped_column(String(2048))   # the vote's Note id, for federated votes
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class ThreadRead(Base):

@@ -24,6 +24,8 @@ from ..content import excerpt, sanitize_html
 from ..db import SessionLocal
 from ..models import (
     Like,
+    Poll,
+    PollOption,
     Post,
     Report,
     SeenActivity,
@@ -254,8 +256,12 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
                             created_at=published, last_activity_at=published, title="")
             db.add(thread)
         title = obj.get("name") if isinstance(obj.get("name"), str) else ""
+        options = _poll_options(obj)
+        if options is not None:
+            html = _strip_poll_fallback(html)
         thread.title = (title or excerpt(html, 80) or "(untitled)")[:300]
         thread.content_html = html
+        _apply_poll(thread, obj, options)
         thread.source = source
         _set_remote_attachment(thread, obj)
         thread.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
@@ -314,6 +320,136 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
     if notify:
         _notify_recent(db, post, is_new, published)
     return post
+
+
+# ---- polls ----------------------------------------------------------------------------------
+# Mastodon's Question (and fedibbs's Page with the same fields): `oneOf` (one choice) or `anyOf`
+# (several), each option a Note with a `name` and a `replies.totalItems` count.
+
+MAX_POLL_OPTIONS = 20
+
+
+def _poll_options(obj: dict) -> list[tuple[str, int]] | None:
+    items = obj.get("oneOf") if isinstance(obj.get("oneOf"), list) else obj.get("anyOf")
+    if not isinstance(items, list):
+        return None
+    options = []
+    for item in items[:MAX_POLL_OPTIONS]:
+        if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+            continue
+        name = " ".join(item["name"].split())[:200]
+        replies = item.get("replies")
+        total = replies.get("totalItems") if isinstance(replies, dict) else 0
+        if name and name not in (n for n, _ in options):
+            options.append((name, total if isinstance(total, int) and total >= 0 else 0))
+    return options if len(options) >= 2 else None
+
+
+def _strip_poll_fallback(html: str) -> str:
+    from .serialize import POLL_FALLBACK_MARK
+    cut = html.rfind(POLL_FALLBACK_MARK)
+    return html[:cut] if cut >= 0 else html
+
+
+def _apply_poll(thread: Thread, obj: dict, options: list[tuple[str, int]] | None) -> None:
+    """Create or update a remote thread's poll from its object (counts come from its server)."""
+    if options is None:
+        return
+    poll = thread.poll
+    if poll is None:
+        poll = thread.poll = Poll()
+    if [o.name for o in poll.options] != [n for n, _ in options]:
+        poll.options = [PollOption(position=i, name=n, votes=c) for i, (n, c) in enumerate(options)]
+    else:
+        for opt, (_, count) in zip(poll.options, options):
+            opt.votes = count
+    poll.multiple = not isinstance(obj.get("oneOf"), list)
+    end = _parse_time(obj.get("endTime"), allow_future=True)
+    closed = obj.get("closed")
+    if isinstance(closed, str):
+        end = _parse_time(closed, allow_future=True) or end
+    elif closed is True and end is None:
+        end = utcnow()
+    poll.closes_at = end
+    voters = obj.get("votersCount")
+    poll.voters_count = voters if isinstance(voters, int) and voters >= 0 else max(
+        (o.votes for o in poll.options), default=0)
+    poll.fetched_at = utcnow()
+
+
+def _vote_name(obj: dict) -> str | None:
+    """A Mastodon poll vote is a Note with a `name` (the option) and no content."""
+    name = obj.get("name")
+    if obj.get("type") != "Note" or not isinstance(name, str) or not name.strip():
+        return None
+    content = obj.get("content")
+    return name if not (isinstance(content, str) and content.strip()) else None
+
+
+def _on_vote(db: Session, obj: dict, actor: User) -> bool:
+    """Count a vote on one of our polls. True if `obj` was a vote (counted or not)."""
+    name = _vote_name(obj)
+    target = _find_content(db, id_of(obj.get("inReplyTo"))) if name else None
+    if not isinstance(target, Thread) or target.poll is None:
+        return False
+    if not target.local:
+        return True   # a vote on someone else's poll: not ours to count, and not a reply
+    ap_id = obj.get("id") if isinstance(obj.get("id"), str) else None
+    if ap_id and host_of(ap_id) != host_of(actor.ap_id):
+        return True
+    services.record_remote_vote(db, actor, target, name, ap_id)
+    return True
+
+
+POLL_REFRESH = timedelta(minutes=10)
+_refreshing: set[int] = set()
+_refresh_lock = threading.Lock()
+
+
+def poll_needs_refresh(thread: Thread) -> bool:
+    poll = thread.poll
+    if thread.local or poll is None:
+        return False
+    if poll.closed and poll.fetched_at and poll.closes_at and poll.fetched_at > poll.closes_at:
+        return False   # final counts already in
+    return poll.fetched_at is None or utcnow() - poll.fetched_at > POLL_REFRESH
+
+
+def refresh_poll(thread_id: int) -> None:
+    """Fetch a remote thread again for its poll's current counts."""
+    with SessionLocal() as db:
+        thread = db.get(Thread, thread_id)
+        if thread is None or thread.local or thread.poll is None:
+            return
+        thread.poll.fetched_at = utcnow()
+        db.commit()
+        try:
+            obj = fetch_json(db, thread.ap_id)
+        except FetchError as e:
+            log.info("could not refresh poll %s: %s", thread.ap_id, e)
+            return
+        if obj.get("id") != thread.ap_id or id_of(obj.get("attributedTo")) != thread.author.ap_id:
+            return
+        _apply_poll(thread, obj, _poll_options(obj))
+        db.commit()
+
+
+def start_poll_refresh(thread_id: int) -> None:
+    with _refresh_lock:
+        if thread_id in _refreshing:
+            return
+        _refreshing.add(thread_id)
+
+    def run():
+        try:
+            refresh_poll(thread_id)
+        except Exception:
+            log.exception("refreshing poll of thread %s failed", thread_id)
+        finally:
+            with _refresh_lock:
+                _refreshing.discard(thread_id)
+
+    threading.Thread(target=run, daemon=True, name="fedibbs-poll").start()
 
 
 NOTIFY_MAX_AGE = timedelta(days=2)
@@ -530,6 +666,8 @@ def _on_create(db: Session, act: dict, actor: User | Subforum) -> None:
         return
     obj = _object_from(db, act)
     if obj is None or id_of(obj.get("attributedTo")) != actor.ap_id:
+        return
+    if _on_vote(db, obj, actor):
         return
     # Only accept direct content for our own subforums, or for threads we already have.
     target = _target_group(db, obj, allow_fetch=False)

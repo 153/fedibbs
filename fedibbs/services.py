@@ -26,6 +26,9 @@ from .models import (
     UserNote,
     Bookmark,
     Category,
+    Poll,
+    PollOption,
+    PollVote,
     UserIgnore,
     SubforumRead,
     ThreadRead,
@@ -449,10 +452,12 @@ def _reject_held(db: Session, actor: User, item: Thread | Post, reason: str, own
 
 
 def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str,
-                  fmt: str = "markdown", attachment=None) -> Thread:
+                  fmt: str = "markdown", attachment=None, poll: PollSpec | None = None) -> Thread:
     check_can_post_thread(db, author, sf)
     title = _clean_text(title, MAX_TITLE, "Title")
     body = _clean_text(body, MAX_BODY, "Body", required=False)
+    if poll is not None:
+        poll.check()
     fmt = normalize_format(fmt)
     hold = _screen_new(db, author, sf, title, body)
     now = utcnow()
@@ -465,6 +470,8 @@ def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str
     db.add(thread)
     if attachment is not None:
         _set_attachment(db, author, thread, attachment)
+    if poll is not None:
+        thread.poll = poll.build(now)
     db.flush()
     thread.ap_id = thread.url = urls.thread(thread.id)
     if hold is not None:
@@ -1977,3 +1984,148 @@ def front_page_groups(db: Session) -> list[tuple[Category | None, list[Subforum]
     if None in by_cat:
         groups.append((None, by_cat[None]))
     return groups
+
+
+# ---- polls --------------------------------------------------------------------------------
+# A poll belongs to a thread (its title is the question). Local users can change their vote until
+# the poll closes. On a remote poll a vote is final, as on Mastodon: it's sent to the poll's
+# server as a Note named after the option.
+
+MAX_POLL_OPTIONS = 10
+MAX_POLL_OPTION = 200
+POLL_DURATIONS = {
+    "": ("Never", None),
+    "1d": ("1 day", timedelta(days=1)),
+    "3d": ("3 days", timedelta(days=3)),
+    "1w": ("1 week", timedelta(weeks=1)),
+    "2w": ("2 weeks", timedelta(weeks=2)),
+    "30d": ("30 days", timedelta(days=30)),
+}
+
+
+class PollSpec:
+    """A poll as typed into the new-thread form: one option per line."""
+
+    def __init__(self, options_text: str, multiple: bool = False, duration: str = ""):
+        seen, self.options = set(), []
+        for line in (options_text or "").splitlines():
+            name = " ".join(line.split())
+            if name and name.casefold() not in seen:
+                seen.add(name.casefold())
+                self.options.append(name)
+        self.multiple = multiple
+        self.duration = duration
+
+    @property
+    def empty(self) -> bool:
+        return not self.options
+
+    def check(self) -> None:
+        if len(self.options) < 2:
+            raise ServiceError("A poll needs at least two different options, one per line.")
+        if len(self.options) > MAX_POLL_OPTIONS:
+            raise ServiceError(f"A poll can have up to {MAX_POLL_OPTIONS} options.")
+        if any(len(o) > MAX_POLL_OPTION for o in self.options):
+            raise ServiceError(f"Poll options can be up to {MAX_POLL_OPTION} characters.")
+        if self.duration not in POLL_DURATIONS:
+            raise ServiceError("Choose when the poll closes.")
+
+    def build(self, now) -> Poll:
+        length = POLL_DURATIONS[self.duration][1]
+        return Poll(multiple=self.multiple, closes_at=now + length if length else None,
+                    options=[PollOption(position=i, name=name) for i, name in enumerate(self.options)])
+
+
+def recount_poll(db: Session, poll: Poll) -> None:
+    """Counts of a local poll, from its votes."""
+    db.flush()
+    counts = dict(db.execute(select(PollVote.option_id, func.count()).where(PollVote.poll_id == poll.id)
+                             .group_by(PollVote.option_id)).all())
+    for opt in poll.options:
+        opt.votes = counts.get(opt.id, 0)
+    poll.voters_count = db.scalar(select(func.count(func.distinct(PollVote.user_id)))
+                                  .where(PollVote.poll_id == poll.id)) or 0
+
+
+def my_poll_votes(db: Session, user: User | None, poll: Poll | None) -> set[int]:
+    if user is None or poll is None:
+        return set()
+    return set(db.scalars(select(PollVote.option_id).where(PollVote.poll_id == poll.id,
+                                                          PollVote.user_id == user.id)))
+
+
+def check_can_vote(db: Session, user: User, thread: Thread) -> Poll:
+    poll = thread.poll
+    if poll is None:
+        raise ServiceError("This thread has no poll.", 404)
+    if user.is_suspended:
+        raise ServiceError("Your account is suspended.", 403)
+    if thread.deleted:
+        raise ServiceError("That thread was deleted.", 404)
+    if poll.closed:
+        raise ServiceError("This poll has closed.")
+    if is_banned(db, user, thread.subforum):
+        raise ServiceError("You are banned from this subforum.", 403)
+    return poll
+
+
+def vote(db: Session, user: User, thread: Thread, option_ids: list[int]) -> None:
+    """A local user votes (or, on a local poll, changes their vote)."""
+    poll = check_can_vote(db, user, thread)
+    by_id = {o.id: o for o in poll.options}
+    chosen = [by_id[i] for i in dict.fromkeys(option_ids) if i in by_id]
+    if not chosen:
+        raise ServiceError("Choose an option first.")
+    if len(chosen) > 1 and not poll.multiple:
+        raise ServiceError("This poll allows only one choice.")
+    mine = db.scalars(select(PollVote).where(PollVote.poll_id == poll.id, PollVote.user_id == user.id)).all()
+    if thread.local:
+        for v in mine:
+            db.delete(v)
+        db.flush()
+        for opt in chosen:
+            db.add(PollVote(poll_id=poll.id, option_id=opt.id, user_id=user.id))
+        recount_poll(db, poll)
+        db.commit()
+        return
+    if mine:
+        raise ServiceError("You've already voted. Votes on polls from other servers can't be changed.")
+    votes = []
+    for opt in chosen:
+        v = PollVote(poll_id=poll.id, option_id=opt.id, user_id=user.id, ap_id=urls.activity("vote"))
+        db.add(v)
+        votes.append((v, opt))
+        opt.votes += 1          # until the poll's server reports the new count
+    poll.voters_count += 1
+    db.flush()
+    outbound.poll_voted(db, user, thread, [(v.ap_id, opt.name) for v, opt in votes])
+    db.commit()
+
+
+def remove_vote(db: Session, user: User, thread: Thread) -> None:
+    poll = check_can_vote(db, user, thread)
+    if not thread.local:
+        raise ServiceError("Votes on polls from other servers can't be taken back.")
+    db.execute(delete(PollVote).where(PollVote.poll_id == poll.id, PollVote.user_id == user.id))
+    recount_poll(db, poll)
+    db.commit()
+
+
+def record_remote_vote(db: Session, voter: User, thread: Thread, name: str, ap_id: str | None) -> bool:
+    """A vote from another server on one of our polls (a Note named after the option).
+    Returns False if it doesn't count: closed poll, unknown option, or a second choice on a
+    single-choice poll."""
+    poll = thread.poll
+    if poll is None or not thread.local or poll.closed or thread.deleted or voter.is_suspended:
+        return False
+    if is_banned(db, voter, thread.subforum):
+        return False
+    opt = next((o for o in poll.options if o.name == name.strip()), None)
+    if opt is None:
+        return False
+    mine = my_poll_votes(db, voter, poll)
+    if opt.id in mine or (mine and not poll.multiple):
+        return False
+    db.add(PollVote(poll_id=poll.id, option_id=opt.id, user_id=voter.id, ap_id=ap_id))
+    recount_poll(db, poll)
+    return True
