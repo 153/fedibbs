@@ -105,4 +105,19 @@
       else if (document.execCommand("copy")) done();
     });
   });
+  // ---- dropdown menus ----------------------------------------------------------------
+  // <details class="menu"> opens and closes by itself; this closes it on a click elsewhere
+  // or Escape, as people expect from a menu.
+  document.addEventListener("click", function (ev) {
+    document.querySelectorAll("details.menu[open]").forEach(function (d) {
+      if (!d.contains(ev.target)) d.open = false;
+    });
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape") return;
+    document.querySelectorAll("details.menu[open]").forEach(function (d) {
+      d.open = false;
+      d.querySelector("summary").focus();
+    });
+  });
 })();

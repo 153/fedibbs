@@ -807,7 +807,7 @@ def test_drafts_for_threads_replies_and_messages(make_client):
     register(friend, "draftfriend")
     c.post("/new-subforum", data={"name": "drafts", "title": "Drafts", "csrf": tok})
     assert "You have a draft" not in c.get("/f/drafts/new").text
-    assert "Drafts (" not in c.get("/").text
+    assert 'Drafts <span class="count">' not in c.get("/").text
 
     # New thread: save, come back, load it.
     r = c.post("/f/drafts/new", data={"title": "Half done", "body": "To be **continued**", "action": "draft",
@@ -818,7 +818,7 @@ def test_drafts_for_threads_replies_and_messages(make_client):
     later = c.get("/f/drafts/new").text
     assert "You have a draft saved" in later and 'href="/f/drafts/new?draft=1"' in later
     assert "Half done" not in later        # not loaded until asked
-    assert "Drafts (1)" in later
+    assert 'Drafts <span class="count">1</span>' in later
     listing = c.get("/drafts").text
     assert "New thread in Drafts" in listing and "Half done" in listing
     # Nothing to save -> error, no draft.
@@ -826,7 +826,7 @@ def test_drafts_for_threads_replies_and_messages(make_client):
     assert r.status_code == 400 and "nothing to save" in r.text
     # Posting the thread removes the draft.
     tid = _thread_id(c.post("/f/drafts/new", data={"title": "Half done", "body": "Done now", "csrf": tok}))
-    assert "Drafts (" not in c.get("/").text
+    assert 'Drafts <span class="count">' not in c.get("/").text
 
     # Reply: saved, offered, loaded, discarded.
     r = c.post(f"/t/{tid}/reply", data={"body": "a reply in progress", "action": "draft", "format": "bbcode",

@@ -18,11 +18,7 @@
     <nav>
       {% if user %}
         <a href="/unread" title="Threads with posts you haven't read">Unread</a>
-        <a href="/bookmarks" title="Posts you've saved">Bookmarks</a>
-        <a href="/new-subforum">New subforum</a>
-        {% if user.is_admin %}<a href="/admin">Admin</a>{% endif %}
         {% if open_reports %}<a class="reports-link" href="/reports" title="Reports waiting for a moderator">Reports ({{ open_reports }})</a>{% endif %}
-        {% if draft_count %}<a href="/drafts" title="Saved drafts">Drafts ({{ draft_count }})</a>{% endif %}
         {% set n_msg = unread_messages %}{% set n_notif = unread_notifications %}
         <a class="icon-link{% if n_msg %} has-unread{% endif %}" href="/messages"
            title="Private messages{% if n_msg %} ({{ n_msg }} unread){% endif %}"
@@ -34,11 +30,29 @@
            aria-label="Notifications{% if n_notif %}, {{ n_notif }} unread{% endif %}">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
           {%- if n_notif %}<span class="badge">{{ n_notif if n_notif < 100 else '99+' }}</span>{% endif %}</a>
-        <a class="me" href="{{ user_path(user) }}">{% if user.avatar_url %}<img class="avatar tiny" src="{{ user.avatar_url }}" alt="">{% endif %}{{ user.username }}</a>
-        <form class="inline" method="post" action="/logout">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button class="link">Log out</button>
-        </form>
+        <details class="menu account">
+          <summary title="Your account" aria-label="Account menu for {{ user.username }}">
+            {%- if user.avatar_url %}<img class="avatar tiny" src="{{ user.avatar_url }}" alt="">
+            {%- else %}<span class="avatar tiny letter" aria-hidden="true">{{ user.username[:1]|upper }}</span>{% endif -%}
+            <span class="me-name">{{ user.username }}</span>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="menu-items">
+            <div class="menu-who">Signed in as @{{ user.username }}</div>
+            <a href="{{ user_path(user) }}">Your profile</a>
+            <a href="/bookmarks">Bookmarks</a>
+            <a href="/drafts">Drafts{% if draft_count %} <span class="count">{{ draft_count }}</span>{% endif %}</a>
+            <a href="/settings">Settings</a>
+            <hr>
+            <a href="/new-subforum">New subforum</a>
+            {% if user.is_admin %}<a href="/admin">Admin</a>{% endif %}
+            <hr>
+            <form method="post" action="/logout">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="menu-button">Log out</button>
+            </form>
+          </div>
+        </details>
       {% else %}
         <a href="/login">Log in</a>
         {% if settings.open_signups %}<a class="btn small" href="/register">Sign up</a>{% endif %}
