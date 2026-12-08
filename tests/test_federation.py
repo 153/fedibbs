@@ -193,6 +193,45 @@ def test_two_instances_federate(instances):
     wait_for(lambda: "Testing reports across servers" in alice.get("/reports").text, what="Flag on A")
     assert f"via {b.domain}" in alice.get("/reports").text and "Reports (1)" in alice.get("/").text
 
+    # 4c. Bob edits his thread on B: the Update reaches A, which keeps the earlier version.
+    b_bob_thread = thread_link(bob.get(remote_sf).text, "Bob's topic")
+    r = bob.post(f"{b_bob_thread}/edit", data={"title": "Bob's topic", "body": "Posted remotely, then edited",
+                                                  "csrf": btok})
+    assert r.status_code == 303
+    wait_for(lambda: "then edited" in alice.get(a_bob_thread).text, what="Update on A")
+    assert f"{a_bob_thread}/history" in alice.get(a_bob_thread).text
+    assert "Posted remotely</p>" in alice.get(f"{a_bob_thread}/history").text
+
+    # 4d. A holds posts from B's server: Bob's next reply waits for approval on A (not announced),
+    #     then appears once Alice approves it. (Both test servers are on 127.0.0.1, which is what's held.)
+    r = alice.post("/admin/blocks", data={"domain": "127.0.0.1", "severity": "hold", "csrf": atok})
+    assert r.status_code == 303
+    assert "Held" in alice.get("/admin").text
+    bob.post(f"{b_thread}/reply", data={"body": "Held at the border", "csrf": btok})
+    wait_for(lambda: "Held at the border" in alice.get("/reports").text, what="held reply on A")
+    visitor = a.client()
+    assert "Held at the border" not in visitor.get(a_thread).text
+    rid = re.search(r'id="r(\d+)">(?:(?!</article>).)*Held at the border', alice.get("/reports").text, re.S).group(1)
+    alice.post(f"/reports/{rid}", data={"action": "approve", "csrf": atok})
+    assert "Held at the border" in visitor.get(a_thread).text
+    alice.post("/admin/blocks", data={"domain": "127.0.0.1", "action": "unblock", "csrf": atok})
+
+    # 4e. Alice moves a thread to another subforum on A: B (following both) sees it move.
+    alice.post("/new-subforum", data={"name": "offtopic", "title": "Off Topic", "csrf": atok})
+    r = bob.get("/search", params={"q": f"!offtopic@{a.domain}"})
+    remote_ot = r.headers["location"]
+    bob.post(f"{remote_ot}/subscribe", data={"csrf": btok})
+    wait_for(lambda: "Unsubscribe" in bob.get(remote_ot).text, what="Accept(Follow) for offtopic")
+    r = alice.post("/f/general/new", data={"title": "Wandering thread", "body": "move me", "csrf": atok})
+    a_wander = r.headers["location"]
+    wait_for(lambda: thread_link(bob.get(remote_sf).text, "Wandering thread"), what="new thread on B")
+    ot_id = re.search(r'<option value="(\d+)">Off Topic</option>', alice.get(a_wander).text).group(1)
+    alice.post(f"{a_wander}/move", data={"to": ot_id, "csrf": atok})
+    assert "Wandering thread" in alice.get("/f/offtopic").text
+    wait_for(lambda: thread_link(bob.get(remote_ot).text, "Wandering thread")
+             and not thread_link(bob.get(remote_sf).text, "Wandering thread"), what="move on B")
+    assert "move me" in bob.get(thread_link(bob.get(remote_ot).text, "Wandering thread")).text
+
     # 5. Moderation federates: lock, pin, delete, ban.
     alice.post(f"{a_thread}/lock", data={"lock": "true", "csrf": atok})
     wait_for(lambda: "This thread is locked" in bob.get(b_thread).text, what="Lock on B")

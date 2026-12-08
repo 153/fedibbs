@@ -14,7 +14,10 @@ and apply immediately, no restart needed.</p>
     {% for r in rows %}
     {% set o = r.opt %}
     <div class="setting{% if r.error %} has-error{% endif %}">
-      {% if o.kind == 'bool' %}
+      {% if o.kind == 'words' %}
+      <label for="set-{{ o.key }}"><strong>{{ o.label }}</strong></label>
+      <textarea id="set-{{ o.key }}" name="{{ o.key }}" rows="4"{% if r.locked %} disabled{% endif %}>{{ r.value }}</textarea>
+      {% elif o.kind == 'bool' %}
       <label class="check"><input type="checkbox" name="{{ o.key }}" value="true"{% if r.value %} checked{% endif %}{% if r.locked %} disabled{% endif %}>
         <strong>{{ o.label }}</strong></label>
       {% else %}

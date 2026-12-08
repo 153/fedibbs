@@ -25,16 +25,20 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input name="target" placeholder="user or user@other.server" required>
       <input name="reason" placeholder="Reason">
+      <select name="duration" aria-label="How long">
+        {% for key, (label, _) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      </select>
       <label class="check"><input type="checkbox" name="remove_content" value="true"> Delete their content here</label>
       <button class="btn danger">Ban</button>
     </form>
     {% if bans %}
     <table class="list">
-      <thead><tr><th>User</th><th>Reason</th><th>Since</th><th></th></tr></thead>
+      <thead><tr><th>User</th><th>Reason</th><th>Since</th><th>Until</th><th></th></tr></thead>
       <tbody>
       {% for b in bans %}
       <tr>
         <td>{{ author_link(b.user) }}</td><td>{{ b.reason or '' }}</td><td>{{ b.created_at|timeago }}</td>
+        <td>{% if not b.expires_at %}<span class="meta" title="Until a moderator lifts it">—</span>{% elif b.active %}<time title="{{ b.expires_at|iso }}">{{ b.expires_at.strftime('%Y-%m-%d %H:%M') }}</time>{% else %}<span class="meta">ended</span>{% endif %}</td>
         <td>
           <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
             <input type="hidden" name="csrf" value="{{ csrf }}">

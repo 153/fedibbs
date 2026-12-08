@@ -19,32 +19,45 @@
   <div class="meta">
     {% if r.item %}
       {% if r.post %}Reply{% else %}Opening post{% endif %} by {{ author_link(r.target_user) if r.target_user else 'someone' }}
+      {%- if note_counts.get(r.target_user_id) %} <a class="tag" href="{{ user_path(r.target_user) }}#notes" title="Moderator notes about them">{{ note_counts[r.target_user_id] }} note{{ '' if note_counts[r.target_user_id] == 1 else 's' }}</a>{% endif %}
       in <a href="/t/{{ r.thread.id }}">{{ r.thread.title }}</a>{% if r.subforum %} ({{ sf_link(r.subforum) }}){% endif %}
     {% elif r.target_user %}
       Account {{ author_link(r.target_user) }}
+      {%- if note_counts.get(r.target_user_id) %} <a class="tag" href="{{ user_path(r.target_user) }}#notes">{{ note_counts[r.target_user_id] }} note{{ '' if note_counts[r.target_user_id] == 1 else 's' }}</a>{% endif %}
     {% endif %}
-    · reported {{ r.created_at|timeago }} by
+    {% if r.kind == 'held' %}<span class="tag">Held for approval</span> {{ r.created_at|timeago }}
+    {% elif r.kind == 'filter' %}· flagged by the word filter {{ r.created_at|timeago }}
+    {% else %}· reported {{ r.created_at|timeago }} by
     {% if r.reporter %}{{ author_link(r.reporter) }}{% else %}someone{% endif %}
     {%- if r.origin_domain %} (via {{ r.origin_domain }}){% endif %}
+    {% endif %}
   </div>
   <blockquote class="report-reason">{{ r.reason or '(no reason given)' }}</blockquote>
   {% if r.item %}
-    <div class="content excerpt{% if r.item.deleted %} muted{% endif %}">
-      {% if r.item.deleted %}<span class="tag danger">Deleted</span> {% endif %}{{ r.item.content_html|excerpt(400) }}
+    <div class="content excerpt{% if r.item.deleted and not r.item.held %} muted{% endif %}">
+      {% if r.item.held %}{% if not r.post %}<strong>{{ r.thread.title }}</strong> · {% endif %}{% elif r.item.deleted %}<span class="tag danger">Deleted</span> {% endif %}{{ r.item.content_html|excerpt(400) }}
       <a href="{{ '/p/' ~ r.post.id if r.post else '/t/' ~ r.thread.id }}">View</a>
     </div>
   {% endif %}
   {% if r.sent_to %}<p class="hint">Sent to the moderators on {{ r.sent_to }}, who decide what happens to it there.</p>{% endif %}
   {% if r.status == 'open' %}
   <div class="report-actions">
+    {% if r.item and r.item.held and r.id in can_delete %}
+    <form class="inline" method="post" action="/reports/{{ r.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="approve">
+      <button class="btn small">Approve</button>
+    </form>
+    {% endif %}
     {% if r.id in can_delete %}
     <form class="inline" method="post" action="/reports/{{ r.id }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="delete">
       <input name="reason" placeholder="Reason (goes in the moderation log)" class="small-input">
-      <button class="btn small danger">Delete post</button>
+      <button class="btn small danger">{{ 'Reject' if r.item.held else 'Delete post' }}</button>
     </form>
     {% endif %}
+    {% if not (r.item and r.item.held) %}
     <form class="inline" method="post" action="/reports/{{ r.id }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="resolve">
@@ -55,6 +68,7 @@
       <input type="hidden" name="action" value="dismiss">
       <button class="link" title="Nothing needs doing">Dismiss</button>
     </form>
+    {% endif %}
   </div>
   {% else %}
   <div class="meta">

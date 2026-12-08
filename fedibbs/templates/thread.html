@@ -8,7 +8,7 @@
   <h1>{{ thread.title }}
     {% if thread.pinned %}<span class="tag">Pinned</span>{% endif %}
     {% if thread.locked %}<span class="tag muted">Locked</span>{% endif %}
-    {% if thread.deleted %}<span class="tag danger">Deleted</span>{% endif %}
+    {% if thread.held %}<span class="tag">Waiting for approval</span>{% elif thread.deleted %}<span class="tag danger">Deleted</span>{% endif %}
   </h1>
 </div>
 
@@ -38,6 +38,19 @@
     <input type="hidden" name="pin" value="{{ 'false' if thread.pinned else 'true' }}">
     <button class="link">{{ 'Unpin' if thread.pinned else 'Pin' }}</button>
   </form>
+  {% if move_targets %}
+  <details class="inline-menu">
+    <summary class="link">Move</summary>
+    <form method="post" action="/t/{{ thread.id }}/move">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <select name="to" aria-label="Move to">
+        {% for t in move_targets %}<option value="{{ t.id }}">{{ t.title or t.name }}</option>{% endfor %}
+      </select>
+      <input name="reason" placeholder="Reason (optional)" class="small-input">
+      <button class="btn small">Move thread</button>
+    </form>
+  </details>
+  {% endif %}
   {% if not thread.deleted %}
   <form class="inline" method="post" action="/t/{{ thread.id }}/delete">
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -65,9 +78,10 @@
     <div class="post-meta">
       {% if 'op' in new_keys %}<span class="tag new">New</span>{% endif %}
       <time title="{{ thread.created_at|iso }}">{{ thread.created_at|timeago }}</time>
-      {% if thread.updated_at %} · edited {{ thread.updated_at|timeago }}{% endif %}
+      {% if thread.updated_at %} · {% if ('t' ~ thread.id) in history_links %}<a href="/t/{{ thread.id }}/history" title="See earlier versions">edited {{ thread.updated_at|timeago }}</a>{% else %}edited {{ thread.updated_at|timeago }}{% endif %}{% endif %}
       {% if not thread.local %} · <a href="{{ thread.url or thread.ap_id }}" rel="nofollow noopener">original</a>{% endif %}
     </div>
+    {% if thread.held %}<p class="held-note">Only you and the moderators can see this until a moderator approves it.{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">Review it in the reports queue.</a>{% endif %}</p>{% endif %}
     <div class="content">{{ thread.content_html|safe }}</div>
     {{ post_extras(thread) }}
     {{ signature(thread.author) }}
@@ -76,8 +90,8 @@
       {{ like_bar(thread, 't' ~ thread.id, '/t/' ~ thread.id ~ '/like', likers.get('t' ~ thread.id, []), ('t' ~ thread.id) in liked, user, csrf) }}
       {% if user %}
       {% if can_reply and not thread.deleted %}<a class="quote-link" data-quote="op" href="/t/{{ thread.id }}?page={{ page }}&amp;quote=op#reply">Quote</a>{% endif %}
-      {% if thread.author_id == user.id and thread.local and not thread.deleted %}<a href="/t/{{ thread.id }}/edit">Edit</a>{% endif %}
-      {% if thread.author_id == user.id and not thread.deleted and not is_mod %}
+      {% if thread.author_id == user.id and thread.local and (thread.held or not thread.deleted) %}<a href="/t/{{ thread.id }}/edit">Edit</a>{% endif %}
+      {% if thread.author_id == user.id and (thread.held or not thread.deleted) and not is_mod %}
         <form class="inline" method="post" action="/t/{{ thread.id }}/delete">
           <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button>
         </form>
@@ -109,11 +123,22 @@
     <div class="post-meta">
       {% if ('p' ~ p.id) in new_keys %}<span class="tag new">New</span>{% endif %}
       <a href="#p{{ p.id }}"><time title="{{ p.created_at|iso }}">{{ p.created_at|timeago }}</time></a>
-      {% if p.updated_at %} · edited{% endif %}
+      {% if p.updated_at %} · {% if ('p' ~ p.id) in history_links %}<a href="/p/{{ p.id }}/history" title="See earlier versions">edited</a>{% else %}edited{% endif %}{% endif %}
       {% if p.parent and not p.parent.deleted %} · replying to <a href="/p/{{ p.parent.id }}">{{ p.parent.author.name }}</a>{% endif %}
       {% if not p.local %} · <a href="{{ p.url or p.ap_id }}" rel="nofollow noopener">original</a>{% endif %}
     </div>
-    {% if p.deleted %}
+    {% if p.held %}
+      <p class="held-note">Waiting for a moderator's approval: only {{ 'you' if user and p.author_id == user.id else 'its author' }} and the moderators can see it.{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">Review it in the reports queue.</a>{% endif %}</p>
+      <div class="content">{{ p.content_html|safe }}</div>
+      {% if user and p.author_id == user.id %}
+      <div class="post-actions">
+        {% if p.local %}<a href="/p/{{ p.id }}/edit">Edit</a>{% endif %}
+        <form class="inline" method="post" action="/p/{{ p.id }}/delete">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button>
+        </form>
+      </div>
+      {% endif %}
+    {% elif p.deleted %}
       <div class="content muted">[deleted]{% if is_mod %}<details><summary>show</summary>{{ p.content_html|safe }}</details>{% endif %}</div>
     {% else %}
       {% if p.parent and not p.parent.deleted %}

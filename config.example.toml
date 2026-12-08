@@ -38,6 +38,15 @@ notifications_per_page = 50
 # Longest signature (shown under a user's posts), in characters. 0 turns signatures off.
 signature_max_length = 500
 
+# Earlier versions of edited posts: false shows them only to the author, moderators and admins.
+edit_history_public = false
+
+# Moderation. Words match whole words, ignoring case; end one with * to match the start of a word.
+blocked_words = []            # posts containing one of these are refused, e.g. ["casino*", "buy followers"]
+held_words = []               # posts containing one of these wait for a moderator's approval
+new_account_held_posts = 0    # hold each new account's first N posts for approval; 0 = off
+post_interval_seconds = 0     # how long someone must wait between posts; 0 = no limit
+
 # Set true when running behind a reverse proxy (Caddy, nginx) that sends X-Forwarded-* headers.
 proxy_headers = false
 

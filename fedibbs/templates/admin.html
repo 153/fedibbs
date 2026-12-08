@@ -23,16 +23,48 @@
           <td>{{ author_link(u) }}</td>
           <td>
             {% if u.is_admin and u.local %}<span class="tag">Admin</span>{% endif %}
-            {% if u.is_suspended %}<span class="tag danger">Suspended</span>{% endif %}
+            {% if u.is_suspended %}<span class="tag danger" title="{{ 'until ' ~ u.suspended_until.strftime('%Y-%m-%d %H:%M') ~ ' UTC' if u.suspended_until else 'until lifted' }}">Suspended</span>{% endif %}
+            {% if u.is_silenced %}<span class="tag muted" title="{{ 'until ' ~ u.silenced_until.strftime('%Y-%m-%d %H:%M') ~ ' UTC' if u.silenced_until else 'until lifted' }}">Silenced</span>{% endif %}
             {% if not u.local %}<span class="tag muted">Remote</span>{% endif %}
           </td>
           <td>
             {% if u.id != user.id %}
+            {% if u.is_suspended %}
             <form class="inline" method="post" action="/admin/users/{{ u.id }}">
               <input type="hidden" name="csrf" value="{{ csrf }}">
-              <input type="hidden" name="action" value="{{ 'unsuspend' if u.is_suspended else 'suspend' }}">
-              <button class="link{% if not u.is_suspended %} danger{% endif %}">{{ 'Unsuspend' if u.is_suspended else 'Suspend' }}</button>
+              <input type="hidden" name="action" value="unsuspend">
+              <button class="link">Unsuspend</button>
             </form>
+            {% else %}
+            <details class="inline-menu"><summary class="link danger">Suspend…</summary>
+              <form method="post" action="/admin/users/{{ u.id }}">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="action" value="suspend">
+                <select name="duration" aria-label="How long">{% for key, (label, _) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+                <input name="reason" placeholder="Reason">
+                <button class="btn small danger">Suspend</button>
+              </form>
+            </details>
+            {% endif %}
+            {% if u.local %}
+            {% if u.is_silenced %}
+            <form class="inline" method="post" action="/admin/users/{{ u.id }}">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="action" value="unsilence">
+              <button class="link">Unsilence</button>
+            </form>
+            {% else %}
+            <details class="inline-menu"><summary class="link" title="They can read but not post">Silence…</summary>
+              <form method="post" action="/admin/users/{{ u.id }}">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="action" value="silence">
+                <select name="duration" aria-label="How long">{% for key, (label, _) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+                <input name="reason" placeholder="Reason">
+                <button class="btn small">Silence</button>
+              </form>
+            </details>
+            {% endif %}
+            {% endif %}
             {% if u.local %}
             <form class="inline" method="post" action="/admin/users/{{ u.id }}">
               <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -54,21 +86,25 @@
 </section>
 <aside class="secondary">
   <div class="box">
-    <h3>Blocked instances</h3>
+    <h3>Limited servers</h3>
     <form method="post" action="/admin/blocks">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input name="domain" placeholder="bad.example" required>
       <input name="reason" placeholder="Reason">
-      <button class="btn small danger">Block</button>
+      <select name="severity" aria-label="What to do">
+        <option value="block">Block: no contact at all</option>
+        <option value="hold">Hold: their new posts wait for approval</option>
+      </select>
+      <button class="btn small danger">Save</button>
     </form>
     <ul class="plain">
     {% for b in blocks %}
-      <li>{{ b.domain }}{% if b.reason %} <span class="meta">({{ b.reason }})</span>{% endif %}
+      <li>{{ b.domain }} <span class="tag{% if b.severity == 'block' %} danger{% endif %}">{{ 'Blocked' if b.severity == 'block' else 'Held' }}</span>{% if b.reason %} <span class="meta">({{ b.reason }})</span>{% endif %}
         <form class="inline" method="post" action="/admin/blocks">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="domain" value="{{ b.domain }}">
           <input type="hidden" name="action" value="unblock">
-          <button class="link">unblock</button>
+          <button class="link">remove</button>
         </form>
       </li>
     {% else %}<li class="empty">None.</li>{% endfor %}

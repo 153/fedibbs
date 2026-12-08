@@ -62,11 +62,30 @@ class User(Base):
     # Stored in the login session; raising it (e.g. on a password change) logs out every other session.
     session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
-    is_suspended: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Suspended: can't log in or post, and their server's activities are ignored. Silenced: can log
+    # in and read, but not post or send messages. Each either lasts until lifted (`*_until` None)
+    # or ends by itself at `*_until`. Read them through is_suspended / is_silenced.
+    suspended: Mapped[bool] = mapped_column("is_suspended", Boolean, default=False)
+    suspended_until: Mapped[datetime | None] = mapped_column(DateTime)
+    silenced: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    silenced_until: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     # Remote users: when their account was made on their own server (the actor's `published`).
     published_at: Mapped[datetime | None] = mapped_column(DateTime)
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    @property
+    def is_suspended(self) -> bool:
+        return self.suspended and (self.suspended_until is None or self.suspended_until > utcnow())
+
+    @is_suspended.setter
+    def is_suspended(self, value: bool) -> None:
+        """Suspend until lifted (True) or lift (False). For a fixed time, use services.set_suspended."""
+        self.suspended, self.suspended_until = bool(value), None
+
+    @property
+    def is_silenced(self) -> bool:
+        return self.silenced and (self.silenced_until is None or self.silenced_until > utcnow())
 
     @property
     def joined_at(self) -> datetime | None:
@@ -205,6 +224,9 @@ class Thread(Base):
     locked: Mapped[bool] = mapped_column(Boolean, default=False)
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Waiting for a moderator's approval (word filter, new account): also `deleted` until approved,
+    # so everything that hides deleted content hides it too. Not federated until approved.
+    held: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     reply_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -236,6 +258,9 @@ class Post(Base):
     attachment_type: Mapped[str | None] = mapped_column(String(127))   # media type, if known
     attachment_name: Mapped[str | None] = mapped_column(String(255))
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Waiting for a moderator's approval (word filter, new account): also `deleted` until approved,
+    # so everything that hides deleted content hides it too. Not federated until approved.
+    held: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
 
@@ -266,6 +291,23 @@ class SubforumRead(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     subforum_id: Mapped[int] = mapped_column(ForeignKey("subforums.id", ondelete="CASCADE"), index=True)
     read_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class Revision(Base):
+    """An earlier version of a thread's opening post (and title) or of a reply, saved when it was
+    edited (here or on its home server). See fedibbs/revisions.py."""
+
+    __tablename__ = "revisions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    thread_id: Mapped[int | None] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
+    post_id: Mapped[int | None] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str | None] = mapped_column(String(300))       # threads only
+    content_html: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str | None] = mapped_column(Text)
+    source_format: Mapped[str | None] = mapped_column(String(16))
+    written_at: Mapped[datetime] = mapped_column(DateTime)       # when this version was posted or last edited
+    replaced_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class ThreadSubscription(Base):
@@ -359,6 +401,11 @@ class SubforumBan(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     reason: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)   # None: until lifted
+
+    @property
+    def active(self) -> bool:
+        return self.expires_at is None or self.expires_at > utcnow()
 
     user: Mapped[User] = relationship()
 
@@ -382,6 +429,8 @@ class Report(Base):
     subforum_id: Mapped[int | None] = mapped_column(ForeignKey("subforums.id", ondelete="CASCADE"), index=True)
     reason: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(16), default="open", index=True)  # open | resolved | dismissed
+    # report: from a person or server · held: a post waiting for approval · filter: an edit matched a held word
+    kind: Mapped[str] = mapped_column(String(16), default="report", server_default="report")
     # Incoming: the Flag's id. Outgoing (a local user reporting content in a remote subforum): the Flag we sent.
     ap_id: Mapped[str | None] = mapped_column(String(2048), unique=True)
     origin_domain: Mapped[str | None] = mapped_column(String(255))  # the server an incoming Flag came from
@@ -402,12 +451,28 @@ class Report(Base):
         return self.post or self.thread
 
 
+class UserNote(Base):
+    """A private note about a user (local or remote), written by and for this server's moderators and admins."""
+
+    __tablename__ = "user_notes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    author: Mapped[User | None] = relationship(foreign_keys=[author_id])
+
+
 class InstanceBlock(Base):
     __tablename__ = "instance_blocks"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     domain: Mapped[str] = mapped_column(String(255), unique=True)
     reason: Mapped[str | None] = mapped_column(Text)
+    # block: no contact at all · hold: federate as usual, but new posts from there wait for approval
+    severity: Mapped[str] = mapped_column(String(16), default="block", server_default="block")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 

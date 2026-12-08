@@ -152,6 +152,14 @@ def post_updated(db: Session, post: Post, actor: User) -> None:
     publish(db, sf, act, actor, _mention_inboxes(db, post.content_html))
 
 
+def announce_object(db: Session, item: Thread | Post) -> None:
+    """The Group announces a post from another server by itself (not the author's Create, which we
+    don't keep): used when a moderator approves a held post. Receivers fetch it from its home
+    server to check it."""
+    sf = item.subforum if isinstance(item, Thread) else item.thread.subforum
+    announce(db, sf, {"@context": CONTEXT, **(thread_object(item) if isinstance(item, Thread) else post_object(item))})
+
+
 def deleted(db: Session, sf: Subforum, object_ap_id: str, actor: User, reason: str | None = None) -> None:
     extra = {"summary": reason} if reason else {}
     act = _activity("Delete", actor.ap_id, object_ap_id, sf, **extra)
@@ -185,10 +193,13 @@ def pinned(db: Session, thread: Thread, actor: User, pin: bool) -> None:
     publish(db, sf, act, actor)
 
 
-def banned(db: Session, sf: Subforum, target: User, actor: User, ban: bool, reason: str | None) -> None:
+def banned(db: Session, sf: Subforum, target: User, actor: User, ban: bool, reason: str | None,
+           expires=None) -> None:
     block = _activity("Block", actor.ap_id, target.ap_id, sf, target=sf.ap_id, removeData=False)
     if reason:
         block["summary"] = reason
+    if expires is not None:
+        block["expires"] = expires.strftime("%Y-%m-%dT%H:%M:%SZ")   # as Lemmy sends temporary bans
     act = block if ban else _activity("Undo", actor.ap_id, {k: v for k, v in block.items() if k != "@context"}, sf)
     extra = [target.delivery_inbox] if (not target.local and target.delivery_inbox) else []
     publish(db, sf, act, actor, extra)

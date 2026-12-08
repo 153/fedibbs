@@ -44,16 +44,24 @@ def hostname_of(url: str | None) -> str:
     return (urlsplit(url or "").hostname or "").lower()
 
 
-def is_domain_blocked(db: Session, domain: str) -> bool:
+def domain_policy(db: Session, domain: str) -> str | None:
+    """"block" or "hold" if an admin limited `domain` (or a domain it's under), else None.
+    A block wins over a hold."""
     domain = domain.lower().split(":")[0]
     if not domain:
-        return False
-    blocks = db.scalars(select(InstanceBlock.domain)).all()
-    for b in blocks:
+        return None
+    found = None
+    for b, severity in db.execute(select(InstanceBlock.domain, InstanceBlock.severity)).all():
         b = b.lower()
         if domain == b or domain.endswith("." + b):
-            return True
-    return False
+            if severity != "hold":
+                return "block"
+            found = "hold"
+    return found
+
+
+def is_domain_blocked(db: Session, domain: str) -> bool:
+    return domain_policy(db, domain) == "block"
 
 
 def check_url(url: str) -> None:

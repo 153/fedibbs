@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import avatar, sf_link, pager, post_extras %}
+{% from "macros.html" import avatar, author_link, sf_link, pager, post_extras %}
 {% block title %}{{ profile.name }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <div class="profile card">
@@ -10,6 +10,7 @@
   <div class="meta">@{{ profile.handle }}
     {% if profile.is_admin and profile.local %}<span class="tag">Admin</span>{% endif %}
     {% if profile.is_suspended %}<span class="tag danger">Suspended</span>{% endif %}
+    {% if profile.is_silenced %}<span class="tag muted">Silenced</span>{% endif %}
     {% if profile.joined_at %}· joined <time title="{{ profile.joined_at|iso }}">{{ profile.joined_at|day }}</time>{% endif %}
     · {{ total }} post{{ '' if total == 1 else 's' }} ({{ thread_count }} thread{{ '' if thread_count == 1 else 's' }})
     · <span class="likes-received">{{ likes }} like{{ '' if likes == 1 else 's' }} received</span>
@@ -23,6 +24,33 @@
     {% if can_message %}<a class="btn small" href="/messages/{{ profile.username }}#compose">Send a private message</a>{% endif %}
   </p>
 </div>
+
+{% if is_staff %}
+<section class="card staff-notes" id="notes">
+  <h2>Moderator notes <span class="meta">(only moderators and admins see these)</span></h2>
+  {% if notes %}
+  <ul class="plain">
+    {% for n in notes %}
+    <li class="note">
+      <div class="note-body">{{ n.body }}</div>
+      <div class="meta">{{ author_link(n.author) if n.author else 'someone' }} · <time title="{{ n.created_at|iso }}">{{ n.created_at|timeago }}</time>
+        {% if n.author_id == user.id or user.is_admin %}
+        <form class="inline" method="post" action="{{ user_path(profile) }}/notes/{{ n.id }}/delete">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">No notes yet.</p>{% endif %}
+  <form method="post" action="{{ user_path(profile) }}/notes">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <textarea name="body" rows="2" required maxlength="{{ max_note }}" placeholder="e.g. warned about spam links on Dec 9" aria-label="New note"></textarea>
+    <button class="btn small">Add note</button>
+  </form>
+</section>
+{% endif %}
 
 <h2 id="posts">Recent posts</h2>
 {% if items %}

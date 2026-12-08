@@ -27,6 +27,7 @@ from ..models import (
     ModLogEntry,
     Post,
     Report,
+    UserNote,
     Subforum,
     SubforumBan,
     SubforumModerator,
@@ -483,6 +484,8 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
     services.delete_draft(db, user, key)
     if subscribe:
         services.set_thread_subscription(db, user, thread, True)
+    if thread.held:
+        flash(request, "Your thread is waiting for a moderator. It will appear once a moderator approves it.")
     return redirect(f"/t/{thread.id}")
 
 
@@ -501,7 +504,8 @@ def mod_panel(request: Request, handle: str, db: Session = Depends(get_db), user
                      .order_by(ModLogEntry.created_at.desc()).limit(50)).all()
     open_here = db.scalar(select(func.count()).select_from(Report)
                           .where(Report.subforum_id == sf.id, Report.status == "open"))
-    return render(request, "mod_panel.html", user, sf=sf, mods=mods, bans=bans, log=log, open_reports_here=open_here)
+    return render(request, "mod_panel.html", user, sf=sf, mods=mods, bans=bans, log=log, open_reports_here=open_here,
+                  durations=services.DURATIONS)
 
 
 def _resolve_target_user(db: Session, handle: str) -> User:
@@ -550,7 +554,7 @@ def mod_moderators(request: Request, handle: str, target: str = Form(...), actio
 
 @router.post("/f/{handle}/mod/ban", dependencies=[Depends(verify_csrf)])
 def mod_ban(request: Request, handle: str, target: str = Form(...), reason: str = Form(""),
-            remove_content: bool = Form(False), action: str = Form("ban"),
+            remove_content: bool = Form(False), action: str = Form("ban"), duration: str = Form(""),
             db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle)
     try:
@@ -559,8 +563,9 @@ def mod_ban(request: Request, handle: str, target: str = Form(...), reason: str 
             services.unban_user(db, user, sf, t)
             flash(request, f"Unbanned {t.handle}.")
         else:
-            services.ban_user(db, user, sf, t, reason, remove_content)
-            flash(request, f"Banned {t.handle}.")
+            services.ban_user(db, user, sf, t, reason, remove_content, duration)
+            length = services.DURATIONS.get(duration, ("", None))[0].lower()
+            flash(request, f"Banned {t.handle}" + (f" for {length}." if duration else "."))
     except ServiceError as e:
         flash(request, e.message, "error")
     return redirect(request.headers.get("referer") or f"{sf_path(sf)}/mod")
@@ -577,9 +582,12 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
         return ap_views.thread_json(thread)
     sf = thread.subforum
     is_mod = services.is_moderator(db, user, sf)
-    if thread.deleted and not is_mod:
+    own_held = thread.held and user is not None and user.id == thread.author_id
+    if thread.deleted and not is_mod and not own_held:
         raise HTTPException(410, "This thread was deleted.")
     base = select(Post).where(Post.thread_id == thread.id)
+    if not is_mod:   # replies waiting for approval are only shown to their authors and moderators
+        base = base.where(Post.held.is_(False) | (Post.author_id == (user.id if user else -1)))
     total = db.scalar(select(func.count()).select_from(base.subquery()))
     pages = _pages(total + 1, settings.posts_per_page)
     page = min(max(1, page), pages)
@@ -622,12 +630,42 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
             services.mark_thread_read(db, user, thread, max(shown))
     likers, liked = services.like_summary(db, user, on_page, posts)
     authors = [thread.author_id, *(p.author_id for p in posts)]
+    edited = {"t" + str(x.id) if isinstance(x, Thread) else "p" + str(x.id): x
+              for x in (*on_page, *posts) if x.updated_at}
+    history_links = {k for k in services.revision_counts(
+        db, [x for x in edited.values() if isinstance(x, Thread)], [x for x in edited.values() if isinstance(x, Post)])
+        if services.can_see_history(db, user, edited[k])}
     return render(request, "thread.html", user, thread=thread, sf=sf, posts=posts, page=page, pages=pages,
                   is_mod=is_mod, can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
                   subscribed=services.is_subscribed(db, user, thread), likers=likers, liked=liked,
                   likes_received=services.likes_received(db, authors),
                   post_counts=services.post_counts(db, authors), fetching_comments=fetching_comments,
-                  new_keys=new_keys, **ctx)
+                  new_keys=new_keys, history_links=history_links,
+                  move_targets=services.move_targets(db, user, sf) if is_mod and not thread.deleted else [], **ctx)
+
+
+def _history_page(request: Request, db: Session, user: User | None, item):
+    thread = item if isinstance(item, Thread) else item.thread
+    revisions = services.revisions_of(db, item) if services.can_see_history(db, user, item) else []
+    if not revisions:
+        raise HTTPException(404, "There is no edit history to show here.")
+    return render(request, "history.html", user, item=item, thread=thread, sf=thread.subforum,
+                  is_thread=isinstance(item, Thread), revisions=revisions)
+
+
+@router.get("/t/{thread_id}/history")
+def thread_history(request: Request, thread_id: int, db: Session = Depends(get_db),
+                   user: User | None = Depends(current_user)):
+    return _history_page(request, db, user, get_thread_or_404(db, thread_id))
+
+
+@router.get("/p/{post_id}/history")
+def post_history(request: Request, post_id: int, db: Session = Depends(get_db),
+                 user: User | None = Depends(current_user)):
+    post = db.get(Post, post_id)
+    if post is None:
+        raise HTTPException(404, "No such post.")
+    return _history_page(request, db, user, post)
 
 
 def _like_route(request: Request, item, on: bool, db: Session, user: User, back: str):
@@ -721,6 +759,8 @@ def reply(request: Request, thread_id: int, body: str = Form(""), parent_id: int
     services.delete_draft(db, user, key)
     # The box starts out showing the current state, so leaving it alone changes nothing.
     services.set_thread_subscription(db, user, thread, subscribe)
+    if post.held:
+        flash(request, "Your reply is waiting for a moderator. It will appear once a moderator approves it.")
     total = db.scalar(select(func.count()).select_from(Post).where(Post.thread_id == thread.id))
     return redirect(f"/t/{thread.id}?page={_thread_page_of(total - 1)}#p{post.id}")
 
@@ -770,6 +810,18 @@ def lock_thread(request: Request, thread_id: int, lock: bool = Form(True), db: S
                 user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id)
     _try(request, services.set_locked, db, user, thread, lock)
+    return redirect(f"/t/{thread.id}")
+
+
+@router.post("/t/{thread_id}/move", dependencies=[Depends(verify_csrf)])
+def move_thread(request: Request, thread_id: int, to: int = Form(...), reason: str = Form(""),
+                db: Session = Depends(get_db), user: User = Depends(require_user)):
+    thread = get_thread_or_404(db, thread_id)
+    dest = db.get(Subforum, to)
+    if dest is None:
+        raise HTTPException(404, "No such subforum.")
+    if _try(request, services.move_thread, db, user, thread, dest, reason):
+        flash(request, f"Moved to {dest.title or dest.name}.")
     return redirect(f"/t/{thread.id}")
 
 
@@ -862,7 +914,30 @@ def user_page(request: Request, handle: str, page: int = 1, db: Session = Depend
             pass
     return render(request, "user.html", user, profile=profile, items=items, total=total, page=page,
                   pages=pages, thread_count=thread_count, can_message=can_message,
-                  likes=services.likes_received(db, [profile.id])[profile.id])
+                  likes=services.likes_received(db, [profile.id])[profile.id],
+                  is_staff=services.is_staff(db, user), notes=services.user_notes(db, user, profile),
+                  max_note=services.MAX_NOTE)
+
+
+@router.post("/u/{handle}/notes", dependencies=[Depends(verify_csrf)])
+def add_user_note(request: Request, handle: str, body: str = Form(""), db: Session = Depends(get_db),
+                  user: User = Depends(require_user)):
+    profile = get_user_or_404(db, handle)
+    if _try(request, services.add_user_note, db, user, profile, body):
+        flash(request, "Note added.")
+    return redirect(f"{user_path(profile)}#notes")
+
+
+@router.post("/u/{handle}/notes/{note_id}/delete", dependencies=[Depends(verify_csrf)])
+def delete_user_note(request: Request, handle: str, note_id: int, db: Session = Depends(get_db),
+                     user: User = Depends(require_user)):
+    profile = get_user_or_404(db, handle)
+    note = db.get(UserNote, note_id)
+    if note is None or note.user_id != profile.id:
+        raise HTTPException(404, "No such note.")
+    if _try(request, services.delete_user_note, db, user, note):
+        flash(request, "Note deleted.")
+    return redirect(f"{user_path(profile)}#notes")
 
 
 @router.get("/settings")
@@ -1234,10 +1309,11 @@ def reports_page(request: Request, status: str = "open", f: str = "", page: int 
     pages = _pages(total, REPORTS_PER_PAGE)
     page = min(max(1, page), pages)
     reports, _ = services.list_reports(db, user, status, sf, (page - 1) * REPORTS_PER_PAGE, REPORTS_PER_PAGE)
-    can_delete = {r.id for r in reports if r.item is not None and r.subforum is not None and r.subforum.local
-                  and not r.item.deleted}
+    can_delete = {r.id for r in reports if r.item is not None and r.subforum is not None
+                  and ((r.subforum.local and not r.item.deleted) or r.item.held)}
     return render(request, "reports.html", user, reports=reports, status=status, sf=sf, page=page, pages=pages,
-                  total=total, can_delete=can_delete)
+                  total=total, can_delete=can_delete,
+                  note_counts=services.note_counts(db, user, [r.target_user_id for r in reports]))
 
 
 @router.post("/reports/{report_id}", dependencies=[Depends(verify_csrf)])
@@ -1247,7 +1323,8 @@ def report_action(request: Request, report_id: int, action: str = Form(...), rea
     if report is None:
         raise HTTPException(404, "No such report.")
     if _try(request, services.handle_report, db, user, report, action, reason):
-        flash(request, {"delete": "Deleted the post and resolved the report.", "resolve": "Report resolved.",
+        flash(request, {"delete": "Deleted the post and resolved the report.", "approve": "Approved: it's posted now.",
+                        "resolve": "Report resolved.",
                         "dismiss": "Report dismissed.", "reopen": "Report reopened."}[action])
     back = request.headers.get("referer") or "/reports"
     return redirect(back if back.startswith(settings.base_url) or back.startswith("/") else "/reports")
@@ -1310,7 +1387,7 @@ def admin_page(request: Request, q: str = "", db: Session = Depends(get_db), use
     failed = db.scalars(select(Delivery).where(Delivery.status != "done")
                         .order_by(Delivery.id.desc()).limit(20)).all()
     return render(request, "admin.html", user, users=users, blocks=blocks, q=q,
-                  delivery_stats=delivery_stats, failed=failed)
+                  delivery_stats=delivery_stats, failed=failed, durations=services.DURATIONS)
 
 
 def _settings_page(request: Request, user: User, values: dict | None = None, errors: dict | None = None,
@@ -1375,13 +1452,15 @@ async def save_admin_settings(request: Request, user: User = Depends(require_use
 
 @router.post("/admin/users/{user_id}", dependencies=[Depends(verify_csrf)])
 def admin_user_action(request: Request, user_id: int, action: str = Form(...), reason: str = Form(""),
-                      db: Session = Depends(get_db), user: User = Depends(require_user)):
+                      duration: str = Form(""), db: Session = Depends(get_db), user: User = Depends(require_user)):
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(404)
     fn = {
-        "suspend": lambda: services.set_suspended(db, user, target, True, reason),
+        "suspend": lambda: services.set_suspended(db, user, target, True, reason, duration),
         "unsuspend": lambda: services.set_suspended(db, user, target, False, reason),
+        "silence": lambda: services.set_silenced(db, user, target, True, reason, duration),
+        "unsilence": lambda: services.set_silenced(db, user, target, False, reason),
         "make_admin": lambda: services.set_admin(db, user, target, True),
         "remove_admin": lambda: services.set_admin(db, user, target, False),
     }.get(action)
@@ -1408,13 +1487,15 @@ def admin_reset_link(request: Request, user_id: int, db: Session = Depends(get_d
 
 @router.post("/admin/blocks", dependencies=[Depends(verify_csrf)])
 def admin_blocks(request: Request, domain: str = Form(...), reason: str = Form(""), action: str = Form("block"),
-                 db: Session = Depends(get_db), user: User = Depends(require_user)):
+                 severity: str = Form("block"), db: Session = Depends(get_db), user: User = Depends(require_user)):
     if action == "unblock":
         ok = _try(request, services.unblock_domain, db, user, domain)
+        done = f"Removed the limit on {domain}."
     else:
-        ok = _try(request, services.block_domain, db, user, domain, reason)
+        ok = _try(request, services.block_domain, db, user, domain, reason, severity)
+        done = f"Blocked {domain}." if severity == "block" else f"New posts from {domain} will wait for approval."
     if ok:
-        flash(request, f"{action.capitalize()}ed {domain}.")
+        flash(request, done)
     return redirect("/admin")
 
 

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Edit history · {{ thread.title }} · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/">Home</a> › <a href="{{ sf_path(sf) }}">{{ sf.title }}</a> › <a href="/t/{{ thread.id }}">{{ thread.title }}</a> › Edit history</div>
+<h1>Edit history</h1>
+<p class="meta">{% if is_thread %}Opening post{% else %}Reply{% endif %} by {{ item.author.name }}.
+  {{ revisions|length }} earlier version{{ '' if revisions|length == 1 else 's' }}, newest first.
+  {% if not settings.edit_history_public %}Only the author, moderators and admins can see this page.{% endif %}</p>
+
+<div class="card revision current">
+  <div class="post-meta"><strong>Current version</strong> · edited <time title="{{ item.updated_at|iso }}">{{ item.updated_at|timeago }}</time>
+    · <a href="{{ '/t/%d' % thread.id if is_thread else '/p/%d' % item.id }}">view in thread</a></div>
+  {% if is_thread %}<h2>{{ item.title }}</h2>{% endif %}
+  <div class="content">{{ item.content_html|safe }}</div>
+</div>
+
+{% for r in revisions %}
+<div class="card revision">
+  <div class="post-meta"><strong>Version {{ revisions|length - loop.index + 1 }}</strong>
+    · written <time title="{{ r.written_at|iso }}">{{ r.written_at|timeago }}</time>
+    · replaced <time title="{{ r.replaced_at|iso }}">{{ r.replaced_at|timeago }}</time></div>
+  {% if is_thread and r.title %}<h2>{{ r.title }}</h2>{% endif %}
+  <div class="content">{{ r.content_html|safe }}</div>
+  {% if r.source %}<details><summary>Source{% if r.source_format %} ({{ r.source_format }}){% endif %}</summary><pre class="source">{{ r.source }}</pre></details>{% endif %}
+</div>
+{% endfor %}
+{% endblock %}

@@ -36,7 +36,7 @@ class ConfigError(ValueError):
 class Option:
     key: str                 # name in config.toml
     attr: str                # attribute on `settings`
-    kind: str                # str | url | bool | int | mb | extensions
+    kind: str                # str | url | bool | int | mb | extensions | words
     default: Any
     label: str
     help: str = ""
@@ -90,6 +90,16 @@ class Option:
             if bad:
                 raise ConfigError(f"{self.key}: {bad[0]!r} isn't a file extension.")
             return list(dict.fromkeys(e for e in exts if e))
+        if self.kind == "words":
+            if isinstance(value, str):
+                value = value.splitlines()
+            if not isinstance(value, list):
+                raise ConfigError(f'{self.key} must be a list of words, like ["spam", "buy now"].')
+            words = [" ".join(str(v).split()).lower() for v in value]
+            bad = [w for w in words if len(w) > 100 or w.strip("*") == "" and w]
+            if bad:
+                raise ConfigError(f"{self.key}: {bad[0][:40]!r} isn't a usable word or phrase.")
+            return list(dict.fromkeys(w for w in words if w))
         text = str(value).strip()
         if self.kind == "url":
             text = text.rstrip("/")
@@ -111,7 +121,7 @@ class Option:
     def display(self, value: Any) -> str:
         """The value as typed into a form field."""
         if isinstance(value, list):
-            return ", ".join(value)
+            return ("\n" if self.kind == "words" else ", ").join(value)
         return "" if value is None else str(value)
 
 
@@ -135,6 +145,23 @@ OPTIONS: list[Option] = [
            group="Posting", live=True, low=0, high=100),
     Option("signature_max_length", "signature_max_length", "int", 500, "Longest signature (characters)",
            "0 turns signatures off and hides existing ones.", group="Posting", live=True, low=0, high=5000),
+    Option("edit_history_public", "edit_history_public", "bool", False, "Anyone can see edit history",
+           "Off: earlier versions of an edited post are shown only to its author, moderators and admins.",
+           group="Posting", live=True),
+    # -- moderation --
+    Option("blocked_words", "blocked_words", "words", [], "Blocked words",
+           "One word or phrase per line. Posts containing one are refused. Matches whole words, ignoring case; "
+           "end with * to match the start of a word (spam* matches spammer). Moderators are exempt.",
+           group="Moderation", live=True),
+    Option("held_words", "held_words", "words", [], "Words that hold a post for approval",
+           "Same format. New threads and replies containing one wait in the reports queue until a moderator "
+           "approves them; an edit that adds one is reported there instead.", group="Moderation", live=True),
+    Option("new_account_held_posts", "new_account_held_posts", "int", 0, "Hold a new account's first posts",
+           "This many of each new account's first posts wait for a moderator's approval. 0 turns it off.",
+           group="Moderation", live=True, low=0, high=50),
+    Option("post_interval_seconds", "post_interval_seconds", "int", 0, "Seconds between posts",
+           "How long someone must wait after posting before they can post again. 0 turns it off. "
+           "Moderators are exempt.", group="Moderation", live=True, low=0, high=3600),
     # -- page sizes --
     Option("threads_per_page", "threads_per_page", "int", 10, "Threads per page", "In a subforum.",
            group="Page sizes", live=True, low=1, high=200),

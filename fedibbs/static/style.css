@@ -353,3 +353,28 @@ ol.search-hits { list-style: none; padding: 0; margin: 0; background: var(--pane
 .search-hit .title { font-weight: 600; }
 .search-hit .snippet { margin: 4px 0; white-space: pre-line; overflow-wrap: anywhere; }
 .search-hit mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: inherit; padding: 0 1px; border-radius: 2px; }
+
+/* ---- small dropdown forms (admin user actions) ---- */
+details.inline-menu { display: inline-block; position: relative; }
+details.inline-menu > summary { list-style: none; cursor: pointer; display: inline; }
+details.inline-menu > summary::-webkit-details-marker { display: none; }
+details.inline-menu[open] > form { position: absolute; z-index: 5; right: 0; top: 1.6em; min-width: 240px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px;
+  display: flex; flex-direction: column; gap: 6px; box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
+summary.link { color: var(--accent); }
+summary.link.danger { color: var(--danger); }
+summary.link:hover { text-decoration: underline; }
+
+/* ---- moderator notes ---- */
+.staff-notes { border-left: 3px solid var(--accent); }
+.staff-notes .note { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.staff-notes .note-body { white-space: pre-wrap; }
+
+/* edit history */
+.revision { margin-bottom: 1rem; }
+.revision.current { border-left: 3px solid var(--accent, #3b6ea5); }
+.revision h2 { margin: .4rem 0; font-size: 1.15rem; }
+.revision pre.source { white-space: pre-wrap; word-break: break-word; font-size: .85rem; }
+
+/* posts waiting for approval */
+.held-note { background: var(--tag); border-left: 3px solid #d9a400; padding: .4rem .6rem; margin: .3rem 0 .6rem; font-size: .9rem; }

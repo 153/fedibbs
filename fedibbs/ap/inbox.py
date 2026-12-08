@@ -53,7 +53,8 @@ class InboxError(Exception):
 # ---- helpers -----------------------------------------------------------------------
 
 
-def _parse_time(value) -> datetime | None:
+def _parse_time(value, allow_future: bool = False) -> datetime | None:
+    """An ActivityStreams time as naive UTC. Times in the future are clamped to now unless allowed."""
     if not isinstance(value, str):
         return None
     try:
@@ -62,7 +63,7 @@ def _parse_time(value) -> datetime | None:
         return None
     if dt.tzinfo is not None:
         dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
-    return min(dt, utcnow())
+    return dt if allow_future else min(dt, utcnow())
 
 
 def _find_content(db: Session, ap_id: str | None) -> Thread | Post | None:
@@ -235,7 +236,13 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
         if thread is not None:
             if thread.author_id != author.id:
                 raise InboxError("cannot change the author of an existing thread", 403)
-            if thread.deleted:
+            if (trusted_group and thread.subforum_id != target.id and not thread.subforum.local
+                    and host_of(thread.subforum.ap_id) == host_of(target.ap_id)):
+                # Its server moved it to another of its subforums (it deleted it from the old one).
+                thread.subforum = target
+                if not thread.held:
+                    thread.deleted = False
+            if thread.deleted and not thread.held:
                 return thread
         else:
             if check_permissions:
@@ -253,6 +260,12 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
         _set_remote_attachment(thread, obj)
         thread.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
         thread.updated_at = updated
+        if is_new:
+            why = services.screen_remote(db, author, target, thread.title, html)
+            if why:
+                db.flush()
+                services.hold_remote(db, thread, why)
+                return thread
         if trusted_group:
             if "commentsEnabled" in obj:
                 thread.locked = obj.get("commentsEnabled") is False
@@ -274,7 +287,7 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
     if post is not None:
         if post.author_id != author.id:
             raise InboxError("cannot change the author of an existing post", 403)
-        if post.deleted:
+        if post.deleted and not post.held:
             return post
     else:
         if check_permissions:
@@ -285,14 +298,19 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
         post = Post(ap_id=ap_id, thread_id=thread.id, author_id=author.id, local=False,
                     parent_id=parent.id if isinstance(parent, Post) else None, created_at=published)
         db.add(post)
-        thread.reply_count += 1
-        thread.last_activity_at = max(thread.last_activity_at, published)
     post.content_html = html
     post.source = source
     _set_remote_attachment(post, obj)
     post.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
     post.updated_at = updated
     db.flush()
+    if is_new:
+        why = services.screen_remote(db, author, thread.subforum, None, html)
+        if why:
+            services.hold_remote(db, post, why)
+            return post
+        thread.reply_count += 1
+        thread.last_activity_at = max(thread.last_activity_at, published)
     if notify:
         _notify_recent(db, post, is_new, published)
     return post
@@ -447,9 +465,9 @@ def _on_undo(db: Session, act: dict, actor: User | Subforum) -> None:
     if isinstance(inner, dict) and inner.get("type") == "Delete":
         item = _find_content(db, id_of(inner.get("object")))
         if item is not None and item.author_id == actor.id:
-            item.deleted = False
+            services.set_remote_deleted(db, item, False)
             sf = _subforum_of(item)
-            if sf.local:
+            if sf.local and not item.held:
                 outbound.announce(db, sf, act)
 
 
@@ -513,7 +531,7 @@ def _on_create(db: Session, act: dict, actor: User | Subforum) -> None:
     local_target = target is not None and target.local
     item = store_object(db, obj, actor, target if local_target else None,
                         allow_fetch=local_target, check_permissions=local_target)
-    if item is not None:
+    if item is not None and not item.held:
         sf = _subforum_of(item)
         if sf.local:
             outbound.announce(db, sf, act)
@@ -533,7 +551,7 @@ def _on_update(db: Session, act: dict, actor: User | Subforum) -> None:
     if existing is None:
         return  # we don't create content from Updates of things we never saw
     item = store_object(db, obj, actor, _subforum_of(existing), allow_fetch=False)
-    if item is not None and _subforum_of(item).local:
+    if item is not None and not item.held and _subforum_of(item).local:
         outbound.announce(db, _subforum_of(item), act)
 
 
@@ -541,6 +559,8 @@ def _delete_actor(db: Session, user: User) -> None:
     user.is_suspended = True
     db.execute(update(Thread).where(Thread.author_id == user.id).values(deleted=True))
     db.execute(update(Post).where(Post.author_id == user.id).values(deleted=True))
+    db.execute(update(Report).where(Report.kind == "held", Report.status == "open", Report.target_user_id == user.id)
+               .values(status="dismissed", handled_at=utcnow()))
 
 
 def _on_delete(db: Session, act: dict, actor: User | Subforum) -> None:
@@ -551,9 +571,10 @@ def _on_delete(db: Session, act: dict, actor: User | Subforum) -> None:
     item = _find_content(db, target_id)
     if item is None or not isinstance(actor, User) or item.author_id != actor.id:
         return
-    item.deleted = True
+    was_held = item.held
+    services.set_remote_deleted(db, item, True)
     sf = _subforum_of(item)
-    if sf.local:
+    if sf.local and not was_held:
         outbound.announce(db, sf, act)
 
 
@@ -686,7 +707,7 @@ def _apply_group_activity(db: Session, inner: dict, group: Subforum) -> None:
             return
         item = _find_content(db, id_of(target))
         if item is not None and _subforum_of(item).id == group.id:
-            item.deleted = kind == "Delete"
+            services.set_remote_deleted(db, item, kind == "Delete")
         return
 
     if kind == "Lock":
@@ -713,10 +734,13 @@ def _apply_ban(db: Session, group: Subforum, block: dict, ban: bool) -> None:
         return
     existing = db.scalar(select(SubforumBan).where(SubforumBan.subforum_id == group.id,
                                                    SubforumBan.user_id == target.id))
-    if ban and existing is None:
-        db.add(SubforumBan(subforum_id=group.id, user_id=target.id,
-                           reason=block.get("summary") if isinstance(block.get("summary"), str) else None))
-    elif not ban and existing is not None:
+    if ban:
+        if existing is None:
+            existing = SubforumBan(subforum_id=group.id, user_id=target.id)
+            db.add(existing)
+        existing.reason = block.get("summary") if isinstance(block.get("summary"), str) else None
+        existing.expires_at = _parse_time(block.get("expires"), allow_future=True)   # Lemmy's temporary bans
+    elif existing is not None:
         db.delete(existing)
 
 

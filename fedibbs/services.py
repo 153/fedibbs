@@ -10,8 +10,9 @@ from datetime import timedelta
 from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
+from . import revisions as _revisions  # noqa: F401  (saves edit history)
 from . import search as _search  # noqa: F401  (keeps the search index up to date)
-from . import urls
+from . import filters, urls
 from .ap import outbound
 from .config import settings
 from .content import normalize_format, render, render_markdown
@@ -20,6 +21,8 @@ from .models import (
     Like,
     PasswordReset,
     Report,
+    Revision,
+    UserNote,
     SubforumRead,
     ThreadRead,
     ModLogEntry,
@@ -45,6 +48,36 @@ class ServiceError(Exception):
         self.status = status
 
 
+# ---- durations -------------------------------------------------------------------
+
+# Lengths offered for bans, suspensions and silencing: form value -> (label, length or None = until lifted).
+DURATIONS = {
+    "": ("Until lifted", None),
+    "1d": ("1 day", timedelta(days=1)),
+    "3d": ("3 days", timedelta(days=3)),
+    "1w": ("1 week", timedelta(weeks=1)),
+    "2w": ("2 weeks", timedelta(weeks=2)),
+    "30d": ("30 days", timedelta(days=30)),
+    "90d": ("90 days", timedelta(days=90)),
+}
+
+
+def until_from(duration: str | None):
+    """The end time for a DURATIONS key, or None for "until lifted"."""
+    if (duration or "") not in DURATIONS:
+        raise ServiceError("Unknown duration.")
+    length = DURATIONS[duration or ""][1]
+    return utcnow() + length if length else None
+
+
+def _until_text(until) -> str:
+    return f"until {until:%Y-%m-%d %H:%M} UTC" if until else ""
+
+
+def _with_until(reason: str, until) -> str:
+    return " ".join(x for x in (reason.strip(), f"({_until_text(until)})" if until else "") if x)
+
+
 # ---- permissions ----------------------------------------------------------------
 
 
@@ -60,15 +93,25 @@ def is_moderator(db: Session, user: User | None, sf: Subforum) -> bool:
     ) is not None
 
 
+def active_ban(db: Session, user: User, sf: Subforum) -> SubforumBan | None:
+    ban = db.scalar(select(SubforumBan).where(SubforumBan.subforum_id == sf.id, SubforumBan.user_id == user.id))
+    return ban if ban is not None and ban.active else None
+
+
 def is_banned(db: Session, user: User, sf: Subforum) -> bool:
-    return db.scalar(
-        select(SubforumBan.id).where(SubforumBan.subforum_id == sf.id, SubforumBan.user_id == user.id)
-    ) is not None
+    return active_ban(db, user, sf) is not None
+
+
+def _check_not_silenced(user: User) -> None:
+    if user.is_silenced:
+        until = f" {_until_text(user.silenced_until)}" if user.silenced_until else ""
+        raise ServiceError(f"Your account is silenced{until}: you can read, but not post.", 403)
 
 
 def check_can_post_thread(db: Session, user: User, sf: Subforum) -> None:
     if user.is_suspended:
         raise ServiceError("Your account is suspended.", 403)
+    _check_not_silenced(user)
     if is_banned(db, user, sf):
         raise ServiceError("You are banned from this subforum.", 403)
     if sf.posting_restricted_to_mods and not is_moderator(db, user, sf):
@@ -78,6 +121,7 @@ def check_can_post_thread(db: Session, user: User, sf: Subforum) -> None:
 def check_can_reply(db: Session, user: User, thread: Thread) -> None:
     if user.is_suspended:
         raise ServiceError("Your account is suspended.", 403)
+    _check_not_silenced(user)
     if thread.deleted:
         raise ServiceError("This thread was deleted.", 404)
     if is_banned(db, user, thread.subforum):
@@ -149,6 +193,8 @@ def register(db: Session, username: str, password: str, display_name: str = "") 
 
 def create_subforum(db: Session, creator: User, name: str, title: str, description: str,
                     restricted: bool = False) -> Subforum:
+    if creator.is_silenced:
+        raise ServiceError("Your account is silenced: you can read, but not post.", 403)
     if creator.is_suspended:
         raise ServiceError("Your account is suspended.", 403)
     name = name.strip().lower()
@@ -228,17 +274,178 @@ def _change_attachment(db: Session, actor: User, item: Thread | Post, file, remo
         _set_attachment(db, actor, item, file)
 
 
+# ---- word filters, new-account limits, posting interval, held posts --------------------------
+
+
+def _exempt(db: Session, user: User, sf: Subforum) -> bool:
+    return (user.is_admin and user.local) or is_moderator(db, user, sf)
+
+
+def _check_blocked(*texts: str | None) -> None:
+    word = filters.first_match(settings.blocked_words, *texts)
+    if word:
+        raise ServiceError(f"Your post contains “{word}”, which isn't allowed here. Please change it.")
+
+
+def _approved_post_count(db: Session, user: User) -> int:
+    threads = db.scalar(select(func.count()).select_from(Thread).where(
+        Thread.author_id == user.id, Thread.held.is_(False))) or 0
+    posts = db.scalar(select(func.count()).select_from(Post).where(
+        Post.author_id == user.id, Post.held.is_(False))) or 0
+    return threads + posts
+
+
+def _last_posted_at(db: Session, user: User):
+    times = [db.scalar(select(func.max(Thread.created_at)).where(Thread.author_id == user.id)),
+             db.scalar(select(func.max(Post.created_at)).where(Post.author_id == user.id))]
+    return max((t for t in times if t is not None), default=None)
+
+
+def _screen_new(db: Session, author: User, sf: Subforum, title: str | None, body: str) -> str | None:
+    """Check a new thread or reply against the posting interval and the word filters.
+    Raises ServiceError to refuse it; returns why it should be held for approval, or None."""
+    if _exempt(db, author, sf):
+        return None
+    wait = settings.post_interval_seconds
+    if wait:
+        last = _last_posted_at(db, author)
+        if last is not None:
+            left = wait - int((utcnow() - last).total_seconds())
+            if left > 0:
+                raise ServiceError(f"You're posting too quickly: wait {left} second{'s' if left != 1 else ''} "
+                                   "and try again.", 429)
+    _check_blocked(title, body)
+    word = filters.first_match(settings.held_words, title, body)
+    if word:
+        return f"Contains “{word}”."
+    limit = settings.new_account_held_posts
+    if limit and author.local:
+        done = _approved_post_count(db, author)
+        if done < limit:
+            return f"New account: their first {limit} post{'s are' if limit != 1 else ' is'} checked by a moderator."
+    return None
+
+
+def _screen_edit(db: Session, actor: User, sf: Subforum, title: str | None, body: str) -> str | None:
+    """Edits: blocked words are refused; returns a held word the edit contains (reported, not held)."""
+    if _exempt(db, actor, sf):
+        return None
+    _check_blocked(title, body)
+    return filters.first_match(settings.held_words, title, body)
+
+
+def screen_remote(db: Session, author: User, sf: Subforum, title: str | None, html: str) -> str | None:
+    """Why new content from another server should be held for approval, or None. Held when its
+    server's posts are held, or (in our own subforums) when it contains a blocked or held word."""
+    from .ap.fetch import domain_policy
+    from .content import html_to_text
+    if domain_policy(db, author.domain or "") == "hold":
+        return f"From {author.domain}, whose posts are held for approval."
+    if sf.local:
+        word = filters.first_match([*settings.blocked_words, *settings.held_words], title, html_to_text(html))
+        if word:
+            return f"Contains “{word}”."
+    return None
+
+
+def hold_remote(db: Session, item: Thread | Post, why: str) -> None:
+    item.held = item.deleted = True
+    _hold(db, item, why)
+
+
+def set_remote_deleted(db: Session, item: Thread | Post, deleted: bool) -> None:
+    """Its home server deleted (or restored) a post. A held post stays held: deleting it takes it
+    out of the approval queue, restoring it puts it back, and neither makes it visible."""
+    if not item.held:
+        item.deleted = deleted
+        return
+    held_reports = db.scalars(select(Report).where(_report_filter(item), Report.kind == "held")).all()
+    for report in held_reports:
+        if deleted:
+            _close(report, None, "dismissed")
+        elif report.status != "open":
+            report.status, report.handled_by_id, report.handled_at = "open", None, None
+
+
+def _report_for(item: Thread | Post, kind: str, reason: str) -> Report:
+    thread = _thread_of(item)
+    return Report(kind=kind, thread_id=thread.id, post_id=item.id if isinstance(item, Post) else None,
+                  target_user_id=item.author_id, subforum_id=thread.subforum_id, reason=reason)
+
+
+def _hold(db: Session, item: Thread | Post, why: str) -> None:
+    db.add(_report_for(item, "held", why))
+
+
+def _flag_edit(db: Session, item: Thread | Post, word: str) -> None:
+    open_one = db.scalar(select(Report.id).where(_report_filter(item), Report.kind == "filter",
+                                                 Report.status == "open"))
+    if open_one is None:
+        db.add(_report_for(item, "filter", f"Edited to include “{word}”."))
+
+
+def approve_held(db: Session, actor: User, item: Thread | Post) -> None:
+    """A moderator approves a held thread or reply: it appears as if posted now, and federates."""
+    thread = _thread_of(item)
+    if not (actor.is_admin and actor.local and not actor.is_suspended):
+        require_moderator(db, actor, thread.subforum)
+    if not item.held:
+        raise ServiceError("That post isn't waiting for approval.")
+    if db.scalar(select(Report.id).where(_report_filter(item), Report.kind == "held",
+                                         Report.status == "open")) is None:
+        raise ServiceError("That post was withdrawn by its author.")
+    if isinstance(item, Post) and thread.deleted:
+        raise ServiceError("Its thread was deleted (or is itself waiting for approval).")
+    now = utcnow()
+    item.held = item.deleted = False
+    if item.local:
+        item.created_at = now
+    thread.last_activity_at = max(thread.last_activity_at, item.created_at)
+    if isinstance(item, Post):
+        thread.reply_count += 1
+    modlog(db, "approve", item.ap_id, actor, thread.subforum)
+    for report in db.scalars(select(Report).where(_report_filter(item), Report.kind == "held",
+                                                  Report.status == "open")).all():
+        _close(report, actor, "resolved")
+    db.flush()
+    notify_for(db, item, new=True)
+    db.commit()
+    if not item.local:
+        if thread.subforum.local:
+            outbound.announce_object(db, item)
+    elif isinstance(item, Thread):
+        outbound.thread_created(db, item)
+    else:
+        outbound.post_created(db, item)
+    db.commit()
+
+
+def _reject_held(db: Session, actor: User, item: Thread | Post, reason: str, own: bool) -> None:
+    """Delete a held post (its author withdrawing it, or a moderator rejecting it). It was never
+    federated, so there's nothing to send. Admins can reject anywhere (held posts from another
+    server can be in a remote subforum), moderators in their subforums."""
+    if not own and not (actor.is_admin and actor.local and not actor.is_suspended):
+        require_moderator(db, actor, _thread_of(item).subforum)
+    item.held = False   # stays deleted
+    if not own:
+        modlog(db, "reject", item.ap_id, actor, _thread_of(item).subforum, reason)
+    for report in db.scalars(select(Report).where(_report_filter(item), Report.status == "open")).all():
+        _close(report, actor, "resolved" if not own else "dismissed")
+    db.commit()
+
+
 def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str,
                   fmt: str = "markdown", attachment=None) -> Thread:
     check_can_post_thread(db, author, sf)
     title = _clean_text(title, MAX_TITLE, "Title")
     body = _clean_text(body, MAX_BODY, "Body", required=False)
     fmt = normalize_format(fmt)
+    hold = _screen_new(db, author, sf, title, body)
     now = utcnow()
     thread = Thread(
         subforum_id=sf.id, author_id=author.id, local=True, title=title,
         source=body, source_format=fmt, content_html=render(body, fmt, mention_lookup(db)),
-        created_at=now, last_activity_at=now,
+        created_at=now, last_activity_at=now, held=hold is not None, deleted=hold is not None,
     )
     author.post_format = fmt
     db.add(thread)
@@ -246,6 +453,10 @@ def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str
         _set_attachment(db, author, thread, attachment)
     db.flush()
     thread.ap_id = thread.url = urls.thread(thread.id)
+    if hold is not None:
+        _hold(db, thread, hold)
+        db.commit()
+        return thread
     notify_for(db, thread, new=True)
     db.commit()
     outbound.thread_created(db, thread)
@@ -260,9 +471,11 @@ def create_reply(db: Session, author: User, thread: Thread, body: str, parent: P
     if parent is not None and parent.thread_id != thread.id:
         raise ServiceError("Parent post is in a different thread.")
     fmt = normalize_format(fmt)
+    hold = _screen_new(db, author, thread.subforum, None, body)
     post = Post(
         thread_id=thread.id, author_id=author.id, parent_id=parent.id if parent else None,
         local=True, source=body, source_format=fmt, content_html=render(body, fmt, mention_lookup(db)),
+        held=hold is not None, deleted=hold is not None,
     )
     author.post_format = fmt
     db.add(post)
@@ -270,6 +483,10 @@ def create_reply(db: Session, author: User, thread: Thread, body: str, parent: P
         _set_attachment(db, author, post, attachment)
     db.flush()
     post.ap_id = post.url = urls.post(post.id)
+    if hold is not None:
+        _hold(db, post, hold)
+        db.commit()
+        return post
     thread.reply_count += 1
     thread.last_activity_at = post.created_at
     db.flush()
@@ -284,15 +501,22 @@ def edit_thread(db: Session, actor: User, thread: Thread, title: str, body: str,
                 fmt: str = "markdown", attachment=None, remove_attachment: bool = False) -> None:
     if thread.author_id != actor.id or not thread.local:
         raise ServiceError("You can only edit your own threads.", 403)
-    if thread.deleted:
+    if thread.deleted and not thread.held:
         raise ServiceError("Thread was deleted.", 404)
-    thread.title = _clean_text(title, MAX_TITLE, "Title")
+    title = _clean_text(title, MAX_TITLE, "Title")
     body = _clean_text(body, MAX_BODY, "Body", required=False)
+    flagged = _screen_edit(db, actor, thread.subforum, title, body)
+    thread.title = title
     thread.source = body
     thread.source_format = normalize_format(fmt)
     thread.content_html = render(body, thread.source_format, mention_lookup(db))
     _change_attachment(db, actor, thread, attachment, remove_attachment)
     thread.updated_at = utcnow()
+    if thread.held:
+        db.commit()
+        return
+    if flagged:
+        _flag_edit(db, thread, flagged)
     notify_for(db, thread, new=False)
     db.commit()
     outbound.thread_updated(db, thread, actor)
@@ -303,15 +527,21 @@ def edit_post(db: Session, actor: User, post: Post, body: str, fmt: str = "markd
               attachment=None, remove_attachment: bool = False) -> None:
     if post.author_id != actor.id or not post.local:
         raise ServiceError("You can only edit your own posts.", 403)
-    if post.deleted:
+    if post.deleted and not post.held:
         raise ServiceError("Post was deleted.", 404)
     keeps_file = attachment is not None or (post.attachment_url is not None and not remove_attachment)
     body = _clean_text(body, MAX_BODY, "Reply", required=not keeps_file)
+    flagged = _screen_edit(db, actor, post.thread.subforum, None, body)
     post.source = body
     post.source_format = normalize_format(fmt)
     post.content_html = render(body, post.source_format, mention_lookup(db))
     _change_attachment(db, actor, post, attachment, remove_attachment)
     post.updated_at = utcnow()
+    if post.held:
+        db.commit()
+        return
+    if flagged:
+        _flag_edit(db, post, flagged)
     notify_for(db, post, new=False)
     db.commit()
     outbound.post_updated(db, post, actor)
@@ -321,6 +551,9 @@ def edit_post(db: Session, actor: User, post: Post, body: str, fmt: str = "markd
 def delete_thread(db: Session, actor: User, thread: Thread, reason: str = "") -> None:
     sf = thread.subforum
     own = thread.author_id == actor.id
+    if thread.held:
+        _reject_held(db, actor, thread, reason, own)
+        return
     if not own:
         require_moderator(db, actor, sf)
     if thread.deleted:
@@ -337,6 +570,9 @@ def delete_thread(db: Session, actor: User, thread: Thread, reason: str = "") ->
 def delete_post(db: Session, actor: User, post: Post, reason: str = "") -> None:
     sf = post.thread.subforum
     own = post.author_id == actor.id
+    if post.held:
+        _reject_held(db, actor, post, reason, own)
+        return
     if not own:
         require_moderator(db, actor, sf)
     if post.deleted:
@@ -565,12 +801,18 @@ def handle_report(db: Session, user: User, report: Report, action: str, reason: 
     """resolve / dismiss / reopen a report, or delete the reported post (which resolves it)."""
     if not can_handle_report(db, user, report):
         raise ServiceError("You can't handle this report.", 403)
+    if action == "approve":
+        item = report.item
+        if item is None or not item.held:
+            raise ServiceError("That post isn't waiting for approval.")
+        approve_held(db, user, item)
+        return
     if action == "delete":
         item = report.item
         if item is None:
             raise ServiceError("This report isn't about a post.")
         sf = _thread_of(item).subforum
-        if not sf.local:
+        if not sf.local and not item.held:
             raise ServiceError("That post is in a subforum on another server; its moderators decide.")
         reason = reason.strip()[:500] or f"Reported: {report.reason[:200]}"
         if isinstance(item, Thread):
@@ -580,6 +822,8 @@ def handle_report(db: Session, user: User, report: Report, action: str, reason: 
         _close(report, user, "resolved")   # in case it was already deleted
         db.commit()
         return
+    if report.kind == "held" and report.item is not None and report.item.held:
+        raise ServiceError("Approve or reject a post that's waiting for approval.")
     if action in ("resolve", "dismiss"):
         _close(report, user, "resolved" if action == "resolve" else "dismissed")
     elif action == "reopen":
@@ -602,6 +846,84 @@ def close_reports_about(db: Session, item: Thread | Post, actor: User) -> None:
     q = q.where(Report.thread_id == item.id) if isinstance(item, Thread) else q.where(_report_filter(item))
     for report in db.scalars(q).all():
         _close(report, actor, "resolved")
+
+
+# ---- edit history ----------------------------------------------------------------------------
+
+
+def can_see_history(db: Session, viewer: User | None, item: Thread | Post) -> bool:
+    """Earlier versions are shown to everyone if the site allows it (except of deleted posts),
+    otherwise to the author and the subforum's moderators."""
+    thread = _thread_of(item)
+    if viewer is not None and not viewer.is_suspended and (
+            is_moderator(db, viewer, thread.subforum) or (viewer.is_admin and viewer.local)):
+        return True
+    if item.deleted or thread.deleted:
+        return False
+    return settings.edit_history_public or (viewer is not None and viewer.id == item.author_id)
+
+
+def revisions_of(db: Session, item: Thread | Post) -> list[Revision]:
+    col = Revision.post_id if isinstance(item, Post) else Revision.thread_id
+    q = select(Revision).where(col == item.id)
+    if isinstance(item, Thread):
+        q = q.where(Revision.post_id.is_(None))
+    return db.scalars(q.order_by(Revision.replaced_at.desc(), Revision.id.desc())).all()
+
+
+def revision_counts(db: Session, threads=(), posts=()) -> dict[str, int]:
+    """{"t<id>"/"p<id>": number of earlier versions} for the given items that have any."""
+    out: dict[str, int] = {}
+    tids, pids = [t.id for t in threads], [p.id for p in posts]
+    if tids:
+        out.update({f"t{i}": n for i, n in db.execute(
+            select(Revision.thread_id, func.count()).where(Revision.thread_id.in_(tids), Revision.post_id.is_(None))
+            .group_by(Revision.thread_id)).all()})
+    if pids:
+        out.update({f"p{i}": n for i, n in db.execute(
+            select(Revision.post_id, func.count()).where(Revision.post_id.in_(pids)).group_by(Revision.post_id)).all()})
+    return out
+
+
+# ---- moderator notes about users ------------------------------------------------------------
+
+MAX_NOTE = 2000
+
+
+def is_staff(db: Session, user: User | None) -> bool:
+    """Admins, and anyone who moderates a subforum here: the people who see reports and user notes."""
+    return can_review_reports(db, user)
+
+
+def user_notes(db: Session, viewer: User | None, target: User) -> list[UserNote]:
+    if not is_staff(db, viewer):
+        return []
+    return db.scalars(select(UserNote).where(UserNote.user_id == target.id)
+                      .order_by(UserNote.created_at.desc())).all()
+
+
+def note_counts(db: Session, viewer: User | None, user_ids) -> dict[int, int]:
+    ids = [i for i in set(user_ids) if i]
+    if not ids or not is_staff(db, viewer):
+        return {}
+    return dict(db.execute(select(UserNote.user_id, func.count()).where(UserNote.user_id.in_(ids))
+                           .group_by(UserNote.user_id)).all())
+
+
+def add_user_note(db: Session, author: User, target: User, body: str) -> UserNote:
+    if not is_staff(db, author):
+        raise ServiceError("Moderators only.", 403)
+    note = UserNote(user_id=target.id, author_id=author.id, body=_clean_text(body, MAX_NOTE, "Note"))
+    db.add(note)
+    db.commit()
+    return note
+
+
+def delete_user_note(db: Session, user: User, note: UserNote) -> None:
+    if not (is_staff(db, user) and (note.author_id == user.id or user.is_admin)):
+        raise ServiceError("Only the note's author or an admin can delete it.", 403)
+    db.delete(note)
+    db.commit()
 
 
 # ---- moderation ---------------------------------------------------------------------
@@ -629,20 +951,61 @@ def set_pinned(db: Session, actor: User, thread: Thread, pin: bool) -> None:
     db.commit()
 
 
+def move_targets(db: Session, user: User | None, sf: Subforum) -> list[Subforum]:
+    """Local subforums a moderator of `sf` can move its threads to (ones they also moderate)."""
+    if user is None or not sf.local or not is_moderator(db, user, sf):
+        return []
+    q = select(Subforum).where(Subforum.local.is_(True), Subforum.id != sf.id)
+    if not (user.is_admin and user.local):
+        q = q.where(Subforum.id.in_(select(SubforumModerator.subforum_id).where(SubforumModerator.user_id == user.id)))
+    return db.scalars(q.order_by(Subforum.name)).all()
+
+
+def move_thread(db: Session, actor: User, thread: Thread, dest: Subforum, reason: str = "") -> None:
+    """Move a thread (with its replies) to another subforum on this server. The actor must moderate
+    both. Other servers see the old subforum delete it and the new one announce it."""
+    src = thread.subforum
+    require_moderator(db, actor, src)
+    if not src.local or not dest.local:
+        raise ServiceError("Threads can only be moved between subforums on this server.")
+    require_moderator(db, actor, dest)
+    if dest.id == src.id:
+        raise ServiceError("The thread is already there.")
+    if thread.deleted:
+        raise ServiceError("Deleted threads (and threads waiting for approval) can't be moved.")
+    reason = reason.strip()[:500]
+    thread.subforum = dest
+    db.execute(update(Report).where(Report.thread_id == thread.id).values(subforum_id=dest.id))
+    modlog(db, "move_thread", thread.ap_id, actor, src, f"Moved to {dest.name}" + (f": {reason}" if reason else ""))
+    modlog(db, "move_thread", thread.ap_id, actor, dest, f"Moved from {src.name}" + (f": {reason}" if reason else ""))
+    db.commit()
+    outbound.deleted(db, src, thread.ap_id, actor, f"Moved to {dest.ap_id}")
+    if thread.local:
+        outbound.thread_created(db, thread)
+    else:
+        outbound.announce_object(db, thread)
+    db.commit()
+
+
 def ban_user(db: Session, actor: User, sf: Subforum, target: User, reason: str = "",
-             remove_content: bool = False) -> None:
+             remove_content: bool = False, duration: str = "") -> None:
+    """Ban `target` from `sf`, until lifted or for one of the DURATIONS. Banning someone who is
+    already banned changes the ban's reason and length."""
     require_moderator(db, actor, sf)
     if target.id == actor.id:
         raise ServiceError("You cannot ban yourself.")
     if is_moderator(db, target, sf):
         raise ServiceError("Remove their moderator role first.")
-    if is_banned(db, target, sf):
-        return
-    db.add(SubforumBan(subforum_id=sf.id, user_id=target.id, reason=reason or None))
+    until = until_from(duration)
+    ban = db.scalar(select(SubforumBan).where(SubforumBan.subforum_id == sf.id, SubforumBan.user_id == target.id))
+    if ban is None:
+        ban = SubforumBan(subforum_id=sf.id, user_id=target.id)
+        db.add(ban)
+    ban.reason, ban.expires_at, ban.created_at = reason or None, until, utcnow()
     db.execute(delete(Subscription).where(Subscription.subforum_id == sf.id, Subscription.user_id == target.id))
-    modlog(db, "ban", target.ap_id, actor, sf, reason)
+    modlog(db, "ban", target.ap_id, actor, sf, _with_until(reason, until))
     db.commit()
-    outbound.banned(db, sf, target, actor, True, reason or None)
+    outbound.banned(db, sf, target, actor, True, reason or None, until)
     db.commit()
     if remove_content:
         threads = db.scalars(select(Thread).where(Thread.subforum_id == sf.id, Thread.author_id == target.id,
@@ -811,12 +1174,28 @@ def use_password_reset(db: Session, token: str, new: str, confirm: str) -> User:
     return user
 
 
-def set_suspended(db: Session, admin: User, target: User, suspended: bool, reason: str = "") -> None:
+def set_suspended(db: Session, admin: User, target: User, suspended: bool, reason: str = "",
+                  duration: str = "") -> None:
     require_admin(admin)
     if target.id == admin.id:
         raise ServiceError("You cannot suspend yourself.")
-    target.is_suspended = suspended
-    modlog(db, "suspend" if suspended else "unsuspend", target.ap_id, admin, None, reason)
+    until = until_from(duration) if suspended else None
+    target.suspended, target.suspended_until = suspended, until
+    modlog(db, "suspend" if suspended else "unsuspend", target.ap_id, admin, None, _with_until(reason, until))
+    db.commit()
+
+
+def set_silenced(db: Session, admin: User, target: User, silenced: bool, reason: str = "",
+                 duration: str = "") -> None:
+    """Silence a local user: they can still log in and read, but can't post or send messages."""
+    require_admin(admin)
+    if target.id == admin.id:
+        raise ServiceError("You cannot silence yourself.")
+    if not target.local:
+        raise ServiceError("Only local users can be silenced; suspend a remote user instead.")
+    until = until_from(duration) if silenced else None
+    target.silenced, target.silenced_until = silenced, until
+    modlog(db, "silence" if silenced else "unsilence", target.ap_id, admin, None, _with_until(reason, until))
     db.commit()
 
 
@@ -831,14 +1210,27 @@ def set_admin(db: Session, admin: User, target: User, is_admin: bool) -> None:
     db.commit()
 
 
-def block_domain(db: Session, admin: User, domain: str, reason: str = "") -> None:
+def block_domain(db: Session, admin: User, domain: str, reason: str = "", severity: str = "block") -> None:
+    """Block a server (no contact at all), or hold its posts: they're stored but wait in the reports
+    queue until a moderator approves them. Calling it again changes the severity."""
     require_admin(admin)
+    if severity not in ("block", "hold"):
+        raise ServiceError("Unknown kind of block.")
     domain = domain.strip().lower().removeprefix("https://").removeprefix("http://").strip("/")
     if not domain or domain == settings.domain.lower():
         raise ServiceError("Invalid domain.")
-    if db.scalar(select(InstanceBlock.id).where(InstanceBlock.domain == domain)) is None:
-        db.add(InstanceBlock(domain=domain, reason=reason or None))
-        modlog(db, "block_domain", domain, admin, None, reason)
+    row = db.scalar(select(InstanceBlock).where(InstanceBlock.domain == domain))
+    if row is None:
+        db.add(InstanceBlock(domain=domain, reason=reason or None, severity=severity))
+    elif row.severity != severity or (reason and reason != row.reason):
+        row.severity, row.reason = severity, reason or row.reason
+    else:
+        db.commit()
+        return
+    modlog(db, "block_domain" if severity == "block" else "hold_domain", domain, admin, None, reason)
+    if severity == "hold":
+        db.commit()
+        return
     # Stop federating with it: drop follows and pending deliveries.
     remote_ids = select(User.id).where(User.local.is_(False), (User.domain == domain) | User.domain.like(f"%.{domain}"))
     db.execute(delete(Subscription).where(Subscription.user_id.in_(remote_ids)))
@@ -1104,6 +1496,7 @@ def check_can_message(sender: User, recipient: User) -> None:
         raise ServiceError("Only local users can send messages.", 403)
     if sender.is_suspended:
         raise ServiceError("Your account is suspended.", 403)
+    _check_not_silenced(sender)
     if recipient.id == sender.id:
         raise ServiceError("You can't send a message to yourself.")
     if not recipient.local:

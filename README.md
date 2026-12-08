@@ -28,6 +28,9 @@ fedibbs users can also follow and post in communities hosted on those servers.
 - Wrong passwords are limited: 5 tries per account and 20 in all per IP address, per 15 minutes
   (counted in memory, so a restart clears them)
 - Subforums, paginated threads, replies with quoting of the parent post, edit and delete
+- Edit history: when a thread or reply is edited (here, or on its home server), the version it
+  replaces is kept. The "edited" marker links to the earlier versions for the author, moderators and
+  admins, or for everyone if the admin turns on `edit_history_public`.
 - Likes on other users' posts; each author's likes received are shown on their profile and under
   their avatar in threads, along with when they joined
 - Unread tracking: threads with posts you haven't read stand out in lists (with a **New** link to the
@@ -54,16 +57,39 @@ fedibbs users can also follow and post in communities hosted on those servers.
   - A persistent delivery queue with exponential backoff
 - Moderation:
   - Per-subforum moderators: lock/unlock, pin/unpin, delete with reason, ban/unban (optionally
-    removing the user's content), "only mods can start threads"
+    removing the user's content), "only mods can start threads". A ban lasts until it's lifted or
+    for a set time (a day, three days, a week, a month); it ends by itself.
+  - Moving a thread (with its replies and reports) to another subforum on this server, by someone
+    who moderates both. Other servers see the old subforum `Delete` it and the new one announce it,
+    and fedibbs servers move their copy.
   - Every moderation action federates: `Lock`, `Add`/`Remove` on `featured`, `Delete`, `Block`
-  - Instance admins: suspend users, block whole domains (federation stops in both directions),
-    grant admin, inspect and retry failed deliveries
+    (with `expires` for a ban that ends, as Lemmy does; incoming ones are honoured too)
+  - Instance admins: suspend users (no logging in or posting) or silence them (they can read but
+    not post, reply, message or create subforums), either until lifted or for a set time; limit
+    other servers, either blocking them (federation stops in both directions) or holding their new
+    posts for approval (federation carries on; an approved post from a server held in one of our
+    subforums is then announced to its followers); grant admin, inspect and retry failed deliveries
   - Public moderation log at `/modlog`
+  - Private moderator notes about any user, local or remote ("warned about spam on 3 May"), on their
+    profile. Only admins and moderators see them, and the reports queue shows how many each reported
+    user has. A note can be deleted by whoever wrote it or by an admin.
   - Reports: anyone logged in can report a post (with a reason). Moderators get a **Reports** count
     in the header and a queue at `/reports` (their own subforums; admins see everything, including
     reports about accounts from other servers) where they can delete the post, mark the report
     resolved, or dismiss it. Deleting reported content any other way resolves its reports too.
     Reports stay private: they're not in the public moderation log.
+  - Posts waiting for approval: new threads and replies can be held in the reports queue until a
+    moderator approves (or rejects) them. Until then only the author and moderators see them, and
+    nothing is sent to other servers. Admins choose what's held in Site settings › Moderation:
+    - **Blocked words**: posts containing one are refused (the author is told which word).
+    - **Words that hold a post**: posts containing one are held. An edit that adds one is reported
+      to the queue instead.
+    - **A new account's first posts**: the first N posts of each new local account are held.
+    - **Seconds between posts**: a flood limit.
+
+    Words match whole words, ignoring case; `spam*` also matches "spammer". Moderators and admins
+    are exempt from all of these. Posts from other servers can't be refused, so in our own
+    subforums ones containing a blocked or held word are held.
 - Safety: CSRF tokens, scrypt password hashes, a strict CSP, SSRF protection on remote fetches,
   inbox size limits, origin checks on fetched objects, activity de-duplication
 
@@ -181,7 +207,8 @@ model change without a migration fails the tests.
 
 `tests/test_federation.py` starts **two real fedibbs servers** on random local ports. They talk to
 each other over signed HTTP. The test checks discovery, follow/accept, backfill, replies in both
-directions, posting a thread to a remote subforum, and federated lock, pin, delete and ban.
+directions, posting a thread to a remote subforum, edits and their history, holding a server's
+posts for approval, moving a thread, and federated lock, pin, delete and ban.
 
 ## Changing the database
 
@@ -212,7 +239,9 @@ fedibbs/
   services.py       domain logic + permission checks (used by the web UI)
   content.py        Markdown rendering, HTML sanitizing
   search.py         full-text search index (FTS5), kept up to date by ORM events
+  revisions.py      edit history, saved by ORM events
   ratelimit.py      counting wrong passwords
+  filters.py        blocked and held word matching
   ap/
     signatures.py   HTTP Signatures (sign/verify)
     fetch.py        remote fetching, WebFinger, actor cache, SSRF guard, domain blocks
@@ -241,6 +270,10 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
 - Signatures are published as a `signature` property (HTML, namespace `https://github.com/153/fedibbs/ns#`)
   on the user's actor, so other fedibbs servers show them. Lemmy, Mastodon and others ignore it.
 - No account deletion or migration (`Move`) yet.
+- Threads can be moved, but not merged or split. Lemmy and other servers don't support either, so
+  a merged or split thread would look different here than everywhere else.
+- Lemmy and others will see a moved thread as deleted from one community and announced by another;
+  they may not show it in the new one.
 - SQLite is fine for a small to medium instance. Moving to Postgres means changing the engine URL;
   the migrations are Alembic's, but they have only been run on SQLite.
 - No email yet, so there is no "forgot password" link on the login page: an admin makes reset links.

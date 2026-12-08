@@ -46,6 +46,10 @@
   </div>
 </header>
 <main class="wrap">
+  {% if user and user.is_silenced %}
+    <div class="flash error">Your account is silenced{% if user.silenced_until %} until {{ user.silenced_until.strftime('%Y-%m-%d %H:%M') }} UTC{% endif %}:
+      you can read, but not post or send messages.</div>
+  {% endif %}
   {% for kind, msg in flashes %}
     <div class="flash {{ kind }}" role="status">{{ msg }}</div>
   {% endfor %}
