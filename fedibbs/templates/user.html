@@ -22,7 +22,15 @@
   <p class="profile-actions">
     {% if user and user.id == profile.id %}<a href="/settings">Edit profile</a>{% endif %}
     {% if can_message %}<a class="btn small" href="/messages/{{ profile.username }}#compose">Send a private message</a>{% endif %}
+    {% if can_ignore or ignoring %}
+    <form class="inline" method="post" action="{{ user_path(profile) }}/ignore">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="on" value="{{ 'false' if ignoring else 'true' }}">
+      <button class="link" title="{{ 'Show their posts again' if ignoring else 'Hide their threads and collapse their replies, for you only' }}">{{ 'Stop ignoring' if ignoring else 'Ignore' }}</button>
+    </form>
+    {% endif %}
   </p>
+  {% if ignoring %}<p class="hint">You're ignoring {{ profile.name }}. Their threads are hidden from your lists and search, their replies are collapsed, and they can't notify or message you. They aren't told.</p>{% endif %}
 </div>
 
 {% if is_staff %}

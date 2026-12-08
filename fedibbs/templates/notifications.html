@@ -22,6 +22,8 @@
         <strong>{{ n.actor.name }}</strong>
         {% if n.kind == 'quote' %}quoted you in
         {% elif n.kind == 'mention' %}mentioned you in
+        {% elif n.kind == 'approved' %}approved your {{ 'reply' if n.post else 'thread' }} in
+        {% elif n.kind == 'rejected' %}rejected your {{ 'reply' if n.post else 'thread' }} in
         {% else %}replied in
         {% endif %}
         <strong>{{ n.thread.title }}</strong>

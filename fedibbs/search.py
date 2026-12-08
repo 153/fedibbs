@@ -131,8 +131,10 @@ class Hit:
 
 
 def search(db: Session, q: str, *, subforum_id: int | None = None, author_id: int | None = None,
-           sort: str = "relevance", offset: int = 0, limit: int = 20) -> tuple[list[Hit], int]:
-    """Threads and replies matching `q`, best matches (or newest) first. Returns (hits, total)."""
+           sort: str = "relevance", offset: int = 0, limit: int = 20,
+           ignoring: int | None = None) -> tuple[list[Hit], int]:
+    """Threads and replies matching `q`, best matches (or newest) first. Returns (hits, total).
+    `ignoring`: a user id whose ignored users' posts are left out."""
     match = match_query(q)
     if match is None:
         return [], 0
@@ -144,6 +146,10 @@ def search(db: Session, q: str, *, subforum_id: int | None = None, author_id: in
     if author_id is not None:
         where.append("CASE WHEN s.kind = 't' THEN t.author_id ELSE p.author_id END = :author")
         params["author"] = author_id
+    if ignoring is not None:
+        where.append("CASE WHEN s.kind = 't' THEN t.author_id ELSE p.author_id END NOT IN "
+                     "(SELECT ignored_id FROM user_ignores WHERE user_id = :me)")
+        params["me"] = ignoring
     from_ = (f"FROM {TABLE} AS s JOIN threads t ON t.id = s.thread_id "
              "LEFT JOIN posts p ON s.kind = 'p' AND p.id = s.item_id WHERE " + " AND ".join(where))
     total = db.execute(text(f"SELECT count(*) {from_}"), params).scalar() or 0

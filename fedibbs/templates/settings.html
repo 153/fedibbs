@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import avatar, editor %}
+{% from "macros.html" import avatar, editor, author_link %}
 {% block title %}Settings · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <section class="narrow card">
@@ -63,6 +63,22 @@
     <p class="hint">At least 8 characters. Changing it logs you out on your other devices.</p>
     <button class="btn small">Change password</button>
   </form>
+</section>
+<section class="narrow card" id="ignored">
+  <h2>Ignored users</h2>
+  {% if ignores %}
+  <ul class="plain">
+    {% for i in ignores %}
+    <li>{{ author_link(i.ignored) }} <span class="meta">since {{ i.created_at|timeago }}</span>
+      <form class="inline" method="post" action="{{ user_path(i.ignored) }}/ignore">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="on" value="false"><input type="hidden" name="back" value="settings">
+        <button class="link">Stop ignoring</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="hint">Nobody. To ignore someone, use the Ignore link on their profile: their threads leave your lists and search, their replies are collapsed, and they can't notify or message you.</p>{% endif %}
 </section>
 <section class="narrow card">
   <h1>Profile</h1>

@@ -40,6 +40,12 @@ fedibbs users can also follow and post in communities hosted on those servers.
 - Full-text search of thread titles, opening posts and replies (SQLite FTS5): every word must match, in
   any form the English stemmer treats as the same ("reply" finds "replies"); "quoted phrases" match
   together. Filter by subforum or author, sort by best match or newest. Results show the matching text.
+- Bookmarks: save any thread or reply with its **Bookmark** button; **Bookmarks** in the header lists
+  them, newest first. Bookmarks are private and stay on this server.
+- Ignoring users: **Ignore** on someone's profile hides their threads from your lists, Unread and
+  search, collapses their replies in threads (one click shows them), and stops their notifications
+  and private messages to you. They aren't told. Moderators and admins here can't be ignored.
+  Settings lists the people you ignore.
 - Federation:
   - WebFinger and NodeInfo
   - HTTP Signatures for incoming and outgoing requests; GET requests are signed by an instance actor
@@ -90,6 +96,9 @@ fedibbs users can also follow and post in communities hosted on those servers.
       to the queue instead.
     - **A new account's first posts**: the first N posts of each new local account are held.
     - **Seconds between posts**: a flood limit.
+
+    Blocked words apply to private messages too (held words don't, as messages have no queue).
+    Authors are notified when a moderator approves or rejects their held post.
 
     Words match whole words, ignoring case; `spam*` also matches "spammer". Moderators and admins
     are exempt from all of these. Posts from other servers can't be refused, so in our own

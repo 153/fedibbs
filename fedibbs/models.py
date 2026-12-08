@@ -330,7 +330,7 @@ class Notification(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(String(16))  # quote | mention | reply
+    kind: Mapped[str] = mapped_column(String(16))  # quote | mention | reply | approved | rejected
     actor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     thread_id: Mapped[int] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
     post_id: Mapped[int | None] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True)
@@ -449,6 +449,40 @@ class Report(Base):
     @property
     def item(self):
         return self.post or self.thread
+
+
+class Bookmark(Base):
+    """A local user saving a thread's opening post (`post_id` None) or a reply to come back to."""
+
+    __tablename__ = "bookmarks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
+    post_id: Mapped[int | None] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    thread: Mapped["Thread"] = relationship()
+    post: Mapped["Post | None"] = relationship()
+
+    @property
+    def item(self):
+        return self.post or self.thread
+
+
+class UserIgnore(Base):
+    """A local user ignoring someone: their threads drop out of lists and search, their replies are
+    collapsed, they can't notify or message the user. Only the user who ignores sees any of this."""
+
+    __tablename__ = "user_ignores"
+    __table_args__ = (UniqueConstraint("user_id", "ignored_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    ignored_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    ignored: Mapped[User] = relationship(foreign_keys=[ignored_id])
 
 
 class UserNote(Base):

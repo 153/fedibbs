@@ -150,7 +150,7 @@ def index(request: Request, db: Session = Depends(get_db), user: User | None = D
     # Only this server's own subforums; followed remote subforums have their own pages.
     recent = db.scalars(
         select(Thread).join(Subforum, Subforum.id == Thread.subforum_id)
-        .where(Thread.deleted.is_(False), Subforum.local.is_(True))
+        .where(Thread.deleted.is_(False), Subforum.local.is_(True), Thread.author_id.not_in(services.ignored_by(user)))
         .order_by(Thread.last_activity_at.desc()).limit(15)
     ).all()
     return render(request, "index.html", user, local=local, remote=remote, counts=counts,
@@ -203,6 +203,7 @@ def search(request: Request, q: str = "", f: str = "", by: str = "", sort: str =
             page = max(1, page)
             hits, total = fts.search(db, q, subforum_id=sf_filter.id if sf_filter else None,
                                      author_id=author.id if author else None, sort=sort,
+                                     ignoring=user.id if user else None,
                                      offset=(page - 1) * SEARCH_PER_PAGE, limit=SEARCH_PER_PAGE)
     params = {"q": q, "f": f, "by": by, "sort": sort if sort == "new" else ""}
     base = "/search?" + urlencode({k: v for k, v in params.items() if v})
@@ -365,7 +366,8 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
     if wants_activitypub(request.headers.get("accept")) and "@" not in handle:
         return ap_views.subforum_json(db, handle.lower())
     sf = get_subforum_or_404(db, handle)
-    base = select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False))
+    base = select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False),
+                                Thread.author_id.not_in(services.ignored_by(user)))
     total = db.scalar(select(func.count()).select_from(base.subquery()))
     pages = _pages(total, settings.threads_per_page)
     page = min(max(1, page), pages)
@@ -641,6 +643,7 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
                   likes_received=services.likes_received(db, authors),
                   post_counts=services.post_counts(db, authors), fetching_comments=fetching_comments,
                   new_keys=new_keys, history_links=history_links,
+                  bookmarked=services.bookmarked_keys(db, user, thread), ignored=services.ignored_ids(db, user),
                   move_targets=services.move_targets(db, user, sf) if is_mod and not thread.deleted else [], **ctx)
 
 
@@ -674,6 +677,34 @@ def _like_route(request: Request, item, on: bool, db: Session, user: User, back:
     else:
         services.unlike(db, user, item)
     return redirect(back)
+
+
+@router.post("/t/{thread_id}/bookmark", dependencies=[Depends(verify_csrf)])
+def bookmark_thread(request: Request, thread_id: int, on: bool = Form(True), db: Session = Depends(get_db),
+                    user: User = Depends(require_user)):
+    thread = get_thread_or_404(db, thread_id)
+    _try(request, services.set_bookmark, db, user, thread, on)
+    return redirect(f"/t/{thread.id}#op")
+
+
+@router.post("/p/{post_id}/bookmark", dependencies=[Depends(verify_csrf)])
+def bookmark_post(request: Request, post_id: int, on: bool = Form(True), db: Session = Depends(get_db),
+                  user: User = Depends(require_user)):
+    post = get_post_or_404(db, post_id)
+    _try(request, services.set_bookmark, db, user, post, on)
+    return redirect(f"/p/{post.id}")
+
+
+BOOKMARKS_PER_PAGE = 30
+
+
+@router.get("/bookmarks")
+def bookmarks_page(request: Request, page: int = 1, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    _, total = services.list_bookmarks(db, user, 0, 0)
+    pages = _pages(total, BOOKMARKS_PER_PAGE)
+    page = min(max(1, page), pages)
+    items, _ = services.list_bookmarks(db, user, (page - 1) * BOOKMARKS_PER_PAGE, BOOKMARKS_PER_PAGE)
+    return render(request, "bookmarks.html", user, items=items, total=total, page=page, pages=pages)
 
 
 @router.post("/t/{thread_id}/like", dependencies=[Depends(verify_csrf)])
@@ -908,15 +939,27 @@ def user_page(request: Request, handle: str, page: int = 1, db: Session = Depend
     can_message = False
     if user is not None:
         try:
-            services.check_can_message(user, profile)
+            services.check_can_message(user, profile, db)
             can_message = True
         except ServiceError:
             pass
     return render(request, "user.html", user, profile=profile, items=items, total=total, page=page,
                   pages=pages, thread_count=thread_count, can_message=can_message,
+                  can_ignore=services.can_ignore(db, user, profile),
+                  ignoring=user is not None and services.is_ignoring(db, user, profile),
                   likes=services.likes_received(db, [profile.id])[profile.id],
                   is_staff=services.is_staff(db, user), notes=services.user_notes(db, user, profile),
                   max_note=services.MAX_NOTE)
+
+
+@router.post("/u/{handle}/ignore", dependencies=[Depends(verify_csrf)])
+def ignore_user(request: Request, handle: str, on: bool = Form(True), back: str = Form(""),
+                db: Session = Depends(get_db), user: User = Depends(require_user)):
+    profile = get_user_or_404(db, handle)
+    if _try(request, services.set_ignored, db, user, profile, on):
+        flash(request, f"You're ignoring {profile.name}: their threads are hidden from your lists and their "
+                       "replies are collapsed." if on else f"You're no longer ignoring {profile.name}.")
+    return redirect("/settings#ignored" if back == "settings" else user_path(profile))
 
 
 @router.post("/u/{handle}/notes", dependencies=[Depends(verify_csrf)])
@@ -941,8 +984,8 @@ def delete_user_note(request: Request, handle: str, note_id: int, db: Session = 
 
 
 @router.get("/settings")
-def settings_form(request: Request, user: User = Depends(require_user)):
-    return render(request, "settings.html", user)
+def settings_form(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    return render(request, "settings.html", user, ignores=services.ignore_list(db, user))
 
 
 @router.post("/settings", dependencies=[Depends(verify_csrf)])
@@ -1046,6 +1089,8 @@ def notification_open(notification_id: int, db: Session = Depends(get_db), user:
         raise HTTPException(404, "No such notification.")
     n.read = True
     db.commit()
+    if n.kind == "rejected":
+        return redirect("/notifications")   # the post is gone
     return redirect(f"/p/{n.post_id}" if n.post_id else f"/t/{n.thread_id}#op")
 
 
@@ -1079,7 +1124,7 @@ def conversation_page(request: Request, handle: str, page: int = 0, draft: bool 
     services.mark_conversation_read(db, user, other)
     block = None
     try:
-        services.check_can_message(user, other)
+        services.check_can_message(user, other, db)
     except ServiceError as e:
         block = e.message
     ctx = _draft_context(db, user, services.draft_key("message", other.id), draft,

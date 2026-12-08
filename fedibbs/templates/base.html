@@ -18,6 +18,7 @@
     <nav>
       {% if user %}
         <a href="/unread" title="Threads with posts you haven't read">Unread</a>
+        <a href="/bookmarks" title="Posts you've saved">Bookmarks</a>
         <a href="/new-subforum">New subforum</a>
         {% if user.is_admin %}<a href="/admin">Admin</a>{% endif %}
         {% if open_reports %}<a class="reports-link" href="/reports" title="Reports waiting for a moderator">Reports ({{ open_reports }})</a>{% endif %}

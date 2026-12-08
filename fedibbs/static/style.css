@@ -378,3 +378,13 @@ summary.link:hover { text-decoration: underline; }
 
 /* posts waiting for approval */
 .held-note { background: var(--tag); border-left: 3px solid #d9a400; padding: .4rem .6rem; margin: .3rem 0 .6rem; font-size: .9rem; }
+
+/* bookmarks and ignored users */
+ul.bookmarks { list-style: none; padding: 0; }
+.bookmark { margin-bottom: .75rem; }
+.bookmark .excerpt { margin: .4rem 0; }
+button.link.on { font-weight: 600; }
+details.ignored-post { margin: .5rem 0; }
+details.ignored-post > summary { color: var(--muted); font-size: .9rem; cursor: pointer; padding: .4rem .6rem;
+  border: 1px dashed var(--line); border-radius: 6px; }
+details.ignored-post[open] > summary { margin-bottom: .5rem; }

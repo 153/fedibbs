@@ -97,6 +97,12 @@
         </form>
       {% endif %}
       {% if thread.author_id != user.id and not thread.deleted %}<a class="report-link" href="/t/{{ thread.id }}/report">Report</a>{% endif %}
+      {% if not thread.deleted or thread.held %}
+        <form class="inline" method="post" action="/t/{{ thread.id }}/bookmark">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="on" value="{{ 'false' if 'op' in bookmarked else 'true' }}">
+          <button class="link{% if 'op' in bookmarked %} on{% endif %}" title="{{ 'Remove from your bookmarks' if 'op' in bookmarked else 'Save to your bookmarks' }}">{{ 'Bookmarked' if 'op' in bookmarked else 'Bookmark' }}</button>
+        </form>
+      {% endif %}
       {% if is_mod and sf.local and thread.author_id != user.id %}
         <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
           <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -112,6 +118,7 @@
 {% endif %}
 
 {% for p in posts %}
+{% if p.author_id in ignored %}<details class="ignored-post"><summary>A reply by {{ p.author.name }}, whom you're ignoring. Show it</summary>{% endif %}
 <article class="post{% if p.deleted %} deleted{% endif %}" id="p{{ p.id }}">
   <aside class="post-author">
     {{ avatar(p.author) }}
@@ -161,6 +168,11 @@
         </form>
       {% endif %}
       {% if p.author_id != user.id %}<a class="report-link" href="/p/{{ p.id }}/report">Report</a>{% endif %}
+      {% set bk = ('p' ~ p.id) in bookmarked %}
+      <form class="inline" method="post" action="/p/{{ p.id }}/bookmark">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="on" value="{{ 'false' if bk else 'true' }}">
+        <button class="link{% if bk %} on{% endif %}" title="{{ 'Remove from your bookmarks' if bk else 'Save to your bookmarks' }}">{{ 'Bookmarked' if bk else 'Bookmark' }}</button>
+      </form>
       {% if is_mod and sf.local and p.author_id != user.id %}
         <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
           <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -173,6 +185,7 @@
     {% endif %}
   </div>
 </article>
+{% if p.author_id in ignored %}</details>{% endif %}
 {% endfor %}
 
 {{ pager(page, pages, '/t/' ~ thread.id) }}

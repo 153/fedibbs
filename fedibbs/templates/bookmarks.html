@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "macros.html" import author_link, sf_link, pager %}
+{% block title %}Bookmarks · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="heading-row"><h1>Bookmarks</h1></div>
+{% if items %}
+<ul class="bookmarks">
+  {% for b in items %}
+  {% set item = b.item %}
+  <li class="card bookmark">
+    <div class="meta">
+      {% if b.post %}Reply{% else %}Thread{% endif %} by {{ author_link(item.author) }}
+      in <a href="{{ '/p/' ~ b.post.id if b.post else '/t/' ~ b.thread.id }}">{{ b.thread.title }}</a>
+      ({{ sf_link(b.thread.subforum) }}) · saved {{ b.created_at|timeago }}
+    </div>
+    <div class="content excerpt">{{ item.content_html|excerpt(300) }}</div>
+    <form class="inline" method="post" action="{{ '/p/' ~ b.post.id if b.post else '/t/' ~ b.thread.id }}/bookmark">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="on" value="false">
+      <button class="link">Remove</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{{ pager(page, pages, '/bookmarks') }}
+{% else %}
+<p class="empty">No bookmarks yet. Use <strong>Bookmark</strong> under any post to save it here.</p>
+{% endif %}
+{% endblock %}

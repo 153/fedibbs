@@ -23,6 +23,8 @@ from .models import (
     Report,
     Revision,
     UserNote,
+    Bookmark,
+    UserIgnore,
     SubforumRead,
     ThreadRead,
     ModLogEntry,
@@ -404,6 +406,7 @@ def approve_held(db: Session, actor: User, item: Thread | Post) -> None:
     if isinstance(item, Post):
         thread.reply_count += 1
     modlog(db, "approve", item.ap_id, actor, thread.subforum)
+    _tell_author(db, item, actor, "approved")
     for report in db.scalars(select(Report).where(_report_filter(item), Report.kind == "held",
                                                   Report.status == "open")).all():
         _close(report, actor, "resolved")
@@ -420,6 +423,14 @@ def approve_held(db: Session, actor: User, item: Thread | Post) -> None:
     db.commit()
 
 
+def _tell_author(db: Session, item: Thread | Post, moderator: User, kind: str) -> None:
+    """Notify a local author that their held post was approved or rejected."""
+    from .models import Notification
+    if item.local and item.author_id != moderator.id:
+        db.add(Notification(user_id=item.author_id, kind=kind, actor_id=moderator.id, thread_id=_thread_of(item).id,
+                            post_id=item.id if isinstance(item, Post) else None))
+
+
 def _reject_held(db: Session, actor: User, item: Thread | Post, reason: str, own: bool) -> None:
     """Delete a held post (its author withdrawing it, or a moderator rejecting it). It was never
     federated, so there's nothing to send. Admins can reject anywhere (held posts from another
@@ -429,6 +440,7 @@ def _reject_held(db: Session, actor: User, item: Thread | Post, reason: str, own
     item.held = False   # stays deleted
     if not own:
         modlog(db, "reject", item.ap_id, actor, _thread_of(item).subforum, reason)
+        _tell_author(db, item, actor, "rejected")
     for report in db.scalars(select(Report).where(_report_filter(item), Report.status == "open")).all():
         _close(report, actor, "resolved" if not own else "dismissed")
     db.commit()
@@ -638,7 +650,8 @@ def subforums_with_unread(db: Session, user: User | None, subforum_ids) -> set[i
 def unread_threads(db: Session, user: User, offset: int, limit: int) -> tuple[list[Thread], int]:
     """Unread threads in this server's subforums and the remote ones `user` follows, newest first."""
     followed = select(Subscription.subforum_id).where(Subscription.user_id == user.id)
-    q = _with_unread(select(Thread).join(Subforum, Subforum.id == Thread.subforum_id), user)         .where(or_(Subforum.local.is_(True), Thread.subforum_id.in_(followed)))
+    q = _with_unread(select(Thread).join(Subforum, Subforum.id == Thread.subforum_id), user) \
+        .where(or_(Subforum.local.is_(True), Thread.subforum_id.in_(followed)), Thread.author_id.not_in(ignored_by(user)))
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     rows = db.scalars(q.order_by(Thread.last_activity_at.desc()).offset(offset).limit(limit)).all()
     return rows, total
@@ -883,6 +896,89 @@ def revision_counts(db: Session, threads=(), posts=()) -> dict[str, int]:
         out.update({f"p{i}": n for i, n in db.execute(
             select(Revision.post_id, func.count()).where(Revision.post_id.in_(pids)).group_by(Revision.post_id)).all()})
     return out
+
+
+# ---- bookmarks ---------------------------------------------------------------------------------
+
+
+def _bookmark_filter(user: User, item: Thread | Post):
+    thread = _thread_of(item)
+    post_cond = Bookmark.post_id == item.id if isinstance(item, Post) else Bookmark.post_id.is_(None)
+    return (Bookmark.user_id == user.id) & (Bookmark.thread_id == thread.id) & post_cond
+
+
+def set_bookmark(db: Session, user: User, item: Thread | Post, on: bool) -> None:
+    if not user.local:
+        raise ServiceError("Only local users can bookmark.", 403)
+    existing = db.scalar(select(Bookmark).where(_bookmark_filter(user, item)))
+    if on and existing is None:
+        if item.deleted and not (item.held and item.author_id == user.id):
+            raise ServiceError("That post was deleted.", 404)
+        db.add(Bookmark(user_id=user.id, thread_id=_thread_of(item).id,
+                        post_id=item.id if isinstance(item, Post) else None))
+    elif not on and existing is not None:
+        db.delete(existing)
+    db.commit()
+
+
+def bookmarked_keys(db: Session, user: User | None, thread: Thread) -> set[str]:
+    """{"op", "p<id>"} for what `user` has bookmarked in `thread`."""
+    if user is None:
+        return set()
+    rows = db.scalars(select(Bookmark.post_id).where(Bookmark.user_id == user.id, Bookmark.thread_id == thread.id))
+    return {"op" if pid is None else f"p{pid}" for pid in rows}
+
+
+def list_bookmarks(db: Session, user: User, offset: int, limit: int) -> tuple[list[Bookmark], int]:
+    """Newest first, leaving out what has since been deleted."""
+    q = (select(Bookmark).join(Thread, Thread.id == Bookmark.thread_id)
+         .outerjoin(Post, Post.id == Bookmark.post_id)
+         .where(Bookmark.user_id == user.id, Thread.deleted.is_(False),
+                or_(Bookmark.post_id.is_(None), Post.deleted.is_(False))))
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
+    return db.scalars(q.order_by(Bookmark.created_at.desc(), Bookmark.id.desc()).offset(offset).limit(limit)).all(), total
+
+
+# ---- ignoring users ----------------------------------------------------------------------------
+
+
+def ignored_ids(db: Session, user: User | None) -> set[int]:
+    if user is None:
+        return set()
+    return set(db.scalars(select(UserIgnore.ignored_id).where(UserIgnore.user_id == user.id)))
+
+
+def ignored_by(user: User | None):
+    """A subquery of the ids `user` ignores, for leaving their threads out of lists."""
+    return select(UserIgnore.ignored_id).where(UserIgnore.user_id == (user.id if user else -1))
+
+
+def is_ignoring(db: Session, user: User, other: User) -> bool:
+    return db.scalar(select(UserIgnore.id).where(UserIgnore.user_id == user.id,
+                                                 UserIgnore.ignored_id == other.id)) is not None
+
+
+def can_ignore(db: Session, user: User | None, target: User) -> bool:
+    """Anyone but yourself and this server's staff (admins and moderators), whose posts you need to see."""
+    return (user is not None and user.local and target.id != user.id
+            and not (target.local and is_staff(db, target)))
+
+
+def set_ignored(db: Session, user: User, target: User, on: bool) -> None:
+    existing = db.scalar(select(UserIgnore).where(UserIgnore.user_id == user.id, UserIgnore.ignored_id == target.id))
+    if on:
+        if not can_ignore(db, user, target):
+            raise ServiceError("You can't ignore yourself or this server's admins and moderators.")
+        if existing is None:
+            db.add(UserIgnore(user_id=user.id, ignored_id=target.id))
+    elif existing is not None:
+        db.delete(existing)
+    db.commit()
+
+
+def ignore_list(db: Session, user: User) -> list[UserIgnore]:
+    return db.scalars(select(UserIgnore).where(UserIgnore.user_id == user.id)
+                      .order_by(UserIgnore.created_at.desc())).all()
 
 
 # ---- moderator notes about users ------------------------------------------------------------
@@ -1340,6 +1436,10 @@ def notify_for(db: Session, item: Thread | Post, *, new: bool) -> int:
             kinds.setdefault(uid, "reply")
 
     kinds.pop(item.author_id, None)
+    if kinds:   # people who ignore the author aren't told
+        for uid in db.scalars(select(UserIgnore.user_id).where(UserIgnore.ignored_id == item.author_id,
+                                                                UserIgnore.user_id.in_(list(kinds)))):
+            kinds.pop(uid, None)
     if not kinds:
         return 0
     same_item = Notification.post_id == post.id if post is not None else Notification.post_id.is_(None)
@@ -1376,13 +1476,15 @@ def set_thread_subscription(db: Session, user: User, thread: Thread, on: bool) -
 
 
 def _visible_notifications(user: User):
-    """Notifications for `user` whose thread/post still exist (deleted content is hidden)."""
+    """Notifications for `user` whose thread/post still exist (deleted content is hidden), plus
+    notices that a post of theirs was rejected."""
     from .models import Notification
     return (select(Notification)
             .join(Thread, Thread.id == Notification.thread_id)
             .outerjoin(Post, Post.id == Notification.post_id)
-            .where(Notification.user_id == user.id, Thread.deleted.is_(False),
-                   or_(Notification.post_id.is_(None), Post.deleted.is_(False))))
+            .where(Notification.user_id == user.id,
+                   or_(Notification.kind == "rejected",
+                       Thread.deleted.is_(False) & or_(Notification.post_id.is_(None), Post.deleted.is_(False)))))
 
 
 def unread_count(db: Session, user: User) -> int:
@@ -1491,7 +1593,7 @@ def post_counts(db: Session, user_ids) -> dict[int, int]:
 MAX_MESSAGE = 20_000
 
 
-def check_can_message(sender: User, recipient: User) -> None:
+def check_can_message(sender: User, recipient: User, db: Session | None = None) -> None:
     if not sender.local:
         raise ServiceError("Only local users can send messages.", 403)
     if sender.is_suspended:
@@ -1503,13 +1605,17 @@ def check_can_message(sender: User, recipient: User) -> None:
         raise ServiceError("Private messages only work between users on this server for now.")
     if recipient.is_suspended:
         raise ServiceError(f"{recipient.username}'s account is suspended.")
+    if db is not None and is_ignoring(db, recipient, sender):
+        raise ServiceError(f"{recipient.username} isn't accepting messages from you.", 403)
 
 
 def send_message(db: Session, sender: User, recipient: User, body: str, fmt: str = "markdown"):
     from .models import Message
 
-    check_can_message(sender, recipient)
+    check_can_message(sender, recipient, db)
     body = _clean_text(body, MAX_MESSAGE, "Message")
+    if not is_staff(db, sender):
+        _check_blocked(body)
     fmt = normalize_format(fmt)
     msg = Message(sender_id=sender.id, recipient_id=recipient.id, source=body,
                   source_format=None if fmt == "markdown" else fmt,
