@@ -28,6 +28,9 @@ fedibbs users can also follow and post in communities hosted on those servers.
 - Wrong passwords are limited: 5 tries per account and 20 in all per IP address, per 15 minutes
   (counted in memory, so a restart clears them)
 - Subforums, paginated threads, replies with quoting of the parent post, edit and delete
+- Categories: admins group this server's subforums under headings on the front page and set their
+  order (Admin › Categories). Subforums without a category come last, under "Other". Categories
+  stay on this server; other servers don't see them.
 - Edit history: when a thread or reply is edited (here, or on its home server), the version it
   replaces is kept. The "edited" marker links to the earlier versions for the author, moderators and
   admins, or for everyone if the admin turns on `edit_history_public`.

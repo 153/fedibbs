@@ -416,3 +416,20 @@ details.menu[open] .chevron { transform: rotate(180deg); }
   nav { gap: 12px; }
   .me-name { display: none; }
 }
+
+/* categories: one table per heading on the front page, and the admin page that arranges them */
+table.forums.category { margin-bottom: 18px; }
+table.forums.category thead th { background: var(--tag); }
+table.forums.category thead th:first-child { color: var(--text); font-size: .85rem; letter-spacing: .03em; }
+.category-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  margin-bottom: 8px; }
+.category-head .rename { flex: 1; margin: 0; }
+.category-head .rename input { max-width: 340px; font-weight: 600; }
+ul.placement { list-style: none; padding: 0; margin: 0; }
+ul.placement li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 8px 0; border-top: 1px solid var(--line); }
+ul.placement .meta { color: var(--muted); font-size: .85rem; margin-left: 6px; }
+.placement-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.placement-actions .move-to select { width: auto; padding: 3px 6px; font-size: .88rem; }
+.btn.arrow { min-width: 2.2em; padding-left: 6px; padding-right: 6px; }
+button:disabled { opacity: .4; cursor: default; filter: none; }

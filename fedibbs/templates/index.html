@@ -8,10 +8,12 @@
       {% if user %}<a class="btn small secondary" href="/new-subforum">New subforum</a>{% endif %}
     </div>
     {% if local %}
-    <table class="forums">
-      <thead><tr><th>Subforum</th><th class="num">Threads</th></tr></thead>
+    {% set categorized = groups|length > 1 or groups[0][0] is not none %}
+    {% for cat, sfs in groups %}
+    <table class="forums{% if categorized %} category{% endif %}">
+      <thead><tr><th scope="col">{% if not categorized %}Subforum{% elif cat %}{{ cat.name }}{% else %}Other{% endif %}</th><th class="num" scope="col">Threads</th></tr></thead>
       <tbody>
-      {% for sf in local %}
+      {% for sf in sfs %}
         <tr>
           <td>
             <a class="sf-title{% if sf.id in unread_sf %} unread{% endif %}" href="{{ sf_path(sf) }}">{{ sf.title }}</a>
@@ -25,6 +27,7 @@
       {% endfor %}
       </tbody>
     </table>
+    {% endfor %}
     {% else %}
       <p class="empty">No subforums yet.{% if user %} <a href="/new-subforum">Create the first one.</a>{% endif %}</p>
     {% endif %}

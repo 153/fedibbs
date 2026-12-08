@@ -136,6 +136,17 @@ class Avatar(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class Category(Base):
+    """A heading on the front page that groups this server's subforums. Not federated."""
+
+    __tablename__ = "categories"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class Subforum(Base):
     __tablename__ = "subforums"
     __table_args__ = (UniqueConstraint("name", "domain"),)
@@ -158,8 +169,13 @@ class Subforum(Base):
     creator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Where a local subforum sits on the front page: under a category (None = the uncategorized group
+    # at the end), in `position` order.
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     creator: Mapped[User | None] = relationship(foreign_keys=[creator_id])
+    category: Mapped[Category | None] = relationship()
 
     @property
     def handle(self) -> str:

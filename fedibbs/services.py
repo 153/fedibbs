@@ -24,6 +24,7 @@ from .models import (
     Revision,
     UserNote,
     Bookmark,
+    Category,
     UserIgnore,
     SubforumRead,
     ThreadRead,
@@ -1866,3 +1867,112 @@ def likes_received(db: Session, user_ids) -> dict[int, int]:
     for uid, n in db.execute(select(both.c.uid, func.sum(both.c.n)).group_by(both.c.uid)).all():
         totals[uid] = int(n or 0)
     return totals
+
+
+# ---- categories on the front page ----------------------------------------------------
+# Admins group this server's subforums under headings. Only the front page uses them; nothing
+# federates. Subforums without a category come last, under "Other" (or with no heading at all
+# when there are no categories).
+
+MAX_CATEGORY_NAME = 100
+
+
+def categories(db: Session) -> list[Category]:
+    return list(db.scalars(select(Category).order_by(Category.position, Category.id)))
+
+
+def _category_name(name: str) -> str:
+    name = " ".join(name.split())
+    if not name:
+        raise ServiceError("Give the category a name.")
+    if len(name) > MAX_CATEGORY_NAME:
+        raise ServiceError(f"Category names can be up to {MAX_CATEGORY_NAME} characters.")
+    return name
+
+
+def create_category(db: Session, admin: User, name: str) -> Category:
+    require_admin(admin)
+    last = db.scalar(select(func.max(Category.position))) or 0
+    cat = Category(name=_category_name(name), position=last + 1)
+    db.add(cat)
+    db.commit()
+    return cat
+
+
+def rename_category(db: Session, admin: User, cat: Category, name: str) -> None:
+    require_admin(admin)
+    cat.name = _category_name(name)
+    db.commit()
+
+
+def delete_category(db: Session, admin: User, cat: Category) -> None:
+    """Delete a heading. Its subforums move to the uncategorized group (they aren't deleted)."""
+    require_admin(admin)
+    end = _next_position(db, None)
+    for i, sf in enumerate(_group(db, cat.id)):
+        sf.category = None
+        sf.position = end + i
+    db.delete(cat)
+    db.commit()
+
+
+def _swap(items: list, item, direction: str) -> None:
+    """Renumber `items` 1..n in their current order, then swap `item` with its neighbour."""
+    i = items.index(item)
+    j = i - 1 if direction == "up" else i + 1
+    if 0 <= j < len(items):
+        items[i], items[j] = items[j], items[i]
+    for n, it in enumerate(items, 1):
+        it.position = n
+
+
+def move_category(db: Session, admin: User, cat: Category, direction: str) -> None:
+    require_admin(admin)
+    _swap(categories(db), cat, direction)
+    db.commit()
+
+
+def _group(db: Session, category_id: int | None) -> list[Subforum]:
+    cond = Subforum.category_id.is_(None) if category_id is None else Subforum.category_id == category_id
+    return list(db.scalars(select(Subforum).where(Subforum.local.is_(True), cond)
+                           .order_by(Subforum.position, Subforum.name)))
+
+
+def _next_position(db: Session, category_id: int | None) -> int:
+    cond = Subforum.category_id.is_(None) if category_id is None else Subforum.category_id == category_id
+    return (db.scalar(select(func.max(Subforum.position)).where(Subforum.local.is_(True), cond)) or 0) + 1
+
+
+def set_subforum_category(db: Session, admin: User, sf: Subforum, cat: Category | None) -> None:
+    """Put a local subforum under `cat` (None = uncategorized), at the end of that group."""
+    require_admin(admin)
+    if not sf.local:
+        raise ServiceError("Only this server's subforums go on the front page.")
+    if (cat.id if cat else None) == sf.category_id:
+        return
+    sf.position = _next_position(db, cat.id if cat else None)
+    sf.category = cat
+    db.commit()
+
+
+def move_subforum(db: Session, admin: User, sf: Subforum, direction: str) -> None:
+    """Move a local subforum up or down within its category."""
+    require_admin(admin)
+    if not sf.local:
+        raise ServiceError("Only this server's subforums go on the front page.")
+    _swap(_group(db, sf.category_id), sf, direction)
+    db.commit()
+
+
+def front_page_groups(db: Session) -> list[tuple[Category | None, list[Subforum]]]:
+    """This server's subforums grouped for the front page: each category in order (empty ones
+    left out), then the uncategorized ones (category None)."""
+    local = db.scalars(select(Subforum).where(Subforum.local.is_(True))
+                       .order_by(Subforum.position, Subforum.name)).all()
+    by_cat: dict[int | None, list[Subforum]] = {}
+    for sf in local:
+        by_cat.setdefault(sf.category_id, []).append(sf)
+    groups = [(cat, by_cat[cat.id]) for cat in categories(db) if cat.id in by_cat]
+    if None in by_cat:
+        groups.append((None, by_cat[None]))
+    return groups

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Categories · Admin · {{ settings.instance_name }}{% endblock %}
+
+{% macro arrow(action, field, value, dir, label, first, last) %}
+<form method="post" action="{{ action }}" class="inline">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if field %}<input type="hidden" name="{{ field }}" value="{{ value }}">{% endif %}
+  <input type="hidden" name="action" value="{{ dir }}">
+  <button class="btn small secondary arrow" title="{{ label }}" aria-label="{{ label }}"
+    {%- if (dir == 'up' and first) or (dir == 'down' and last) %} disabled{% endif %}>{{ '↑' if dir == 'up' else '↓' }}</button>
+</form>
+{% endmacro %}
+
+{% macro subforum_rows(sfs, current) %}
+{% if sfs %}
+<ul class="placement">
+  {% for sf in sfs %}
+  <li id="sf-{{ sf.id }}">
+    <span class="placement-name"><a href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a>
+      <span class="meta">!{{ sf.name }}</span></span>
+    <span class="placement-actions">
+      {{ arrow('/admin/subforums/' ~ sf.id ~ '/placement', '', '', 'up', 'Move ' ~ sf.name ~ ' up', loop.first, loop.last) }}
+      {{ arrow('/admin/subforums/' ~ sf.id ~ '/placement', '', '', 'down', 'Move ' ~ sf.name ~ ' down', loop.first, loop.last) }}
+      <form method="post" action="/admin/subforums/{{ sf.id }}/placement" class="inline move-to">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="category">
+        <select name="category_id" aria-label="Category for {{ sf.name }}">
+          {% for c in cats %}<option value="{{ c.id }}"{% if c.id == current %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+          <option value=""{% if current is none %} selected{% endif %}>Other (no category)</option>
+        </select>
+        <button class="btn small secondary">Move</button>
+      </form>
+    </span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No subforums here yet.</p>
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+<div class="crumbs"><a href="/admin">Admin</a> › Categories</div>
+<h1>Categories</h1>
+<p class="hint">Categories group this server's subforums under headings on the front page. Empty
+categories aren't shown there, and subforums without one appear last, under “Other”. Other servers
+don't see categories.</p>
+
+<div class="card">
+  <form method="post" action="/admin/categories" class="row-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="action" value="create">
+    <input name="name" maxlength="100" placeholder="New category, such as Off-topic" aria-label="New category name" required>
+    <button class="btn small">Add category</button>
+  </form>
+</div>
+
+{% for cat in cats %}
+<section class="card category-admin" id="cat-{{ cat.id }}">
+  <div class="category-head">
+    <form method="post" action="/admin/categories" class="row-form rename">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="rename">
+      <input type="hidden" name="category_id" value="{{ cat.id }}">
+      <input name="name" value="{{ cat.name }}" maxlength="100" aria-label="Name of this category" required>
+      <button class="btn small secondary">Rename</button>
+    </form>
+    <span class="placement-actions">
+      {{ arrow('/admin/categories', 'category_id', cat.id, 'up', 'Move this category up', loop.first, loop.last) }}
+      {{ arrow('/admin/categories', 'category_id', cat.id, 'down', 'Move this category down', loop.first, loop.last) }}
+      <form method="post" action="/admin/categories" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="category_id" value="{{ cat.id }}">
+        <button class="btn small danger" title="Its subforums move to Other">Delete</button>
+      </form>
+    </span>
+  </div>
+  {{ subforum_rows(groups[cat.id], cat.id) }}
+</section>
+{% endfor %}
+
+<section class="card category-admin" id="cat-other">
+  <h2>{% if cats %}Other (no category){% else %}Subforums{% endif %}</h2>
+  {{ subforum_rows(groups[None], None) }}
+</section>
+{% endblock %}

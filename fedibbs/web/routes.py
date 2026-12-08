@@ -20,6 +20,7 @@ from ..ap.inbox import start_backfill
 from ..config import settings
 from ..db import get_db
 from ..models import (
+    Category,
     Avatar,
     Delivery,
     InstanceBlock,
@@ -140,7 +141,8 @@ def index(request: Request, db: Session = Depends(get_db), user: User | None = D
     counts = dict(db.execute(
         select(Thread.subforum_id, func.count()).where(Thread.deleted.is_(False)).group_by(Thread.subforum_id)
     ).all())
-    local = db.scalars(select(Subforum).where(Subforum.local.is_(True)).order_by(Subforum.name)).all()
+    groups = services.front_page_groups(db)
+    local = [sf for _, sfs in groups for sf in sfs]
     subscribed_ids: set[int] = set()
     remote = []
     if user:
@@ -153,7 +155,7 @@ def index(request: Request, db: Session = Depends(get_db), user: User | None = D
         .where(Thread.deleted.is_(False), Subforum.local.is_(True), Thread.author_id.not_in(services.ignored_by(user)))
         .order_by(Thread.last_activity_at.desc()).limit(15)
     ).all()
-    return render(request, "index.html", user, local=local, remote=remote, counts=counts,
+    return render(request, "index.html", user, groups=groups, local=local, remote=remote, counts=counts,
                   subscribed_ids=subscribed_ids, recent=recent, unread=_unread_map(db, user, recent),
                   unread_sf=services.subforums_with_unread(db, user, [sf.id for sf in (*local, *remote)]))
 
@@ -1542,6 +1544,62 @@ def admin_blocks(request: Request, domain: str = Form(...), reason: str = Form("
     if ok:
         flash(request, done)
     return redirect("/admin")
+
+
+@router.get("/admin/categories")
+def admin_categories(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    services.require_admin(user)
+    cats = services.categories(db)
+    groups = {cat.id: [] for cat in cats} | {None: []}
+    for sf in db.scalars(select(Subforum).where(Subforum.local.is_(True))
+                         .order_by(Subforum.position, Subforum.name)):
+        groups.setdefault(sf.category_id, []).append(sf)
+    return render(request, "admin_categories.html", user, cats=cats, groups=groups)
+
+
+@router.post("/admin/categories", dependencies=[Depends(verify_csrf)])
+def admin_category_action(request: Request, action: str = Form(...), name: str = Form(""),
+                          category_id: int | None = Form(None), db: Session = Depends(get_db),
+                          user: User = Depends(require_user)):
+    services.require_admin(user)
+    if action == "create":
+        if _try(request, services.create_category, db, user, name):
+            flash(request, f"Added the category “{' '.join(name.split())}”.")
+        return redirect("/admin/categories")
+    cat = db.get(Category, category_id) if category_id else None
+    if cat is None:
+        raise HTTPException(404)
+    if action == "rename":
+        if _try(request, services.rename_category, db, user, cat, name):
+            flash(request, "Renamed the category.")
+    elif action == "delete":
+        label = cat.name
+        if _try(request, services.delete_category, db, user, cat):
+            flash(request, f"Deleted the category “{label}”. Its subforums are now under Other.")
+    elif action in ("up", "down"):
+        _try(request, services.move_category, db, user, cat, action)
+    else:
+        raise HTTPException(400)
+    return redirect(f"/admin/categories#cat-{cat.id}" if action != "delete" else "/admin/categories")
+
+
+@router.post("/admin/subforums/{sf_id}/placement", dependencies=[Depends(verify_csrf)])
+def admin_subforum_placement(request: Request, sf_id: int, action: str = Form(...), category_id: str = Form(""),
+                             db: Session = Depends(get_db), user: User = Depends(require_user)):
+    services.require_admin(user)
+    sf = db.get(Subforum, sf_id)
+    if sf is None:
+        raise HTTPException(404)
+    if action == "category":
+        cat = db.get(Category, int(category_id)) if category_id.isdigit() else None
+        if category_id and cat is None:
+            raise HTTPException(404)
+        _try(request, services.set_subforum_category, db, user, sf, cat)
+    elif action in ("up", "down"):
+        _try(request, services.move_subforum, db, user, sf, action)
+    else:
+        raise HTTPException(400)
+    return redirect(f"/admin/categories#sf-{sf.id}")
 
 
 @router.post("/admin/deliveries/retry", dependencies=[Depends(verify_csrf)])
