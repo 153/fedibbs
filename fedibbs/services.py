@@ -726,6 +726,26 @@ def user_activity(db: Session, user: User, offset: int, limit: int) -> tuple[lis
     return [by_key[(k, i)] for k, i in rows if (k, i) in by_key], total
 
 
+def post_counts(db: Session, user_ids) -> dict[int, int]:
+    """Visible threads plus replies for each user, counted the same way as on their profile."""
+    from sqlalchemy import union_all
+
+    ids = list(set(user_ids))
+    if not ids:
+        return {}
+    threads = (select(Thread.author_id.label("uid"), func.count().label("n"))
+               .where(Thread.author_id.in_(ids), Thread.deleted.is_(False)).group_by(Thread.author_id))
+    posts = (select(Post.author_id.label("uid"), func.count().label("n"))
+             .join(Thread, Thread.id == Post.thread_id)
+             .where(Post.author_id.in_(ids), Post.deleted.is_(False), Thread.deleted.is_(False))
+             .group_by(Post.author_id))
+    both = union_all(threads, posts).subquery()
+    totals = {uid: 0 for uid in ids}
+    for uid, n in db.execute(select(both.c.uid, func.sum(both.c.n)).group_by(both.c.uid)).all():
+        totals[uid] = int(n or 0)
+    return totals
+
+
 # ---- private messages -----------------------------------------------------------------
 
 MAX_MESSAGE = 20_000

@@ -529,7 +529,8 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
     return render(request, "thread.html", user, thread=thread, sf=sf, posts=posts, page=page, pages=pages,
                   is_mod=is_mod, can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
                   subscribed=services.is_subscribed(db, user, thread), likers=likers, liked=liked,
-                  likes_received=services.likes_received(db, authors), **ctx)
+                  likes_received=services.likes_received(db, authors),
+                  post_counts=services.post_counts(db, authors), **ctx)
 
 
 def _like_route(request: Request, item, on: bool, db: Session, user: User, back: str):

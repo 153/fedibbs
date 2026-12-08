@@ -1274,6 +1274,8 @@ def test_likes(make_client):
     today = datetime.now(timezone.utc)
     assert f"<dt>Joined</dt><dd><time" in page and f"{today:%b} {today.day}, {today.year}" in page
     assert page.count("<dt>Likes</dt><dd>0</dd>") == 3
+    # Post counts under the avatar match the profile: the author has a thread and a reply.
+    assert page.count("<dt>Posts</dt><dd>2</dd>") == 2 and page.count("<dt>Posts</dt><dd>1</dd>") == 1
 
     # You can like other people's posts, not your own.
     assert 'action="/p/%d/like"' % fan_reply in page and 'action="/p/%d/like"' % author_reply not in page

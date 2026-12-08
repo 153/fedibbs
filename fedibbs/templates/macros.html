@@ -30,8 +30,9 @@
   </li>
 {%- endmacro %}
 
-{% macro author_stats(u, likes) -%}
+{% macro author_stats(u, likes, posts) -%}
   <dl class="author-stats">
+    <div><dt>Posts</dt><dd>{{ posts or 0 }}</dd></div>
     <div><dt>Likes</dt><dd>{{ likes or 0 }}</dd></div>
     {%- if u.joined_at %}
     <div><dt>Joined</dt><dd><time title="{{ u.joined_at|iso }}">{{ u.joined_at|day }}</time></dd></div>

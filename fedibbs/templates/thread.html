@@ -55,7 +55,7 @@
     {{ avatar(thread.author) }}
     {{ author_link(thread.author) }}
     <div class="meta">Thread starter</div>
-    {{ author_stats(thread.author, likes_received[thread.author_id]) }}
+    {{ author_stats(thread.author, likes_received[thread.author_id], post_counts[thread.author_id]) }}
   </aside>
   <div class="post-body">
     <div class="post-meta">
@@ -97,7 +97,7 @@
     {{ avatar(p.author) }}
     {{ author_link(p.author) }}
     {% if p.author_id == thread.author_id %}<div class="meta">OP</div>{% endif %}
-    {{ author_stats(p.author, likes_received[p.author_id]) }}
+    {{ author_stats(p.author, likes_received[p.author_id], post_counts[p.author_id]) }}
   </aside>
   <div class="post-body">
     <div class="post-meta">
