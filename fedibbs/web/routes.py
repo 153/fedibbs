@@ -152,7 +152,8 @@ def index(request: Request, db: Session = Depends(get_db), user: User | None = D
         .order_by(Thread.last_activity_at.desc()).limit(15)
     ).all()
     return render(request, "index.html", user, local=local, remote=remote, counts=counts,
-                  subscribed_ids=subscribed_ids, recent=recent)
+                  subscribed_ids=subscribed_ids, recent=recent, unread=_unread_map(db, user, recent),
+                  unread_sf=services.subforums_with_unread(db, user, [sf.id for sf in (*local, *remote)]))
 
 
 @router.get("/search")
@@ -182,7 +183,8 @@ def search(request: Request, q: str = "", db: Session = Depends(get_db),
                                          .order_by(Thread.last_activity_at.desc()).limit(30)).all()
     return render(request, "search.html", user, q=q, results_sf=results_sf,
                   results_threads=results_threads, error=error,
-                  last_replies=services.last_replies(db, results_threads))
+                  last_replies=services.last_replies(db, results_threads),
+                  unread=_unread_map(db, user, results_threads))
 
 
 # ---- auth ------------------------------------------------------------------------------
@@ -299,6 +301,40 @@ def new_subforum(request: Request, name: str = Form(...), title: str = Form(""),
     return redirect(sf_path(sf))
 
 
+def _unread_map(db: Session, user: User | None, threads) -> dict[int, bool]:
+    """{thread id: unread?} for a logged-in user; empty (no read/unread styling) otherwise."""
+    if user is None:
+        return {}
+    ids = services.unread_thread_ids(db, user, threads)
+    return {t.id: t.id in ids for t in threads}
+
+
+@router.get("/unread")
+def unread_page(request: Request, page: int = 1, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    _, total = services.unread_threads(db, user, 0, 0)
+    pages = _pages(total, settings.threads_per_page)
+    page = min(max(1, page), pages)
+    threads, _ = services.unread_threads(db, user, (page - 1) * settings.threads_per_page, settings.threads_per_page)
+    return render(request, "unread.html", user, threads=threads, total=total, page=page, pages=pages,
+                  last_replies=services.last_replies(db, threads), unread={t.id: True for t in threads})
+
+
+@router.post("/unread/mark-read", dependencies=[Depends(verify_csrf)])
+def mark_everything_read(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    services.mark_everything_read(db, user)
+    flash(request, "Marked everything read.")
+    return redirect("/unread")
+
+
+@router.post("/f/{handle}/mark-read", dependencies=[Depends(verify_csrf)])
+def mark_subforum_read(request: Request, handle: str, db: Session = Depends(get_db),
+                       user: User = Depends(require_user)):
+    sf = get_subforum_or_404(db, handle)
+    services.mark_subforum_read(db, user, sf)
+    flash(request, f"Marked all threads in {sf.title or sf.name} read.")
+    return redirect(sf_path(sf))
+
+
 @router.get("/f/{handle}")
 def subforum_page(request: Request, handle: str, page: int = 1, db: Session = Depends(get_db),
                   user: User | None = Depends(current_user)):
@@ -321,6 +357,7 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
                           .where(Subscription.subforum_id == sf.id, Subscription.accepted.is_(True)))
     return render(request, "subforum.html", user, sf=sf, threads=threads, page=page, pages=pages, sub=sub,
                   last_replies=services.last_replies(db, threads),
+                  unread=_unread_map(db, user, threads),
                   mods=mods, followers=followers, is_mod=services.is_moderator(db, user, sf),
                   banned=bool(user and services.is_banned(db, user, sf)))
 
@@ -549,13 +586,25 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
             comments.start(thread.id)
         fetching_comments = comments.is_running(thread.id)
     on_page = [thread] if page == 1 else []
+    new_keys: set[str] = set()
+    if user is not None:
+        mark = services.read_mark(db, user, thread)
+        new_keys = {f"p{p.id}" for p in posts if p.created_at > mark}
+        if page == 1 and thread.created_at > mark:
+            new_keys.add("op")
+        shown = [x.created_at for x in (*on_page, *posts)]
+        if page == pages:
+            shown.append(thread.last_activity_at)
+        if shown:
+            services.mark_thread_read(db, user, thread, max(shown))
     likers, liked = services.like_summary(db, user, on_page, posts)
     authors = [thread.author_id, *(p.author_id for p in posts)]
     return render(request, "thread.html", user, thread=thread, sf=sf, posts=posts, page=page, pages=pages,
                   is_mod=is_mod, can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
                   subscribed=services.is_subscribed(db, user, thread), likers=likers, liked=liked,
                   likes_received=services.likes_received(db, authors),
-                  post_counts=services.post_counts(db, authors), fetching_comments=fetching_comments, **ctx)
+                  post_counts=services.post_counts(db, authors), fetching_comments=fetching_comments,
+                  new_keys=new_keys, **ctx)
 
 
 def _like_route(request: Request, item, on: bool, db: Session, user: User, back: str):
@@ -707,6 +756,21 @@ def pin_thread(request: Request, thread_id: int, pin: bool = Form(True), db: Ses
     thread = get_thread_or_404(db, thread_id)
     _try(request, services.set_pinned, db, user, thread, pin)
     return redirect(f"/t/{thread.id}")
+
+
+@router.get("/t/{thread_id}/unread")
+def first_unread(thread_id: int, db: Session = Depends(get_db), user: User | None = Depends(current_user)):
+    """Jump to the first post the user hasn't read (or the newest post if they've read them all)."""
+    thread = get_thread_or_404(db, thread_id)
+    target = services.first_unread_post(db, user, thread) if user else None
+    if target == "op":
+        return redirect(f"/t/{thread.id}#op")
+    if target is None:
+        target = db.scalar(select(Post).where(Post.thread_id == thread.id)
+                           .order_by(Post.created_at.desc(), Post.id.desc()).limit(1))
+        if target is None:
+            return redirect(f"/t/{thread.id}#op")
+    return redirect(f"/p/{target.id}")
 
 
 @router.get("/p/{post_id}")

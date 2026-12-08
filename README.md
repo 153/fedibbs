@@ -30,6 +30,10 @@ fedibbs users can also follow and post in communities hosted on those servers.
 - Subforums, paginated threads, replies with quoting of the parent post, edit and delete
 - Likes on other users' posts; each author's likes received are shown on their profile and under
   their avatar in threads, along with when they joined
+- Unread tracking: threads with posts you haven't read stand out in lists (with a **New** link to the
+  first unread post), subforums with unread threads are marked on the front page, and **Unread** lists
+  them all. Pages you view mark their posts read; "Mark all read" works per subforum or everywhere.
+  Posts older than 30 days always count as read.
 - Federation:
   - WebFinger and NodeInfo
   - HTTP Signatures for incoming and outgoing requests; GET requests are signed by an instance actor

@@ -244,6 +244,30 @@ class Post(Base):
     parent: Mapped["Post | None"] = relationship(remote_side=[id])
 
 
+class ThreadRead(Base):
+    """How far a local user has read a thread: everything active up to `read_at` counts as read."""
+
+    __tablename__ = "thread_reads"
+    __table_args__ = (UniqueConstraint("user_id", "thread_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
+    read_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class SubforumRead(Base):
+    """A local user's "mark all read" in a subforum: its threads active up to `read_at` count as read."""
+
+    __tablename__ = "subforum_reads"
+    __table_args__ = (UniqueConstraint("user_id", "subforum_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    subforum_id: Mapped[int] = mapped_column(ForeignKey("subforums.id", ondelete="CASCADE"), index=True)
+    read_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class ThreadSubscription(Base):
     """A local user who wants a notification for every new reply in a thread."""
 

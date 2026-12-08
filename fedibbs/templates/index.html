@@ -11,7 +11,8 @@
       {% for sf in local %}
         <tr>
           <td>
-            <a class="sf-title" href="{{ sf_path(sf) }}">{{ sf.title }}</a>
+            <a class="sf-title{% if sf.id in unread_sf %} unread{% endif %}" href="{{ sf_path(sf) }}">{{ sf.title }}</a>
+            {% if sf.id in unread_sf %}<span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
             {% if sf.id in subscribed_ids %}<span class="tag">Subscribed</span>{% endif %}
             <div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>
             {% if sf.description %}<div class="desc">{{ sf.description|safe }}</div>{% endif %}
@@ -31,7 +32,8 @@
       <tbody>
       {% for sf in remote %}
         <tr>
-          <td>{{ sf_link(sf) }}<div class="meta">!{{ sf.name }}@{{ sf.domain }}</div></td>
+          <td>{{ sf_link(sf) }}{% if sf.id in unread_sf %} <span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
+            <div class="meta">!{{ sf.name }}@{{ sf.domain }}</div></td>
           <td class="num">{{ counts.get(sf.id, 0) }}</td>
         </tr>
       {% endfor %}
@@ -43,7 +45,7 @@
   <aside class="secondary">
     <h2>Recent activity</h2>
     {% if recent %}
-      <ul class="threads compact">{% for t in recent %}{{ thread_row(t, show_sf=True) }}{% endfor %}</ul>
+      <ul class="threads compact">{% for t in recent %}{{ thread_row(t, show_sf=True, unread=unread.get(t.id)) }}{% endfor %}</ul>
     {% else %}
       <p class="empty">Nothing yet.</p>
     {% endif %}

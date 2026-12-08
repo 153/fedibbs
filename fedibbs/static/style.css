@@ -334,3 +334,9 @@ ul.activity { list-style: none; padding: 0; margin: 0; display: flex; flex-direc
 .report-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .report-actions .small-input { width: 280px; max-width: 100%; }
 .post-actions a.report-link { color: var(--muted); }
+
+/* ---- read / unread ---- */
+.thread-row.read .title { font-weight: 400; }
+.thread-row .new-link { font-size: .72rem; font-weight: 600; margin-left: 6px; }
+.tag.new { color: var(--accent); }
+a.sf-title.unread { font-weight: 700; }

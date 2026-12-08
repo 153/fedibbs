@@ -7,7 +7,7 @@ import logging
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from . import urls
@@ -19,6 +19,8 @@ from .models import (
     Like,
     PasswordReset,
     Report,
+    SubforumRead,
+    ThreadRead,
     ModLogEntry,
     Post,
     Subforum,
@@ -345,6 +347,122 @@ def delete_post(db: Session, actor: User, post: Post, reason: str = "") -> None:
     db.commit()
     outbound.deleted(db, sf, post.ap_id, actor, reason or None)
     db.commit()
+
+
+# ---- read tracking ---------------------------------------------------------------------------
+# A thread is unread for a local user when it has had activity since they last read it (ThreadRead)
+# and since they last marked its subforum read (SubforumRead). Anything older than READ_HORIZON
+# counts as read, so new accounts don't start with years of "unread" threads.
+
+READ_HORIZON = timedelta(days=30)
+
+
+def read_cutoff():
+    return utcnow() - READ_HORIZON
+
+
+def _unread_conditions(user: User):
+    """Conditions (with the outer joins they need) that pick out threads unread by `user`."""
+    joins = [
+        (ThreadRead, and_(ThreadRead.thread_id == Thread.id, ThreadRead.user_id == user.id)),
+        (SubforumRead, and_(SubforumRead.subforum_id == Thread.subforum_id, SubforumRead.user_id == user.id)),
+    ]
+    where = [
+        Thread.deleted.is_(False),
+        Thread.last_activity_at > read_cutoff(),
+        or_(ThreadRead.read_at.is_(None), Thread.last_activity_at > ThreadRead.read_at),
+        or_(SubforumRead.read_at.is_(None), Thread.last_activity_at > SubforumRead.read_at),
+    ]
+    return joins, where
+
+
+def _with_unread(q, user: User):
+    joins, where = _unread_conditions(user)
+    for model, on in joins:
+        q = q.outerjoin(model, on)
+    return q.where(*where)
+
+
+def unread_thread_ids(db: Session, user: User | None, threads) -> set[int]:
+    ids = [t.id for t in threads]
+    if user is None or not ids:
+        return set()
+    return set(db.scalars(_with_unread(select(Thread.id), user).where(Thread.id.in_(ids))).all())
+
+
+def subforums_with_unread(db: Session, user: User | None, subforum_ids) -> set[int]:
+    ids = list(subforum_ids)
+    if user is None or not ids:
+        return set()
+    return set(db.scalars(_with_unread(select(Thread.subforum_id).distinct(), user)
+                          .where(Thread.subforum_id.in_(ids))).all())
+
+
+def unread_threads(db: Session, user: User, offset: int, limit: int) -> tuple[list[Thread], int]:
+    """Unread threads in this server's subforums and the remote ones `user` follows, newest first."""
+    followed = select(Subscription.subforum_id).where(Subscription.user_id == user.id)
+    q = _with_unread(select(Thread).join(Subforum, Subforum.id == Thread.subforum_id), user)         .where(or_(Subforum.local.is_(True), Thread.subforum_id.in_(followed)))
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
+    rows = db.scalars(q.order_by(Thread.last_activity_at.desc()).offset(offset).limit(limit)).all()
+    return rows, total
+
+
+def read_mark(db: Session, user: User | None, thread: Thread):
+    """The time up to which `user` has read `thread`, or None when it's all unread (or no user)."""
+    if user is None:
+        return None
+    marks = [read_cutoff()]
+    marks += db.scalars(select(ThreadRead.read_at).where(ThreadRead.user_id == user.id,
+                                                         ThreadRead.thread_id == thread.id)).all()
+    marks += db.scalars(select(SubforumRead.read_at).where(SubforumRead.user_id == user.id,
+                                                           SubforumRead.subforum_id == thread.subforum_id)).all()
+    return max(marks)
+
+
+def mark_thread_read(db: Session, user: User, thread: Thread, upto) -> None:
+    """Record that `user` has read `thread` up to `upto` (never moves the mark backwards)."""
+    row = db.scalar(select(ThreadRead).where(ThreadRead.user_id == user.id, ThreadRead.thread_id == thread.id))
+    if row is None:
+        db.add(ThreadRead(user_id=user.id, thread_id=thread.id, read_at=upto))
+    elif upto > row.read_at:
+        row.read_at = upto
+    else:
+        return
+    db.commit()
+
+
+def mark_subforum_read(db: Session, user: User, sf: Subforum) -> None:
+    now = utcnow()
+    row = db.scalar(select(SubforumRead).where(SubforumRead.user_id == user.id, SubforumRead.subforum_id == sf.id))
+    if row is None:
+        db.add(SubforumRead(user_id=user.id, subforum_id=sf.id, read_at=now))
+    else:
+        row.read_at = now
+    db.commit()
+
+
+def mark_everything_read(db: Session, user: User) -> None:
+    """"Mark all read" across this server's subforums and the remote ones `user` follows."""
+    now = utcnow()
+    followed = select(Subscription.subforum_id).where(Subscription.user_id == user.id)
+    ids = db.scalars(select(Subforum.id).where(or_(Subforum.local.is_(True), Subforum.id.in_(followed)))).all()
+    have = {r.subforum_id: r for r in db.scalars(select(SubforumRead).where(SubforumRead.user_id == user.id))}
+    for sid in ids:
+        if sid in have:
+            have[sid].read_at = now
+        else:
+            db.add(SubforumRead(user_id=user.id, subforum_id=sid, read_at=now))
+    db.commit()
+
+
+def first_unread_post(db: Session, user: User, thread: Thread):
+    """Where to jump to: "op" if the opening post is unread, else the first unread reply,
+    else None (all read: go to the last post)."""
+    mark = read_mark(db, user, thread)
+    if thread.created_at > mark:
+        return "op"
+    return db.scalar(select(Post).where(Post.thread_id == thread.id, Post.created_at > mark)
+                     .order_by(Post.created_at, Post.id).limit(1))
 
 
 # ---- reports -------------------------------------------------------------------------------

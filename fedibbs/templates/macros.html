@@ -6,10 +6,12 @@
   <a class="sf" href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a>{% if not sf.local %}<span class="domain">@{{ sf.domain }}</span>{% endif %}
 {%- endmacro %}
 
-{% macro thread_row(t, show_sf=False, last=None) -%}
-  <li class="thread-row{% if t.pinned %} pinned{% endif %}">
+{% macro thread_row(t, show_sf=False, last=None, unread=None) -%}
+  {#- unread: True/False for a logged-in reader, None when there's no read state to show #}
+  <li class="thread-row{% if t.pinned %} pinned{% endif %}{% if unread %} unread{% elif unread is not none %} read{% endif %}">
     <div class="main">
       <a class="title" href="/t/{{ t.id }}">{{ t.title }}</a>
+      {% if unread %}<a class="new-link" href="/t/{{ t.id }}/unread" title="Go to the first unread post">New</a>{% endif %}
       {% if t.pinned %}<span class="tag">Pinned</span>{% endif %}
       {% if t.locked %}<span class="tag muted">Locked</span>{% endif %}
       <div class="meta">

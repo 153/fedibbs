@@ -15,6 +15,7 @@
 <div class="thread-tools">
 {% if not thread.deleted %}<a class="feed-link" href="/t/{{ thread.id }}/feed.atom" title="Follow this thread in a feed reader">Atom feed</a>{% endif %}
 {% if user %}
+<a href="/t/{{ thread.id }}/unread">First unread post</a>
 <form class="inline thread-sub" method="post" action="/t/{{ thread.id }}/subscribe">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="on" value="{{ 'false' if subscribed else 'true' }}">
@@ -62,6 +63,7 @@
   </aside>
   <div class="post-body">
     <div class="post-meta">
+      {% if 'op' in new_keys %}<span class="tag new">New</span>{% endif %}
       <time title="{{ thread.created_at|iso }}">{{ thread.created_at|timeago }}</time>
       {% if thread.updated_at %} · edited {{ thread.updated_at|timeago }}{% endif %}
       {% if not thread.local %} · <a href="{{ thread.url or thread.ap_id }}" rel="nofollow noopener">original</a>{% endif %}
@@ -105,6 +107,7 @@
   </aside>
   <div class="post-body">
     <div class="post-meta">
+      {% if ('p' ~ p.id) in new_keys %}<span class="tag new">New</span>{% endif %}
       <a href="#p{{ p.id }}"><time title="{{ p.created_at|iso }}">{{ p.created_at|timeago }}</time></a>
       {% if p.updated_at %} · edited{% endif %}
       {% if p.parent and not p.parent.deleted %} · replying to <a href="/p/{{ p.parent.id }}">{{ p.parent.author.name }}</a>{% endif %}
