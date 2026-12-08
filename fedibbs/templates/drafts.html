@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Drafts · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<h1>Saved drafts</h1>
+{% if items %}
+<ul class="notifications drafts">
+  {% for it in items %}
+  <li class="notification">
+    <a class="notif-body" href="{{ it.url }}">
+      <span class="notif-text"><strong>{{ it.label }}</strong>{% if it.draft.title %}: {{ it.draft.title }}{% endif %}</span>
+      <span class="notif-excerpt">{{ it.draft.body[:200] }}</span>
+      <time class="meta" title="{{ it.draft.updated_at|iso }}">saved {{ it.draft.updated_at|timeago }}</time>
+    </a>
+    <form method="post" action="/drafts/discard">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="key" value="{{ it.draft.key }}">
+      <button class="link danger">Discard</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No saved drafts. Use "Save draft" while writing a thread, reply or message to keep it for later.</p>
+{% endif %}
+{% endblock %}

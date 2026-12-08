@@ -56,6 +56,21 @@ def _feed(title: str, subtitle: str | None, page_url: str, feed_url: str, update
     return feed
 
 
+def _with_extras(item: Thread | Post) -> str:
+    """Post HTML plus its attachment, for feed readers."""
+    from html import escape
+    html = item.content_html or ""
+    if item.attachment_url:
+        url = item.attachment_url
+        url = settings.base_url + url if url.startswith("/") else url
+        name = escape(item.attachment_name or "attachment")
+        if (item.attachment_type or "").startswith("image/"):
+            html += f'<p><img src="{escape(url)}" alt="{name}"></p>'
+        else:
+            html += f'<p><a href="{escape(url)}">{name}</a></p>'
+    return html
+
+
 def _entry(feed: ET.Element, *, id_: str, title: str, url: str, author: User, published: datetime,
            updated: datetime | None, html: str) -> None:
     entry = _el(feed, "entry")
@@ -81,7 +96,7 @@ def subforum_feed(sf: Subforum, threads: list[Thread], page_path: str) -> bytes:
     feed = _feed(f"{title} · {settings.instance_name}", None, base + page_path, base + page_path + "/feed.atom", updated)
     for t in threads:
         _entry(feed, id_=f"{base}/t/{t.id}", title=t.title, url=f"{base}/t/{t.id}", author=t.author,
-               published=t.created_at, updated=t.updated_at, html=t.content_html)
+               published=t.created_at, updated=t.updated_at, html=_with_extras(t))
     return _serialize(feed)
 
 
@@ -96,7 +111,7 @@ def thread_feed(thread: Thread, posts: list[Post]) -> bytes:
     for p in posts:
         _entry(feed, id_=f"{base}/p/{p.id}", title=f"Re: {thread.title} — {p.author.name}",
                url=f"{base}/p/{p.id}", author=p.author, published=p.created_at, updated=p.updated_at,
-               html=p.content_html)
+               html=_with_extras(p))
     _entry(feed, id_=page, title=thread.title, url=page, author=thread.author,
-           published=thread.created_at, updated=thread.updated_at, html=thread.content_html)
+           published=thread.created_at, updated=thread.updated_at, html=_with_extras(thread))
     return _serialize(feed)

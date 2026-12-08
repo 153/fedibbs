@@ -1,14 +1,15 @@
 {% extends "base.html" %}
-{% from "macros.html" import editor %}
+{% from "macros.html" import editor, attachment_field %}
 {% block title %}Edit · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <section class="card">
   <h1>Edit {{ kind }}</h1>
-  <form method="post" action="{{ action }}">
+  <form method="post" action="{{ action }}" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if kind == 'thread' %}<label>Title <input name="title" required maxlength="300" value="{{ item.title }}"></label>{% endif %}
     <label for="body">Body</label>
     {{ editor(item.source or '', item.source_format or 'markdown', rows=12) }}
+    {{ attachment_field(item) }}
     <button class="btn">Save</button>
   </form>
 </section>

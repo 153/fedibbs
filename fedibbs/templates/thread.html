@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import author_link, sf_link, pager, avatar, editor, signature %}
+{% from "macros.html" import author_link, sf_link, pager, avatar, editor, signature, post_extras, attachment_field, draft_notice, draft_discard_form, draft_button %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
 {% block head %}{% if not thread.deleted %}<link rel="alternate" type="application/atom+xml" title="{{ thread.title }}: replies" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
@@ -63,6 +63,7 @@
       {% if not thread.local %} · <a href="{{ thread.url or thread.ap_id }}" rel="nofollow noopener">original</a>{% endif %}
     </div>
     <div class="content">{{ thread.content_html|safe }}</div>
+    {{ post_extras(thread) }}
     {{ signature(thread.author) }}
     {% if user %}
     <div class="post-actions">
@@ -107,6 +108,7 @@
         <blockquote class="quote"><div class="meta">{{ p.parent.author.name }} wrote:</div>{{ p.parent.content_html|safe }}</blockquote>
       {% endif %}
       <div class="content">{{ p.content_html|safe }}</div>
+      {{ post_extras(p) }}
       {{ signature(p.author) }}
     {% endif %}
     {% if user and not p.deleted %}
@@ -138,15 +140,21 @@
 <section class="card" id="reply">
   {% set reply_to = request.query_params.get('reply_to') %}
   <h2>{% if reply_to %}Reply to post #{{ reply_to }}{% else %}Reply{% endif %}</h2>
-  <form method="post" action="/t/{{ thread.id }}/reply" data-quote-url="/t/{{ thread.id }}/quote">
+  {{ draft_notice(draft, draft_loaded, draft_next) }}
+  <form method="post" action="/t/{{ thread.id }}/reply" data-quote-url="/t/{{ thread.id }}/quote" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if reply_to and reply_to.isdigit() %}<input type="hidden" name="parent_id" value="{{ reply_to }}">{% endif %}
-    {{ editor(quote_text, fmt, rows=8, required=True, placeholder="Write a reply", id="reply-body", autofocus=quote_text != "") }}
+    {{ editor(quote_text, fmt, rows=8, placeholder="Write a reply", id="reply-body", autofocus=quote_text != "") }}
+    {{ attachment_field() }}
     <label class="check subscribe-check"><input type="checkbox" name="subscribe" value="true"{% if subscribed %} checked{% endif %}>
       Notify me of new replies to this thread</label>
-    <button class="btn">Post reply</button>
-    {% if reply_to %}<a href="/t/{{ thread.id }}?page={{ page }}#reply">Reply to the thread instead</a>{% endif %}
+    <div class="form-actions">
+      <button class="btn">Post reply</button>
+      {{ draft_button() }}
+      {% if reply_to %}<a href="/t/{{ thread.id }}?page={{ page }}#reply">Reply to the thread instead</a>{% endif %}
+    </div>
   </form>
+  {{ draft_discard_form(draft, draft_key, draft_next, csrf) }}
 </section>
 {% elif user and reply_block %}
 <p class="empty">{{ reply_block }}</p>

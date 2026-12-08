@@ -1,6 +1,7 @@
 # fedibbs configuration.
 # Copy this file to config.toml (in the directory you run fedibbs from) and edit it.
 # Any line you leave out or comment out uses the default shown.
+# Admins can change most of these from the site too (Admin > Site settings); that edits this file.
 
 # Address the server listens on. 127.0.0.1 = this machine only; 0.0.0.0 = all network interfaces.
 host = "127.0.0.1"
@@ -19,6 +20,23 @@ name = "fedibbs"          # instance name shown on the site
 db = "fedibbs.db"         # SQLite database file
 open_signups = true       # false closes registration
 captcha = true            # sign-up asks people to type the characters from an image (blocks most bots)
+login_days = 0            # log people out after this many days without a visit; 0 = never (until they log out)
+
+# File attachments: one per thread or reply. Images are checked, and their metadata
+# (camera, GPS location) is removed. Other file types are offered as downloads.
+# An empty list turns attachments off.
+upload_types = ["jpg", "jpeg", "png", "gif", "webp"]
+upload_max_mb = 2         # largest file accepted, in megabytes (attachments and avatars; 0 = no uploads)
+
+# How many items each list shows per page.
+threads_per_page = 10        # threads in a subforum
+posts_per_page = 10          # posts in a thread (the opening post counts as the first on page 1)
+profile_posts_per_page = 10  # posts on a user's profile
+messages_per_page = 20       # messages in a private conversation
+notifications_per_page = 50
+
+# Longest signature (shown under a user's posts), in characters. 0 turns signatures off.
+signature_max_length = 500
 
 # Set true when running behind a reverse proxy (Caddy, nginx) that sends X-Forwarded-* headers.
 proxy_headers = false

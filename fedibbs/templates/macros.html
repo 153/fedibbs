@@ -79,7 +79,68 @@
 {%- endmacro %}
 
 {% macro signature(u) -%}
-  {%- if u.signature_html %}
+  {%- if u.signature_html and settings.signature_max_length %}
   <div class="signature content">{{ u.signature_html|safe }}</div>
   {%- endif %}
+{%- endmacro %}
+
+{% macro post_extras(item) -%}
+  {%- if item.attachment_url %}
+  <div class="attachment">
+    {%- if is_inline_image(item.attachment_type) %}
+    <a href="{{ item.attachment_url }}" target="_blank" rel="noopener nofollow"><img src="{{ item.attachment_url }}"
+       alt="{{ item.attachment_name or 'Attached image' }}" loading="lazy" referrerpolicy="no-referrer"></a>
+    {%- else %}
+    <a class="file" href="{{ item.attachment_url }}" rel="noopener nofollow">{{ item.attachment_name or item.attachment_url }}</a>
+    {%- endif %}
+  </div>
+  {%- endif %}
+  {%- set yt = item.content_html|youtube %}
+  {%- if yt %}
+  <div class="video"><iframe src="{{ yt }}" title="YouTube video" loading="lazy" allowfullscreen
+    allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+    referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+  {%- endif %}
+{%- endmacro %}
+
+{% macro attachment_field(current=None) -%}
+  {%- if settings.uploads_enabled %}
+  <div class="attach-field">
+    {%- if current and current.attachment_url %}
+    <p class="meta">Attached: <a href="{{ current.attachment_url }}" target="_blank" rel="noopener">{{ current.attachment_name or 'file' }}</a>
+      <label class="check inline-check"><input type="checkbox" name="remove_attachment" value="true"> Remove it</label></p>
+    {%- endif %}
+    <label>{{ 'Replace attachment' if current and current.attachment_url else 'Attach a file' }} <span class="meta">(optional; {{ upload_hint() }})</span>
+      <input type="file" name="attachment" accept="{% for e in settings.upload_types %}.{{ e }}{{ ',' if not loop.last }}{% endfor %}"></label>
+  </div>
+  {%- endif %}
+{%- endmacro %}
+
+{% macro draft_notice(draft, loaded, next_url) -%}
+  {%- if draft %}
+  {%- set path, _, frag = next_url.partition('#') %}
+  <div class="draft-notice">
+    {%- if loaded %}
+    <span>You're editing your draft saved {{ draft.updated_at|timeago }}.</span>
+    {%- else %}
+    <span>You have a draft saved {{ draft.updated_at|timeago }}.</span>
+    <a class="btn small" href="{{ path }}{{ '&' if '?' in path else '?' }}draft=1{{ '#' ~ frag if frag }}">Load draft</a>
+    {%- endif %}
+    <button class="link danger" form="discard-draft">Discard draft</button>
+  </div>
+  {%- endif %}
+{%- endmacro %}
+
+{% macro draft_discard_form(draft, key, next_url, csrf) -%}
+  {%- if draft %}
+  <form id="discard-draft" method="post" action="/drafts/discard" hidden>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="key" value="{{ key }}">
+    <input type="hidden" name="next" value="{{ next_url }}">
+  </form>
+  {%- endif %}
+{%- endmacro %}
+
+{% macro draft_button() -%}
+  <button class="btn secondary" name="action" value="draft" formnovalidate>Save draft</button>
 {%- endmacro %}

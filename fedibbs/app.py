@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
@@ -22,6 +23,30 @@ from .web.deps import LoginRequired, current_user, render
 from .web.routes import router as web_router
 
 log = logging.getLogger("fedibbs")
+
+
+class RollingSessionMiddleware(SessionMiddleware):
+    """Session cookies whose lifetime follows `login_days` (read live from the config), renewed
+    on visits by logged-in users, so people are logged out only after that long *without* a visit.
+    With login_days = 0 the login lasts until they log out."""
+
+    def __init__(self, app, **kwargs):
+        async def renew(scope, receive, send):
+            session = scope.get("session")
+            if session is not None and session.get("uid"):
+                hour = int(time.time() // 3600)
+                if session.get("_renewed") != hour:   # re-issue the cookie at most once an hour
+                    session["_renewed"] = hour
+            await app(scope, receive, send)
+        super().__init__(renew, **kwargs)
+
+    @property
+    def max_age(self) -> int:
+        return settings.session_max_age
+
+    @max_age.setter
+    def max_age(self, value) -> None:   # set by SessionMiddleware.__init__; the config decides
+        pass
 
 
 @asynccontextmanager
@@ -48,12 +73,11 @@ def create_app() -> FastAPI:
     _setup_logging()
     app = FastAPI(title="fedibbs", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None)
     app.add_middleware(
-        SessionMiddleware,
+        RollingSessionMiddleware,
         secret_key=settings.secret,
         session_cookie="fedibbs_session",
         same_site="lax",
         https_only=settings.secure_cookies,
-        max_age=60 * 60 * 24 * 30,
     )
 
     @app.middleware("http")
@@ -64,7 +88,8 @@ def create_app() -> FastAPI:
         response.headers.setdefault("Referrer-Policy", "same-origin")
         response.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; img-src * data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'",
+            "default-src 'self'; img-src * data:; style-src 'self'; script-src 'self'; "
+            "frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'",
         )
         return response
 

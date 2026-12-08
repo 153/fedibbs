@@ -59,7 +59,8 @@ async def verify_csrf(request: Request) -> None:
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:
-    request.session.setdefault("flash", []).append([kind, message])
+    # Assign a new list: changing the stored list in place wouldn't mark the session as changed.
+    request.session["flash"] = [*request.session.get("flash", []), [kind, message]]
 
 
 def pop_flashes(request: Request) -> list:
@@ -140,19 +141,21 @@ templates.env.filters["iso"] = when_other
 
 
 def render(request: Request, name: str, user: User | None, status_code: int = 200, **ctx):
-    unread = unread_messages = 0
+    unread = unread_messages = drafts = 0
     if user is not None:
         from ..db import SessionLocal
-        from ..services import unread_count, unread_message_count
+        from ..services import draft_count, unread_count, unread_message_count
         with SessionLocal() as db:
             unread = unread_count(db, user)
             unread_messages = unread_message_count(db, user)
+            drafts = draft_count(db, user)
     ctx.update(
         user=user,
         csrf=csrf_token(request),
         flashes=pop_flashes(request),
         unread_notifications=unread,
         unread_messages=unread_messages,
+        draft_count=drafts,
     )
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
 
@@ -174,3 +177,28 @@ def _excerpt(html_text: str | None, length: int = 140) -> str:
 
 
 templates.env.filters["excerpt"] = _excerpt
+
+
+def _youtube(html_text: str | None) -> str | None:
+    from ..content import youtube_embed_url
+    return youtube_embed_url(html_text)
+
+
+def _upload_hint() -> str:
+    from ..uploads import allowed_description
+    return allowed_description()
+
+
+def _is_inline_image(media_type: str | None) -> bool:
+    """Shown with <img> (which never runs scripts). Local uploads only get image/* types
+    after Pillow has checked them; remote servers' images are shown as they describe them."""
+    return (media_type or "").startswith("image/")
+
+
+templates.env.filters["youtube"] = _youtube
+def _format_size(n: int) -> str:
+    from ..uploads import format_size
+    return format_size(n)
+
+
+templates.env.globals.update(upload_hint=_upload_hint, is_inline_image=_is_inline_image, format_size=_format_size)

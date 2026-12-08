@@ -368,3 +368,30 @@ def excerpt(html_text: str, length: int = 160) -> str:
     text = html.unescape(_TAG_RE.sub(" ", html_text or ""))
     text = " ".join(text.split())
     return text if len(text) <= length else text[: length - 1] + "…"
+
+
+# ---- YouTube embeds -----------------------------------------------------------------
+
+_YOUTUBE_RE = re.compile(
+    r"https?://(?:www\.|m\.|music\.)?"
+    r"(?:youtube\.com/(?:watch\?(?:[^\s\"'<>]*?&(?:amp;)?)?v=|shorts/|embed/|live/|v/)|youtu\.be/)"
+    r"([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])([^\s\"'<>]*)",
+    re.I,
+)
+_START_RE = re.compile(r"[?&#](?:amp;)?(?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(\d+)?s?(?=$|&|#)")
+
+
+def youtube_embed_url(html: str | None) -> str | None:
+    """Embed URL for the first YouTube video linked in a post (one video per post), or None.
+
+    Uses youtube-nocookie.com, which doesn't set tracking cookies until the video is played.
+    """
+    m = _YOUTUBE_RE.search(html or "")
+    if not m:
+        return None
+    url = f"https://www.youtube-nocookie.com/embed/{m.group(1)}"
+    start = _START_RE.search(m.group(2) or "")
+    if start and any(start.groups()):
+        h, mins, secs = (int(g or 0) for g in start.groups())
+        url += f"?start={h * 3600 + mins * 60 + secs}"
+    return url

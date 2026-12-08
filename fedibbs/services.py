@@ -186,8 +186,40 @@ def update_subforum(db: Session, actor: User, sf: Subforum, title: str, descript
 # ---- threads & posts --------------------------------------------------------------
 
 
+# ---- attachments ----------------------------------------------------------------------
+
+
+def _set_attachment(db: Session, owner: User, item: Thread | Post, file) -> None:
+    """Store an already-checked upload (uploads.CleanFile) and attach it to `item`."""
+    from .models import Upload
+    upload = Upload(user_id=owner.id, filename=file.filename, media_type=file.media_type,
+                    size=len(file.data), data=file.data)
+    db.add(upload)
+    db.flush()
+    item.attachment_url = f"/uploads/{upload.id}/{file.filename}"
+    item.attachment_type = file.media_type
+    item.attachment_name = file.filename
+
+
+def _remove_attachment(db: Session, item: Thread | Post) -> None:
+    from .models import Upload
+    url = item.attachment_url or ""
+    if item.local and url.startswith("/uploads/"):
+        upload_id = url.split("/")[2]
+        if upload_id.isdigit():
+            db.execute(delete(Upload).where(Upload.id == int(upload_id)))
+    item.attachment_url = item.attachment_type = item.attachment_name = None
+
+
+def _change_attachment(db: Session, actor: User, item: Thread | Post, file, remove: bool) -> None:
+    if file is not None or remove:
+        _remove_attachment(db, item)
+    if file is not None:
+        _set_attachment(db, actor, item, file)
+
+
 def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str,
-                  fmt: str = "markdown") -> Thread:
+                  fmt: str = "markdown", attachment=None) -> Thread:
     check_can_post_thread(db, author, sf)
     title = _clean_text(title, MAX_TITLE, "Title")
     body = _clean_text(body, MAX_BODY, "Body", required=False)
@@ -200,6 +232,8 @@ def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str
     )
     author.post_format = fmt
     db.add(thread)
+    if attachment is not None:
+        _set_attachment(db, author, thread, attachment)
     db.flush()
     thread.ap_id = thread.url = urls.thread(thread.id)
     notify_for(db, thread, new=True)
@@ -210,9 +244,9 @@ def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str
 
 
 def create_reply(db: Session, author: User, thread: Thread, body: str, parent: Post | None = None,
-                 fmt: str = "markdown") -> Post:
+                 fmt: str = "markdown", attachment=None) -> Post:
     check_can_reply(db, author, thread)
-    body = _clean_text(body, MAX_BODY, "Reply")
+    body = _clean_text(body, MAX_BODY, "Reply", required=attachment is None)
     if parent is not None and parent.thread_id != thread.id:
         raise ServiceError("Parent post is in a different thread.")
     fmt = normalize_format(fmt)
@@ -222,6 +256,8 @@ def create_reply(db: Session, author: User, thread: Thread, body: str, parent: P
     )
     author.post_format = fmt
     db.add(post)
+    if attachment is not None:
+        _set_attachment(db, author, post, attachment)
     db.flush()
     post.ap_id = post.url = urls.post(post.id)
     thread.reply_count += 1
@@ -235,7 +271,7 @@ def create_reply(db: Session, author: User, thread: Thread, body: str, parent: P
 
 
 def edit_thread(db: Session, actor: User, thread: Thread, title: str, body: str,
-                fmt: str = "markdown") -> None:
+                fmt: str = "markdown", attachment=None, remove_attachment: bool = False) -> None:
     if thread.author_id != actor.id or not thread.local:
         raise ServiceError("You can only edit your own threads.", 403)
     if thread.deleted:
@@ -245,6 +281,7 @@ def edit_thread(db: Session, actor: User, thread: Thread, title: str, body: str,
     thread.source = body
     thread.source_format = normalize_format(fmt)
     thread.content_html = render(body, thread.source_format, mention_lookup(db))
+    _change_attachment(db, actor, thread, attachment, remove_attachment)
     thread.updated_at = utcnow()
     notify_for(db, thread, new=False)
     db.commit()
@@ -252,15 +289,18 @@ def edit_thread(db: Session, actor: User, thread: Thread, title: str, body: str,
     db.commit()
 
 
-def edit_post(db: Session, actor: User, post: Post, body: str, fmt: str = "markdown") -> None:
+def edit_post(db: Session, actor: User, post: Post, body: str, fmt: str = "markdown",
+              attachment=None, remove_attachment: bool = False) -> None:
     if post.author_id != actor.id or not post.local:
         raise ServiceError("You can only edit your own posts.", 403)
     if post.deleted:
         raise ServiceError("Post was deleted.", 404)
-    body = _clean_text(body, MAX_BODY, "Reply")
+    keeps_file = attachment is not None or (post.attachment_url is not None and not remove_attachment)
+    body = _clean_text(body, MAX_BODY, "Reply", required=not keeps_file)
     post.source = body
     post.source_format = normalize_format(fmt)
     post.content_html = render(body, post.source_format, mention_lookup(db))
+    _change_attachment(db, actor, post, attachment, remove_attachment)
     post.updated_at = utcnow()
     notify_for(db, post, new=False)
     db.commit()
@@ -635,16 +675,17 @@ def update_profile(db: Session, user: User, display_name: str, bio: str) -> None
 
 # ---- signatures ---------------------------------------------------------------------
 
-MAX_SIGNATURE = 500
-
-
 def set_signature(db: Session, user: User, source: str, fmt: str = "markdown") -> None:
-    """Save (or with blank text, clear) the signature shown under a local user's posts."""
+    """Save (or with blank text, clear) the signature shown under a local user's posts.
+    The length limit is `signature_max_length` in the config; 0 turns signatures off."""
     if not user.local:
         raise ServiceError("Only local users have signatures.", 403)
     source = (source or "").replace("\r\n", "\n").strip()
-    if len(source) > MAX_SIGNATURE:
-        raise ServiceError(f"Signatures can be at most {MAX_SIGNATURE} characters (yours is {len(source)}).")
+    limit = settings.signature_max_length
+    if source and limit == 0:
+        raise ServiceError("Signatures are turned off on this server.", 403)
+    if len(source) > limit:
+        raise ServiceError(f"Signatures can be at most {limit} characters (yours is {len(source)}).")
     fmt = normalize_format(fmt)
     if source:
         user.signature_source = source
@@ -776,3 +817,59 @@ def unread_message_count(db: Session, user: User) -> int:
     from .models import Message
     return db.scalar(select(func.count()).select_from(Message).where(
         Message.recipient_id == user.id, Message.read.is_(False), Message.recipient_deleted.is_(False))) or 0
+
+
+# ---- drafts ---------------------------------------------------------------------------
+
+MAX_DRAFTS = 100
+
+
+def draft_key(kind: str, target_id: int) -> str:
+    assert kind in ("thread", "reply", "message")
+    return f"{kind}:{target_id}"
+
+
+def get_draft(db: Session, user: User, key: str):
+    from .models import Draft
+    return db.scalar(select(Draft).where(Draft.user_id == user.id, Draft.key == key))
+
+
+def save_draft(db: Session, user: User, key: str, body: str, fmt: str = "markdown", title: str | None = None):
+    """Save (replacing any earlier one) the draft for `key`. Blank drafts are just discarded."""
+    from .models import Draft
+    body = (body or "").replace("\r\n", "\n")
+    title = (title or "").strip() or None
+    if not body.strip() and not title:
+        delete_draft(db, user, key)
+        raise ServiceError("There's nothing to save yet.")
+    if len(body) > MAX_BODY:
+        raise ServiceError(f"Drafts can be at most {MAX_BODY} characters.")
+    draft = get_draft(db, user, key)
+    if draft is None:
+        count = db.scalar(select(func.count()).select_from(Draft).where(Draft.user_id == user.id))
+        if count >= MAX_DRAFTS:
+            raise ServiceError(f"You already have {MAX_DRAFTS} saved drafts. Post or discard some first.")
+        draft = Draft(user_id=user.id, key=key)
+        db.add(draft)
+    draft.body = body
+    draft.title = title[:MAX_TITLE] if title else None
+    draft.format = normalize_format(fmt)
+    draft.updated_at = utcnow()
+    db.commit()
+    return draft
+
+
+def delete_draft(db: Session, user: User, key: str) -> None:
+    from .models import Draft
+    db.execute(delete(Draft).where(Draft.user_id == user.id, Draft.key == key))
+    db.commit()
+
+
+def list_drafts(db: Session, user: User) -> list:
+    from .models import Draft
+    return db.scalars(select(Draft).where(Draft.user_id == user.id).order_by(Draft.updated_at.desc())).all()
+
+
+def draft_count(db: Session, user: User) -> int:
+    from .models import Draft
+    return db.scalar(select(func.count()).select_from(Draft).where(Draft.user_id == user.id)) or 0

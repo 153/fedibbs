@@ -58,6 +58,13 @@ Copy `config.example.toml` to `config.toml` in the directory you run fedibbs fro
 Everything is optional; missing keys use the defaults below. `config.toml` is git-ignored because
 it holds your secret.
 
+Admins can change the site, posting and page-size settings from **Admin › Site settings**. That writes
+them into `config.toml` (keeping its other lines and comments) and applies them without a restart, so
+the file stays the one place settings live. The server must be able to write `config.toml` for this.
+The server settings (`base_url`, `host`, `port`, `db`, `secret`, `proxy_headers`, `allow_private`,
+`delivery`) are shown there but can only be changed in the file, followed by a restart. A setting given
+as an environment variable (`FEDIBBS_<KEY>`) wins over the file and is locked in the admin panel.
+
 | Key | Default | Meaning |
 |---|---|---|
 | `host` | `127.0.0.1` | Listen address. `0.0.0.0` listens on all interfaces (e.g. to test from another machine). |
@@ -68,6 +75,15 @@ it holds your secret.
 | `name` | `fedibbs` | Instance name |
 | `open_signups` | `true` | `false` closes registration |
 | `captcha` | `true` | Sign-up asks for the characters in a distorted image (built in; no outside service) |
+| `login_days` | `0` | Log people out after this many days without a visit; `0` keeps them logged in until they log out |
+| `upload_types` | `["jpg", "jpeg", "png", "gif", "webp"]` | File types allowed as attachments (one per thread or reply). Images are checked and their metadata is removed; other types are download-only. `[]` turns attachments off |
+| `upload_max_mb` | `2` | Largest upload (attachments and avatars), in megabytes; `0` turns uploads off |
+| `threads_per_page` | `10` | Threads per page of a subforum |
+| `posts_per_page` | `10` | Posts per page of a thread (the opening post counts as the first on page 1) |
+| `profile_posts_per_page` | `10` | Posts per page of a user's profile |
+| `messages_per_page` | `20` | Messages per page of a private conversation |
+| `notifications_per_page` | `50` | Notifications per page |
+| `signature_max_length` | `500` | Longest signature in characters; `0` turns signatures off (and hides existing ones) |
 | `proxy_headers` | `false` | Trust `X-Forwarded-*` from a reverse proxy |
 | `allow_private` | `false` | `true` allows HTTP and private/loopback addresses for federation (local testing only) |
 | `delivery` | `true` | Run the outgoing delivery worker in-process |
@@ -91,6 +107,10 @@ proxy_headers = true
 Then run `python -m fedibbs serve`.
 
 Run a **single** server process. The delivery worker and SQLite assume one process.
+
+nginx refuses request bodies over 1 MB by default, which blocks larger attachments. Set
+`client_max_body_size` a little above `upload_max_mb` (for example `client_max_body_size 3m;`).
+Caddy has no such limit by default.
 
 Other commands: `python -m fedibbs init-db`, `python -m fedibbs make-admin <username>`.
 
@@ -147,7 +167,8 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
 ## Known limitations / next steps
 
 - Subforums are moderated only by local users. Remote moderators are not supported yet.
-- No votes/likes, image uploads in posts, or full-text search beyond titles.
+- No votes/likes or full-text search beyond titles. Attachments are stored in the database, which suits
+  small files (the default limit is 2 MB).
 - Private messages only work between users on the same server (they are not federated yet).
 - Signatures are published as a `signature` property (HTML, namespace `https://github.com/153/fedibbs/ns#`)
   on the user's actor, so other fedibbs servers show them. Lemmy, Mastodon and others ignore it.

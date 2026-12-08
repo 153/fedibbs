@@ -11,19 +11,23 @@ import warnings
 
 from PIL import Image, ImageOps
 
+from .config import settings
 from .services import ServiceError
 
 AVATAR_SIZE = 128                   # stored size in pixels (square)
-MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # largest file accepted
 MAX_PIXELS = 40_000_000             # refuse decompression bombs
 ALLOWED_FORMATS = {"PNG", "JPEG", "GIF", "WEBP"}
 
 
 def process_avatar(raw: bytes) -> bytes:
+    from .uploads import format_size
+    limit = settings.upload_max_bytes   # same limit as attachments (upload_max_mb)
+    if limit <= 0:
+        raise ServiceError("Uploads are turned off on this server.", 403)
     if not raw:
         raise ServiceError("Choose an image to upload.")
-    if len(raw) > MAX_UPLOAD_BYTES:
-        raise ServiceError("That image is too large (5 MB maximum).")
+    if len(raw) > limit:
+        raise ServiceError(f"That image is too large ({format_size(limit)} maximum).")
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)

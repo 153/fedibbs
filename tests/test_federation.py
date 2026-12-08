@@ -151,6 +151,16 @@ def test_two_instances_federate(instances):
     bob.post("/settings/signature", data={"body": "[i]Bob from beta[/i]", "format": "bbcode", "csrf": btok})
     wait_for(lambda: "<em>Bob from beta</em>" in alice.get(a_thread).text, what="B's signature on A")
 
+    # 3d. Attachments travel as ActivityPub attachments; the file stays on its home server.
+    import io
+    from PIL import Image
+    png = io.BytesIO()
+    Image.new("RGB", (8, 8), (0, 120, 255)).save(png, "PNG")
+    r = bob.post(f"{b_thread}/reply", data={"body": "a picture", "csrf": btok},
+                 files={"attachment": ("blue.png", png.getvalue(), "image/png")})
+    assert r.status_code == 303
+    wait_for(lambda: f'<img src="{b.base}/uploads/' in alice.get(a_thread).text, what="attachment on A")
+
     # 4. Bob starts a new thread in the remote subforum.
     r = bob.post(f"{remote_sf}/new", data={"title": "Bob's topic", "body": "Posted remotely", "csrf": btok})
     assert r.status_code == 303

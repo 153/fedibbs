@@ -46,7 +46,7 @@ def user_actor(user: User) -> dict:
     if user.avatar_url:
         url = settings.base_url + user.avatar_url if user.avatar_url.startswith("/") else user.avatar_url
         actor["icon"] = {"type": "Image", "mediaType": "image/png", "url": url}
-    if user.signature_html:
+    if user.signature_html and settings.signature_max_length:
         actor["signature"] = user.signature_html
     return with_context(actor)
 
@@ -98,6 +98,23 @@ def _add_mentions(obj: dict, html: str) -> None:
     obj["cc"] = list(dict.fromkeys([*obj["cc"], *(h for h in hrefs if not urls.is_local(h))]))
 
 
+def _add_attachment(obj: dict, item: Thread | Post) -> None:
+    if not item.attachment_url:
+        return
+    url = item.attachment_url
+    if url.startswith("/"):
+        url = settings.base_url + url
+    media_type = item.attachment_type or None
+    att = {"type": "Image" if (media_type or "").startswith("image/") else "Document", "url": url}
+    if media_type:
+        att["mediaType"] = media_type
+    if item.attachment_name:
+        att["name"] = item.attachment_name
+    obj["attachment"] = [att]
+    if att["type"] == "Image":
+        obj["image"] = {"type": "Image", "url": url}   # Lemmy's thumbnail
+
+
 def thread_object(thread: Thread) -> dict:
     sf = thread.subforum
     obj = {
@@ -117,6 +134,7 @@ def thread_object(thread: Thread) -> dict:
         "stickied": thread.pinned,
     }
     _add_mentions(obj, thread.content_html)
+    _add_attachment(obj, thread)
     if thread.source is not None and (thread.source_format or "markdown") == "markdown":
         obj["source"] = {"content": thread.source, "mediaType": "text/markdown"}
     if thread.updated_at:
@@ -149,6 +167,7 @@ def post_object(post: Post) -> dict:
         "distinguished": False,
     }
     _add_mentions(obj, post.content_html)
+    _add_attachment(obj, post)
     if post.source is not None and (post.source_format or "markdown") == "markdown":
         obj["source"] = {"content": post.source, "mediaType": "text/markdown"}
     if post.updated_at:

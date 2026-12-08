@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Settings · Admin · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/admin">Admin</a> › Settings</div>
+<h1>Site settings</h1>
+<p class="hint">Changes are saved to <code>{{ config_path }}</code> (its other lines and comments are kept)
+and apply immediately, no restart needed.</p>
+
+<form method="post" action="/admin/settings" class="admin-settings">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for group, rows in groups.items() %}
+  <section class="card">
+    <h2>{{ group }}</h2>
+    {% for r in rows %}
+    {% set o = r.opt %}
+    <div class="setting{% if r.error %} has-error{% endif %}">
+      {% if o.kind == 'bool' %}
+      <label class="check"><input type="checkbox" name="{{ o.key }}" value="true"{% if r.value %} checked{% endif %}{% if r.locked %} disabled{% endif %}>
+        <strong>{{ o.label }}</strong></label>
+      {% else %}
+      <label for="set-{{ o.key }}"><strong>{{ o.label }}</strong></label>
+      <input id="set-{{ o.key }}" name="{{ o.key }}" value="{{ r.value }}"
+        {% if o.kind in ('int', 'mb') %}type="number" {% if o.low is not none %}min="{{ o.low }}" {% endif %}{% if o.high is not none %}max="{{ o.high }}" {% endif %}{% if o.kind == 'mb' %}step="any" {% endif %}inputmode="decimal"{% endif %}
+        {% if r.locked %} disabled{% endif %}>
+      {% endif %}
+      <div class="hint">{{ o.help }} <code class="key">{{ o.key }}</code>
+        {% if r.locked %}<span class="tag muted">set by {{ o.env_name }}; change it there</span>{% endif %}</div>
+      {% if r.error %}<div class="field-error">{{ r.error }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+  <button class="btn">Save settings</button>
+</form>
+
+<section class="card server-settings">
+  <h2>Server</h2>
+  <p class="hint">These need a change to <code>config.toml</code> and a restart, so they can't be edited here.
+    To move the site to a new address, use <code>python -m fedibbs change-url</code>.</p>
+  <table class="list">
+    <tbody>
+    {% for r in server %}
+      <tr><td>{{ r.opt.label }}</td><td><code>{{ r.opt.key }}</code></td>
+        <td>{{ r.value }}{% if r.locked %} <span class="tag muted">from {{ r.opt.env_name }}</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

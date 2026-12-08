@@ -1,19 +1,25 @@
 {% extends "base.html" %}
-{% from "macros.html" import editor %}
+{% from "macros.html" import editor, attachment_field, draft_notice, draft_discard_form, draft_button %}
 {% block title %}New thread · {{ sf.title or sf.name }}{% endblock %}
 {% block content %}
 <div class="crumbs"><a href="/">Home</a> › <a href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a> › New thread</div>
 <section class="card">
   <h1>New thread in {{ sf.title or sf.name }}</h1>
   {% if not sf.local %}<p class="hint">This subforum is hosted on {{ sf.domain }}. Your thread will be sent there and shared with its subscribers.</p>{% endif %}
-  <form method="post" action="{{ sf_path(sf) }}/new">
+  {{ draft_notice(draft, draft_loaded, draft_next) }}
+  <form method="post" action="{{ sf_path(sf) }}/new" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Title <input name="title" required maxlength="300" value="{{ title or '' }}"></label>
     <label for="body">Body</label>
     {{ editor(body or '', fmt, rows=12) }}
+    {{ attachment_field() }}
     <label class="check subscribe-check"><input type="checkbox" name="subscribe" value="true"{% if subscribe %} checked{% endif %}>
       Notify me of replies to this thread</label>
-    <button class="btn">Post thread</button>
+    <div class="form-actions">
+      <button class="btn">Post thread</button>
+      {{ draft_button() }}
+    </div>
   </form>
+  {{ draft_discard_form(draft, draft_key, draft_next, csrf) }}
 </section>
 {% endblock %}

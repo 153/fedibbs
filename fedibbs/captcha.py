@@ -19,7 +19,7 @@ from collections import OrderedDict
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-ALPHABET = "ABCDEFGHJKMNPRSTUVWXYZ2345679"   # no look-alikes: 0/O/Q, 1/I/L, 8/B
+ALPHABET = "ACDEFGHJKMNPRSTUVWXYZ2345679"   # no look-alikes: 0/O/Q, 1/I/L, 8/B
 LENGTH = 5
 TTL_SECONDS = 15 * 60
 MAX_PENDING = 5000                         # oldest challenges are dropped beyond this

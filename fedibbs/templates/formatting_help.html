@@ -5,6 +5,10 @@
 <p>Posts can be written in <a href="#markdown">Markdown</a> or <a href="#bbcode">BBCode</a>.
 Pick one with the <strong>Markdown / BBCode</strong> switch above the text box; your last choice is remembered.
 The <strong>Quote</strong> button under a post adds a quote of it to your reply in whichever syntax is selected.</p>
+<p><strong>YouTube videos:</strong> paste a YouTube link anywhere in your post (in either syntax) and the
+video is shown under the post. Only the first YouTube link in a post becomes a video.</p>
+{% if settings.uploads_enabled %}<p><strong>Attachments:</strong> each thread or reply can have one attached file
+({{ upload_hint() }}). Images are shown under the post.</p>{% endif %}
 
 {% for anchor, name, rows in sections %}
 <section class="card help" id="{{ anchor }}">

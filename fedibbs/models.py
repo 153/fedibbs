@@ -170,6 +170,10 @@ class Thread(Base):
     content_html: Mapped[str] = mapped_column(Text, default="")
     source: Mapped[str | None] = mapped_column(Text)
     source_format: Mapped[str | None] = mapped_column(String(16))  # "markdown" (None) or "bbcode"
+    # One attachment: local "/uploads/<id>/<name>", or a remote URL.
+    attachment_url: Mapped[str | None] = mapped_column(String(2048))
+    attachment_type: Mapped[str | None] = mapped_column(String(127))   # media type, if known
+    attachment_name: Mapped[str | None] = mapped_column(String(255))
     locked: Mapped[bool] = mapped_column(Boolean, default=False)
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -197,6 +201,10 @@ class Post(Base):
     content_html: Mapped[str] = mapped_column(Text, default="")
     source: Mapped[str | None] = mapped_column(Text)
     source_format: Mapped[str | None] = mapped_column(String(16))  # "markdown" (None) or "bbcode"
+    # One attachment: local "/uploads/<id>/<name>", or a remote URL.
+    attachment_url: Mapped[str | None] = mapped_column(String(2048))
+    attachment_type: Mapped[str | None] = mapped_column(String(127))   # media type, if known
+    attachment_name: Mapped[str | None] = mapped_column(String(255))
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -236,6 +244,36 @@ class Notification(Base):
     actor: Mapped[User] = relationship(foreign_keys=[actor_id])
     thread: Mapped[Thread] = relationship()
     post: Mapped["Post | None"] = relationship()
+
+
+class Upload(Base):
+    """A file attached to a local thread or reply. Images are already cleaned (see uploads.py)."""
+
+    __tablename__ = "uploads"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    media_type: Mapped[str] = mapped_column(String(127))
+    size: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Draft(Base):
+    """Unsent text a user saved while writing. `key` says what it's for:
+    "thread:<subforum id>", "reply:<thread id>" or "message:<recipient id>"."""
+
+    __tablename__ = "drafts"
+    __table_args__ = (UniqueConstraint("user_id", "key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str] = mapped_column(String(64))
+    title: Mapped[str | None] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text, default="")
+    format: Mapped[str | None] = mapped_column(String(16))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Message(Base):

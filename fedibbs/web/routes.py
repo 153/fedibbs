@@ -37,10 +37,8 @@ from .deps import current_user, flash, render, require_user, sf_path, user_path,
 
 router = APIRouter()
 
-THREADS_PER_PAGE = 10   # threads per page of a subforum
-POSTS_PER_PAGE = 10     # posts per page of a thread; the opening post counts as the first one
-PROFILE_PER_PAGE = 10   # posts per page of a user's profile
-MESSAGES_PER_PAGE = 20  # messages per page of a conversation
+# Page sizes come from the config (threads_per_page, posts_per_page, ...).
+# In a thread, the opening post counts as the first post of page 1.
 
 
 def _pages(total: int, per_page: int) -> int:
@@ -49,7 +47,7 @@ def _pages(total: int, per_page: int) -> int:
 
 def _thread_page_of(reply_index: int) -> int:
     """Page of a thread showing the reply at 0-based `reply_index` (the opening post is post 0)."""
-    return (reply_index + 1) // POSTS_PER_PAGE + 1
+    return (reply_index + 1) // settings.posts_per_page + 1
 
 
 def redirect(url: str) -> RedirectResponse:
@@ -97,6 +95,28 @@ def get_post_or_404(db: Session, post_id: int) -> Post:
     if p is None:
         raise HTTPException(404, "No such post.")
     return p
+
+
+def _read_attachment(upload: UploadFile | None):
+    """The checked file from a form's attachment field, or None if none was chosen."""
+    from ..uploads import UploadError, process_upload
+    if upload is None or not upload.filename:
+        return None
+    raw = upload.file.read(settings.upload_max_bytes + 1)
+    try:
+        return process_upload(upload.filename, raw)
+    except UploadError as e:
+        raise ServiceError(str(e)) from None
+
+
+def _chose_file(upload: UploadFile | None) -> bool:
+    return upload is not None and bool(upload.filename)
+
+
+def _draft_context(db: Session, user: User, key: str, load: bool, discard_to: str) -> dict:
+    """Template values for a compose form: the saved draft (if any), and whether to fill the form with it."""
+    draft = services.get_draft(db, user, key)
+    return {"draft": draft, "draft_loaded": bool(draft and load), "draft_key": key, "draft_next": discard_to}
 
 
 def _try(request: Request, fn, *args, **kwargs) -> bool:
@@ -268,10 +288,10 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
     sf = get_subforum_or_404(db, handle)
     base = select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False))
     total = db.scalar(select(func.count()).select_from(base.subquery()))
-    pages = _pages(total, THREADS_PER_PAGE)
+    pages = _pages(total, settings.threads_per_page)
     page = min(max(1, page), pages)
     threads = db.scalars(base.order_by(Thread.pinned.desc(), Thread.last_activity_at.desc())
-                         .offset((page - 1) * THREADS_PER_PAGE).limit(THREADS_PER_PAGE)).all()
+                         .offset((page - 1) * settings.threads_per_page).limit(settings.threads_per_page)).all()
     sub = None
     if user:
         sub = db.scalar(select(Subscription).where(Subscription.subforum_id == sf.id,
@@ -350,22 +370,37 @@ def refresh_remote(request: Request, handle: str, db: Session = Depends(get_db),
 
 
 @router.get("/f/{handle}/new")
-def new_thread_form(request: Request, handle: str, db: Session = Depends(get_db),
+def new_thread_form(request: Request, handle: str, draft: bool = False, db: Session = Depends(get_db),
                     user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle)
-    return render(request, "thread_new.html", user, sf=sf, fmt=user.post_format or "markdown")
+    ctx = _draft_context(db, user, services.draft_key("thread", sf.id), draft, f"{sf_path(sf)}/new")
+    fmt = user.post_format or "markdown"
+    if ctx["draft_loaded"]:
+        d = ctx["draft"]
+        ctx.update(title=d.title or "", body=d.body, fmt=d.format or fmt)
+    return render(request, "thread_new.html", user, sf=sf, **{"fmt": fmt, **ctx})
 
 
 @router.post("/f/{handle}/new", dependencies=[Depends(verify_csrf)])
 def new_thread(request: Request, handle: str, title: str = Form(""), body: str = Form(""),
-               fmt: str = Form("markdown", alias="format"), subscribe: bool = Form(False), db: Session = Depends(get_db), user: User = Depends(require_user)):
+               fmt: str = Form("markdown", alias="format"), subscribe: bool = Form(False),
+               action: str = Form("post"), attachment: UploadFile | None = File(None),
+               db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle)
+    key = services.draft_key("thread", sf.id)
     try:
-        thread = services.create_thread(db, user, sf, title, body, fmt)
+        if action == "draft":
+            services.save_draft(db, user, key, body, fmt, title=title)
+            flash(request, "Draft saved." + (" Attachments aren't saved with drafts; attach the file again "
+                                             "when you post." if _chose_file(attachment) else ""))
+            return redirect(f"{sf_path(sf)}/new?draft=1")
+        thread = services.create_thread(db, user, sf, title, body, fmt, _read_attachment(attachment))
     except ServiceError as e:
         flash(request, e.message, "error")
+        ctx = _draft_context(db, user, key, False, f"{sf_path(sf)}/new")
         return render(request, "thread_new.html", user, sf=sf, title=title, body=body, fmt=fmt,
-                      subscribe=subscribe, status_code=e.status)
+                      subscribe=subscribe, status_code=e.status, **ctx)
+    services.delete_draft(db, user, key)
     if subscribe:
         services.set_thread_subscription(db, user, thread, True)
     return redirect(f"/t/{thread.id}")
@@ -453,7 +488,7 @@ def mod_ban(request: Request, handle: str, target: str = Form(...), reason: str 
 
 
 @router.get("/t/{thread_id}")
-def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = "",
+def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = "", draft: bool = False,
                 db: Session = Depends(get_db), user: User | None = Depends(current_user)):
     thread = get_thread_or_404(db, thread_id)
     if wants_activitypub(request.headers.get("accept")):
@@ -464,11 +499,11 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
         raise HTTPException(410, "This thread was deleted.")
     base = select(Post).where(Post.thread_id == thread.id)
     total = db.scalar(select(func.count()).select_from(base.subquery()))
-    pages = _pages(total + 1, POSTS_PER_PAGE)
+    pages = _pages(total + 1, settings.posts_per_page)
     page = min(max(1, page), pages)
     # Page 1 is the opening post plus the first replies; later pages are replies only.
-    first = 0 if page == 1 else (page - 1) * POSTS_PER_PAGE - 1
-    count = POSTS_PER_PAGE - 1 if page == 1 else POSTS_PER_PAGE
+    first = 0 if page == 1 else (page - 1) * settings.posts_per_page - 1
+    count = settings.posts_per_page - 1 if page == 1 else settings.posts_per_page
     posts = db.scalars(base.order_by(Post.created_at, Post.id).offset(first).limit(count)).all()
     can_reply = False
     reply_block = None
@@ -480,9 +515,15 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
             reply_block = e.message
     fmt = (user.post_format if user else None) or "markdown"
     quote_text = _quote_text(db, thread, quote, fmt) if can_reply and quote else ""
+    ctx = {}
+    if can_reply:
+        ctx = _draft_context(db, user, services.draft_key("reply", thread.id), draft,
+                             f"/t/{thread.id}?page={page}#reply")
+        if ctx["draft_loaded"]:
+            quote_text, fmt = ctx["draft"].body, ctx["draft"].format or fmt
     return render(request, "thread.html", user, thread=thread, sf=sf, posts=posts, page=page, pages=pages,
                   is_mod=is_mod, can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
-                  subscribed=services.is_subscribed(db, user, thread))
+                  subscribed=services.is_subscribed(db, user, thread), **ctx)
 
 
 @router.get("/t/{thread_id}/quote")
@@ -519,16 +560,39 @@ def _quote_text(db: Session, thread: Thread, which: str, fmt: str) -> str:
     return quote_for_reply(author.username if author.local else author.handle, body, fmt)
 
 
+def _last_page_of(db: Session, thread: Thread) -> int:
+    total = db.scalar(select(func.count()).select_from(Post).where(Post.thread_id == thread.id))
+    return _pages(total + 1, settings.posts_per_page)
+
+
 @router.post("/t/{thread_id}/reply", dependencies=[Depends(verify_csrf)])
 def reply(request: Request, thread_id: int, body: str = Form(""), parent_id: int | None = Form(None),
-          fmt: str = Form("markdown", alias="format"), subscribe: bool = Form(False), db: Session = Depends(get_db), user: User = Depends(require_user)):
+          fmt: str = Form("markdown", alias="format"), subscribe: bool = Form(False),
+          action: str = Form("post"), attachment: UploadFile | None = File(None),
+          db: Session = Depends(get_db), user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id)
     parent = db.get(Post, parent_id) if parent_id else None
+    key = services.draft_key("reply", thread.id)
+    if action == "draft":
+        if _try(request, services.save_draft, db, user, key, body, fmt):
+            flash(request, "Draft saved." + (" Attachments aren't saved with drafts; attach the file again "
+                                             "when you post." if _chose_file(attachment) else ""))
+            return redirect(f"/t/{thread.id}?page={_last_page_of(db, thread)}&draft=1#reply")
+        return redirect(f"/t/{thread.id}?page={_last_page_of(db, thread)}#reply")
     try:
-        post = services.create_reply(db, user, thread, body, parent, fmt)
+        post = services.create_reply(db, user, thread, body, parent, fmt, _read_attachment(attachment))
     except ServiceError as e:
         flash(request, e.message, "error")
-        return redirect(f"/t/{thread.id}")
+        # Keep what they wrote: save it as a draft and reopen it.
+        if body.strip():
+            try:
+                services.save_draft(db, user, key, body, fmt)
+                flash(request, "Your text was kept as a draft.")
+                return redirect(f"/t/{thread.id}?page={_last_page_of(db, thread)}&draft=1#reply")
+            except ServiceError:
+                pass
+        return redirect(f"/t/{thread.id}?page={_last_page_of(db, thread)}#reply")
+    services.delete_draft(db, user, key)
     # The box starts out showing the current state, so leaving it alone changes nothing.
     services.set_thread_subscription(db, user, thread, subscribe)
     total = db.scalar(select(func.count()).select_from(Post).where(Post.thread_id == thread.id))
@@ -546,9 +610,13 @@ def edit_thread_form(request: Request, thread_id: int, db: Session = Depends(get
 
 @router.post("/t/{thread_id}/edit", dependencies=[Depends(verify_csrf)])
 def edit_thread(request: Request, thread_id: int, title: str = Form(""), body: str = Form(""),
-                fmt: str = Form("markdown", alias="format"), db: Session = Depends(get_db), user: User = Depends(require_user)):
+                fmt: str = Form("markdown", alias="format"), remove_attachment: bool = Form(False),
+                attachment: UploadFile | None = File(None),
+                db: Session = Depends(get_db), user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id)
-    _try(request, services.edit_thread, db, user, thread, title, body, fmt)
+    if not _try(request, lambda: services.edit_thread(db, user, thread, title, body, fmt,
+                                                      _read_attachment(attachment), remove_attachment)):
+        return redirect(f"/t/{thread.id}/edit")
     return redirect(f"/t/{thread.id}")
 
 
@@ -609,10 +677,13 @@ def edit_post_form(request: Request, post_id: int, db: Session = Depends(get_db)
 
 
 @router.post("/p/{post_id}/edit", dependencies=[Depends(verify_csrf)])
-def edit_post(request: Request, post_id: int, body: str = Form(""), fmt: str = Form("markdown", alias="format"), db: Session = Depends(get_db),
-              user: User = Depends(require_user)):
+def edit_post(request: Request, post_id: int, body: str = Form(""), fmt: str = Form("markdown", alias="format"),
+              remove_attachment: bool = Form(False), attachment: UploadFile | None = File(None),
+              db: Session = Depends(get_db), user: User = Depends(require_user)):
     post = get_post_or_404(db, post_id)
-    _try(request, services.edit_post, db, user, post, body, fmt)
+    if not _try(request, lambda: services.edit_post(db, user, post, body, fmt,
+                                                    _read_attachment(attachment), remove_attachment)):
+        return redirect(f"/p/{post.id}/edit")
     return redirect(f"/p/{post.id}")
 
 
@@ -635,8 +706,8 @@ def user_page(request: Request, handle: str, page: int = 1, db: Session = Depend
         return ap_views.user_json(db, handle.lower())
     profile = get_user_or_404(db, handle)
     page = max(1, page)
-    items, total = services.user_activity(db, profile, (page - 1) * PROFILE_PER_PAGE, PROFILE_PER_PAGE)
-    pages = _pages(total, PROFILE_PER_PAGE)
+    items, total = services.user_activity(db, profile, (page - 1) * settings.profile_posts_per_page, settings.profile_posts_per_page)
+    pages = _pages(total, settings.profile_posts_per_page)
     if page > pages:
         return redirect(f"{user_path(profile)}?page={pages}")
     thread_count = db.scalar(select(func.count()).select_from(Thread)
@@ -668,10 +739,13 @@ def save_settings(request: Request, display_name: str = Form(""), bio: str = For
 @router.post("/settings/signature", dependencies=[Depends(verify_csrf)])
 def save_signature(request: Request, body: str = Form(""), fmt: str = Form("markdown", alias="format"),
                    db: Session = Depends(get_db), user: User = Depends(require_user)):
-    if _try(request, services.set_signature, db, user, body, fmt):
-        flash(request, "Signature saved." if user.signature_html else "Signature removed.")
-        return redirect("/settings")
-    return render(request, "settings.html", user, signature_draft=body, signature_fmt=fmt, status_code=400)
+    try:
+        services.set_signature(db, user, body, fmt)
+    except ServiceError as e:
+        flash(request, e.message, "error")
+        return render(request, "settings.html", user, signature_draft=body, signature_fmt=fmt, status_code=e.status)
+    flash(request, "Signature saved." if user.signature_html else "Signature removed.")
+    return redirect("/settings")
 
 
 @router.post("/settings/display", dependencies=[Depends(verify_csrf)])
@@ -686,12 +760,12 @@ def save_display_settings(request: Request, time_format: str = Form("relative"),
 @router.post("/settings/avatar", dependencies=[Depends(verify_csrf)])
 def save_avatar(request: Request, avatar: UploadFile | None = File(None), action: str = Form("upload"),
                 db: Session = Depends(get_db), user: User = Depends(require_user)):
-    from ..avatars import MAX_UPLOAD_BYTES, process_avatar
+    from ..avatars import process_avatar
     if action == "remove":
         services.set_avatar(db, user, None)
         flash(request, "Avatar removed.")
         return redirect("/settings")
-    raw = avatar.file.read(MAX_UPLOAD_BYTES + 1) if avatar is not None else b""
+    raw = avatar.file.read(settings.upload_max_bytes + 1) if avatar is not None else b""
     if _try(request, lambda: services.set_avatar(db, user, process_avatar(raw))):
         flash(request, "Avatar updated.")
     return redirect("/settings")
@@ -708,16 +782,13 @@ def avatar_image(avatar_id: int, db: Session = Depends(get_db)):
 
 # ---- notifications --------------------------------------------------------------------------
 
-NOTIFICATIONS_PER_PAGE = 50
-
-
 @router.get("/notifications")
 def notifications_page(request: Request, page: int = 1, db: Session = Depends(get_db),
                        user: User = Depends(require_user)):
     page = max(1, page)
-    items, total = services.list_notifications(db, user, (page - 1) * NOTIFICATIONS_PER_PAGE,
-                                               NOTIFICATIONS_PER_PAGE)
-    pages = max(1, math.ceil(total / NOTIFICATIONS_PER_PAGE))
+    items, total = services.list_notifications(db, user, (page - 1) * settings.notifications_per_page,
+                                               settings.notifications_per_page)
+    pages = max(1, math.ceil(total / settings.notifications_per_page))
     return render(request, "notifications.html", user, items=items, page=page, pages=pages)
 
 
@@ -757,34 +828,46 @@ def _local_user_or_404(db: Session, handle: str) -> User:
 
 
 @router.get("/messages/{handle}")
-def conversation_page(request: Request, handle: str, page: int = 0, db: Session = Depends(get_db),
-                      user: User = Depends(require_user)):
+def conversation_page(request: Request, handle: str, page: int = 0, draft: bool = False,
+                      db: Session = Depends(get_db), user: User = Depends(require_user)):
     other = _local_user_or_404(db, handle)
     if other.id == user.id:
         return redirect("/messages")
     _, total = services.conversation(db, user, other, 0, 0)
-    pages = _pages(total, MESSAGES_PER_PAGE)
+    pages = _pages(total, settings.messages_per_page)
     page = pages if page < 1 else min(page, pages)   # newest messages (the last page) by default
-    items, _ = services.conversation(db, user, other, (page - 1) * MESSAGES_PER_PAGE, MESSAGES_PER_PAGE)
+    items, _ = services.conversation(db, user, other, (page - 1) * settings.messages_per_page, settings.messages_per_page)
     services.mark_conversation_read(db, user, other)
     block = None
     try:
         services.check_can_message(user, other)
     except ServiceError as e:
         block = e.message
+    ctx = _draft_context(db, user, services.draft_key("message", other.id), draft,
+                         f"/messages/{other.username}#compose")
+    body, fmt = "", user.post_format or "markdown"
+    if ctx["draft_loaded"]:
+        body, fmt = ctx["draft"].body, ctx["draft"].format or fmt
     return render(request, "conversation.html", user, other=other, items=items, page=page, pages=pages,
-                  block=block, fmt=user.post_format or "markdown")
+                  block=block, fmt=fmt, body=body, **ctx)
 
 
 @router.post("/messages/{handle}", dependencies=[Depends(verify_csrf)])
 def send_message(request: Request, handle: str, body: str = Form(""), fmt: str = Form("markdown", alias="format"),
-                 db: Session = Depends(get_db), user: User = Depends(require_user)):
+                 action: str = Form("send"), db: Session = Depends(get_db), user: User = Depends(require_user)):
     other = _local_user_or_404(db, handle)
+    key = services.draft_key("message", other.id)
+    if action == "draft":
+        if _try(request, services.save_draft, db, user, key, body, fmt):
+            flash(request, "Draft saved.")
+            return redirect(f"/messages/{other.username}?draft=1#compose")
+        return redirect(f"/messages/{other.username}#compose")
     try:
         msg = services.send_message(db, user, other, body, fmt)
     except ServiceError as e:
         flash(request, e.message, "error")
         return redirect(f"/messages/{other.username}#compose")
+    services.delete_draft(db, user, key)
     return redirect(f"/messages/{other.username}#m{msg.id}")
 
 
@@ -795,6 +878,66 @@ def delete_conversation(request: Request, handle: str, db: Session = Depends(get
     services.delete_conversation(db, user, other)
     flash(request, f"Conversation with {other.username} deleted from your messages.")
     return redirect("/messages")
+
+
+# ---- drafts ------------------------------------------------------------------------------------
+
+
+def _safe_next(url: str, default: str = "/") -> str:
+    return url if url.startswith("/") and not url.startswith("//") and "\\" not in url else default
+
+
+@router.get("/drafts")
+def drafts_page(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """Every saved draft, with a link back to where it continues."""
+    items = []
+    for d in services.list_drafts(db, user):
+        kind, _, raw_id = d.key.partition(":")
+        target = None
+        if raw_id.isdigit():
+            target = db.get({"thread": Subforum, "reply": Thread, "message": User}.get(kind, User), int(raw_id))
+        if target is None:
+            continue
+        if kind == "thread":
+            label, url = f"New thread in {target.title or target.name}", f"{sf_path(target)}/new?draft=1"
+        elif kind == "reply":
+            if target.deleted:
+                continue
+            label, url = f"Reply in {target.title}", f"/t/{target.id}?page={_last_page_of(db, target)}&draft=1#reply"
+        else:
+            label, url = f"Message to {target.name}", f"/messages/{target.username}?draft=1#compose"
+        items.append({"draft": d, "label": label, "url": url})
+    return render(request, "drafts.html", user, items=items)
+
+
+@router.post("/drafts/discard", dependencies=[Depends(verify_csrf)])
+def discard_draft(request: Request, key: str = Form(...), next: str = Form("/drafts"),
+                  db: Session = Depends(get_db), user: User = Depends(require_user)):
+    services.delete_draft(db, user, key)
+    flash(request, "Draft discarded.")
+    return redirect(_safe_next(next, "/drafts"))
+
+
+# ---- attachments ---------------------------------------------------------------------------
+
+
+@router.get("/uploads/{upload_id}/{name}")
+def upload_file(upload_id: int, name: str, db: Session = Depends(get_db)):
+    from ..models import Upload
+    from ..uploads import INLINE_TYPES
+    upload = db.get(Upload, upload_id)
+    if upload is None:
+        raise HTTPException(404, "No such file.")
+    if name != upload.filename:
+        return RedirectResponse(f"/uploads/{upload.id}/{upload.filename}", status_code=301)
+    headers = {"Cache-Control": "public, max-age=31536000, immutable",
+               # Even if something slipped through, the file can't run scripts on this site.
+               "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"}
+    if upload.media_type in INLINE_TYPES:
+        return Response(upload.data, media_type=upload.media_type, headers=headers)
+    headers["Content-Disposition"] = f'attachment; filename="{upload.filename}"'
+    return Response(upload.data, media_type="application/octet-stream" if upload.media_type.startswith(
+        ("text/html", "image/svg", "application/xhtml")) else upload.media_type, headers=headers)
 
 
 # ---- live preview ---------------------------------------------------------------------------
@@ -881,6 +1024,66 @@ def admin_page(request: Request, q: str = "", db: Session = Depends(get_db), use
                         .order_by(Delivery.id.desc()).limit(20)).all()
     return render(request, "admin.html", user, users=users, blocks=blocks, q=q,
                   delivery_stats=delivery_stats, failed=failed)
+
+
+def _settings_page(request: Request, user: User, values: dict | None = None, errors: dict | None = None,
+                   status_code: int = 200):
+    from .. import config
+    groups: dict[str, list] = {}
+    for opt in config.OPTIONS:
+        if opt.live:
+            current = getattr(settings, opt.attr)
+            shown = values[opt.key] if values and opt.key in values else (
+                current if opt.kind == "bool" else opt.display(current))
+            groups.setdefault(opt.group, []).append({"opt": opt, "value": shown, "locked": opt.from_env(),
+                                                      "error": (errors or {}).get(opt.key)})
+    server = [{"opt": o, "value": o.display(getattr(settings, o.attr)), "locked": o.from_env()}
+              for o in config.OPTIONS if not o.live and not o.secret]
+    return render(request, "admin_settings.html", user, groups=groups, server=server,
+                  config_path=str(config.CONFIG_PATH.resolve()), status_code=status_code)
+
+
+@router.get("/admin/settings")
+def admin_settings(request: Request, user: User = Depends(require_user)):
+    services.require_admin(user)
+    return _settings_page(request, user)
+
+
+@router.post("/admin/settings", dependencies=[Depends(verify_csrf)])
+async def save_admin_settings(request: Request, user: User = Depends(require_user)):
+    """Validate the form, write changed settings to config.toml and apply them immediately."""
+    import logging
+    from .. import config
+    services.require_admin(user)
+    form = await request.form()
+    values, errors, changes = {}, {}, {}
+    for opt in config.OPTIONS:
+        if not opt.live or opt.from_env():
+            continue
+        raw = form.get(opt.key) is not None if opt.kind == "bool" else str(form.get(opt.key, ""))
+        values[opt.key] = raw
+        try:
+            value = opt.parse(raw)
+        except config.ConfigError as e:
+            errors[opt.key] = str(e)
+            continue
+        if value != getattr(settings, opt.attr):
+            changes[opt.key] = value
+    if errors:
+        flash(request, "Nothing was saved: fix the settings marked below.", "error")
+        return _settings_page(request, user, values, errors, status_code=400)
+    if not changes:
+        flash(request, "No changes to save.")
+        return redirect("/admin/settings")
+    try:
+        config.save_settings(changes)
+    except config.ConfigError as e:
+        flash(request, str(e), "error")
+        return _settings_page(request, user, values, status_code=400)
+    logging.getLogger("fedibbs").info("admin %s changed settings: %s", user.username, ", ".join(changes))
+    flash(request, f"Saved {len(changes)} setting{'' if len(changes) == 1 else 's'} to config.toml: "
+                   + ", ".join(changes) + ".")
+    return redirect("/admin/settings")
 
 
 @router.post("/admin/users/{user_id}", dependencies=[Depends(verify_csrf)])

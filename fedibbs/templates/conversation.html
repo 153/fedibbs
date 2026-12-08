@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import avatar, author_link, pager, editor %}
+{% from "macros.html" import avatar, author_link, pager, editor, post_extras, draft_notice, draft_discard_form, draft_button %}
 {% block title %}Messages with {{ other.name }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <div class="crumbs"><a href="/messages">Messages</a> › {{ other.name }}</div>
@@ -24,6 +24,7 @@
     <div class="post-meta"><a href="#m{{ m.id }}"><time title="{{ m.created_at|iso }}">{{ m.created_at|timeago }}</time></a>
       {% if m.sender_id == user.id %} · {{ 'read' if m.read else 'not read yet' }}{% endif %}</div>
     <div class="content">{{ m.content_html|safe }}</div>
+    {{ post_extras(m) }}
   </div>
 </article>
 {% else %}
@@ -36,11 +37,16 @@
 {% else %}
 <section class="card" id="compose">
   <h2>Send a message to {{ other.name }}</h2>
+  {{ draft_notice(draft, draft_loaded, draft_next) }}
   <form method="post" action="/messages/{{ other.username }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    {{ editor("", fmt, rows=6, required=True, placeholder="Write a private message", id="message-body") }}
-    <button class="btn">Send</button>
+    {{ editor(body, fmt, rows=6, required=True, placeholder="Write a private message", id="message-body") }}
+    <div class="form-actions">
+      <button class="btn">Send</button>
+      {{ draft_button() }}
+    </div>
   </form>
+  {{ draft_discard_form(draft, draft_key, draft_next, csrf) }}
 </section>
 {% endif %}
 {% endblock %}

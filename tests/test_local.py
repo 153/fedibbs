@@ -820,3 +820,397 @@ def test_private_messages(make_client):
     bob.post("/messages/pm_alice", data={"body": "are you there?", "csrf": btok})
     ac = alice.get("/messages/pm_bob").text
     assert "are you there?" in ac and "hello back" not in ac
+
+
+def test_drafts_for_threads_replies_and_messages(make_client):
+    c = make_client()
+    tok = register(c, "drafter")
+    friend = make_client()
+    register(friend, "draftfriend")
+    c.post("/new-subforum", data={"name": "drafts", "title": "Drafts", "csrf": tok})
+    assert "You have a draft" not in c.get("/f/drafts/new").text
+    assert "Drafts (" not in c.get("/").text
+
+    # New thread: save, come back, load it.
+    r = c.post("/f/drafts/new", data={"title": "Half done", "body": "To be **continued**", "action": "draft",
+                                      "csrf": tok})
+    assert r.status_code == 303 and r.headers["location"] == "/f/drafts/new?draft=1"
+    loaded = c.get("/f/drafts/new?draft=1").text
+    assert "editing your draft" in loaded and 'value="Half done"' in loaded and "To be **continued**" in loaded
+    later = c.get("/f/drafts/new").text
+    assert "You have a draft saved" in later and 'href="/f/drafts/new?draft=1"' in later
+    assert "Half done" not in later        # not loaded until asked
+    assert "Drafts (1)" in later
+    listing = c.get("/drafts").text
+    assert "New thread in Drafts" in listing and "Half done" in listing
+    # Nothing to save -> error, no draft.
+    r = c.post("/f/drafts/new", data={"title": "", "body": "  ", "action": "draft", "csrf": tok})
+    assert r.status_code == 400 and "nothing to save" in r.text
+    # Posting the thread removes the draft.
+    tid = _thread_id(c.post("/f/drafts/new", data={"title": "Half done", "body": "Done now", "csrf": tok}))
+    assert "Drafts (" not in c.get("/").text
+
+    # Reply: saved, offered, loaded, discarded.
+    r = c.post(f"/t/{tid}/reply", data={"body": "a reply in progress", "action": "draft", "format": "bbcode",
+                                        "csrf": tok})
+    assert r.headers["location"] == f"/t/{tid}?page=1&draft=1#reply"
+    page = c.get(f"/t/{tid}").text
+    assert "You have a draft saved" in page and "a reply in progress" not in page
+    page = c.get(f"/t/{tid}?draft=1").text
+    assert ">a reply in progress</textarea>" in page and 'value="bbcode" checked' in page
+    r = c.post("/drafts/discard", data={"key": f"reply:{tid}", "next": f"/t/{tid}#reply", "csrf": tok})
+    assert r.headers["location"] == f"/t/{tid}#reply"
+    assert "You have a draft" not in c.get(f"/t/{tid}").text
+    # Open redirects are refused.
+    r = c.post("/drafts/discard", data={"key": "x", "next": "//evil.example", "csrf": tok})
+    assert r.headers["location"] == "/drafts"
+
+    # A reply that fails to post is kept as a draft rather than lost.
+    r = c.post(f"/t/{tid}/reply", data={"body": "keep me", "csrf": tok},
+               files={"attachment": ("evil.exe", b"MZ...", "application/octet-stream")})
+    assert "draft=1" in r.headers["location"]
+    assert ">keep me</textarea>" in c.get(r.headers["location"]).text
+
+    # Private message drafts.
+    r = c.post("/messages/draftfriend", data={"body": "Dear friend,", "action": "draft", "csrf": tok})
+    assert r.headers["location"] == "/messages/draftfriend?draft=1#compose"
+    assert ">Dear friend,</textarea>" in c.get("/messages/draftfriend?draft=1").text
+    assert "Message to draftfriend" in c.get("/drafts").text
+    c.post("/messages/draftfriend", data={"body": "Dear friend, hi", "csrf": tok})
+    assert "Message to draftfriend" not in c.get("/drafts").text
+    # Drafts are private to their owner.
+    assert "keep me" not in friend.get("/drafts").text
+
+
+def _jpeg_with_gps() -> bytes:
+    import io
+    from PIL import Image
+    img = Image.new("RGB", (40, 30), (200, 30, 30))
+    exif = Image.Exif()
+    exif[0x010F] = "SpyCam"                       # camera make
+    exif[0x8825] = {1: "N", 2: (51.0, 30.0, 0.0)}  # GPS info
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", exif=exif)
+    return buf.getvalue()
+
+
+def test_post_attachments(make_client, monkeypatch):
+    import io
+    from PIL import Image
+    from fedibbs.config import settings
+
+    c = make_client()
+    tok = register(c, "attacher")
+    c.post("/new-subforum", data={"name": "files", "title": "Files", "csrf": tok})
+    form = c.get("/f/files/new").text
+    assert 'enctype="multipart/form-data"' in form and 'name="attachment"' in form
+    assert "JPG, JPEG, PNG, GIF or WEBP, up to 2 MB" in form
+
+    raw = _jpeg_with_gps()
+    assert Image.open(io.BytesIO(raw)).getexif().get(0x8825)
+    r = c.post("/f/files/new", data={"title": "Photo", "body": "look", "csrf": tok},
+               files={"attachment": ("My Holiday!.JPG", raw, "image/jpeg")})
+    assert r.status_code == 303, r.text
+    tid = _thread_id(r)
+    page = c.get(f"/t/{tid}").text
+    m = re.search(r'<img src="(/uploads/(\d+)/My_Holiday\.jpg)"', page)
+    assert m, page
+    img = c.get(m.group(1))
+    assert img.status_code == 200 and img.headers["content-type"] == "image/jpeg"
+    assert "sandbox" in img.headers["content-security-policy"]
+    exif = Image.open(io.BytesIO(img.content)).getexif()
+    assert not exif.get(0x8825) and not exif.get(0x010F)      # metadata stripped
+    assert c.get(f"/uploads/{m.group(2)}/other.jpg").headers["location"] == m.group(1)
+
+    # Federated as an attachment.
+    obj = c.get(f"/t/{tid}", headers=AP).json()
+    assert obj["attachment"] == [{"type": "Image", "url": "http://testserver" + m.group(1),
+                                  "mediaType": "image/jpeg", "name": "My_Holiday.jpg"}]
+    # And in the Atom feed.
+    assert "http://testserver" + m.group(1) in c.get("/f/files/feed.atom").text
+
+    # A reply can be just an attachment; a PNG named .jpg keeps its real type.
+    png = io.BytesIO()
+    Image.new("RGBA", (5, 5)).save(png, "PNG")
+    r = c.post(f"/t/{tid}/reply", data={"body": "", "csrf": tok},
+               files={"attachment": ("pic.jpg", png.getvalue(), "image/jpeg")})
+    assert "#p" in r.headers["location"], r.headers["location"]
+    pid = int(r.headers["location"].rsplit("#p", 1)[1])
+    reply_obj = c.get(f"/p/{pid}", headers=AP).json()
+    assert reply_obj["attachment"][0]["mediaType"] == "image/png" and reply_obj["attachment"][0]["name"] == "pic.png"
+
+    def refused(name, data, message):
+        r = c.post("/f/files/new", data={"title": "Bad", "body": "x", "csrf": tok},
+                   files={"attachment": (name, data, "application/octet-stream")})
+        assert r.status_code == 400 and message in r.text, (name, r.text[-500:])
+        assert 'value="Bad"' in r.text   # what they wrote is still there
+
+    refused("virus.exe", b"MZ", "kind of file isn")
+    refused("fake.png", b"<script>alert(1)</script>", "valid image")
+    monkeypatch.setattr(settings, "upload_max_mb", 100 / (1024 * 1024))
+    refused("big.jpg", raw, "too big")
+    monkeypatch.setattr(settings, "upload_max_mb", 2)
+
+    # Other types the admin allows are only ever downloads.
+    monkeypatch.setattr(settings, "upload_types", ["jpg", "txt", "html"])
+    for name in ("notes.txt", "page.html"):
+        r = c.post(f"/t/{tid}/reply", data={"body": "file", "csrf": tok},
+                   files={"attachment": (name, b"<script>alert(1)</script>", "text/html")})
+        pid = int(r.headers["location"].rsplit("#p", 1)[1])
+        url = c.get(f"/p/{pid}", headers=AP).json()["attachment"][0]["url"].replace("http://testserver", "")
+        f = c.get(url)
+        assert f.headers["content-disposition"].startswith("attachment;")
+        assert not f.headers["content-type"].startswith("text/html")
+        assert f'class="file" href="{url}"' in c.get(f"/p/{pid}", follow_redirects=True).text
+    monkeypatch.setattr(settings, "upload_types", [])
+    assert 'name="attachment"' not in c.get("/f/files/new").text
+    monkeypatch.setattr(settings, "upload_types", ["jpg", "jpeg", "png", "gif", "webp"])
+
+    # Editing: remove the attachment (the file goes too).
+    form = c.get(f"/t/{tid}/edit").text
+    assert "Remove it" in form
+    c.post(f"/t/{tid}/edit", data={"title": "Photo", "body": "look", "remove_attachment": "true", "csrf": tok})
+    assert m.group(1) not in c.get(f"/t/{tid}").text
+    assert c.get(m.group(1)).status_code == 404
+    assert "attachment" not in c.get(f"/t/{tid}", headers=AP).json()
+
+
+def test_remote_attachment_parsing():
+    from fedibbs.ap.inbox import _attachment
+    mastodon = {"attachment": [{"type": "Document", "mediaType": "image/png", "url": "https://m.example/a.png",
+                                "name": "alt text"}]}
+    assert _attachment(mastodon) == ("https://m.example/a.png", "image/png", "alt text")
+    lemmy_link = {"attachment": [{"type": "Link", "href": "https://news.example/story"}]}
+    assert _attachment(lemmy_link) == ("https://news.example/story", None, None)
+    assert _attachment({"attachment": [{"type": "Image", "url": "javascript:alert(1)"}]}) == (None, None, None)
+    assert _attachment({"attachment": "nonsense"}) == (None, None, None)
+    assert _attachment({"attachment": {"type": "Image", "url": [{"href": "https://x.example/i"}]}}) == \
+        ("https://x.example/i", "image/*", None)
+
+
+def test_youtube_embeds(make_client):
+    from fedibbs.content import youtube_embed_url as yt
+    base = "https://www.youtube-nocookie.com/embed/"
+    assert yt('<a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">x</a>') == base + "dQw4w9WgXcQ"
+    assert yt('<a href="https://www.youtube.com/watch?feature=share&amp;v=dQw4w9WgXcQ&amp;t=90">') == \
+        base + "dQw4w9WgXcQ?start=90"
+    assert yt("see https://youtu.be/dQw4w9WgXcQ?t=1m30s now") == base + "dQw4w9WgXcQ?start=90"
+    assert yt("https://m.youtube.com/shorts/abcdefghijk") == base + "abcdefghijk"
+    assert yt("https://www.youtube.com/watch?v=tooLongIdHere1") is None
+    assert yt("https://notyoutube.com/watch?v=dQw4w9WgXcQ") is None
+    assert yt("no video") is None and yt(None) is None
+
+    c = make_client()
+    tok = register(c, "tuber")
+    c.post("/new-subforum", data={"name": "videos", "title": "Videos", "csrf": tok})
+    tid = _thread_id(c.post("/f/videos/new", data={
+        "title": "Two videos", "csrf": tok,
+        "body": "First <https://youtu.be/aaaaaaaaaaa> then [second](https://www.youtube.com/watch?v=bbbbbbbbbbb)"}))
+    r = c.get(f"/t/{tid}")
+    assert r.text.count("<iframe") == 1 and base + "aaaaaaaaaaa" in r.text   # one per post: the first
+    assert "frame-src https://www.youtube-nocookie.com" in r.headers["content-security-policy"]
+    c.post(f"/t/{tid}/reply", data={"body": "[url]https://youtu.be/ccccccccccc[/url]", "format": "bbcode",
+                                    "csrf": tok})
+    assert base + "ccccccccccc" in c.get(f"/t/{tid}").text
+
+
+def test_page_size_and_signature_settings(make_client, monkeypatch):
+    from fedibbs import config
+    from fedibbs.config import settings
+
+    # Parsing: numbers are kept in range, junk is a clear error.
+    monkeypatch.setenv("FEDIBBS_POSTS_PER_PAGE", "1")
+    assert config.Settings().posts_per_page == 2
+    monkeypatch.setenv("FEDIBBS_POSTS_PER_PAGE", "lots")
+    try:
+        config.Settings()
+        raise AssertionError("should have refused")
+    except SystemExit as e:
+        assert "FEDIBBS_POSTS_PER_PAGE" in str(e) and "whole number" in str(e)
+    monkeypatch.delenv("FEDIBBS_POSTS_PER_PAGE")
+    fresh = config.Settings({})
+    assert fresh.threads_per_page == 10 and fresh.signature_max_length == 500 and fresh.login_days == 0
+    assert fresh.upload_max_bytes == 2 * 1024 * 1024
+
+    monkeypatch.setattr(settings, "threads_per_page", 2)
+    monkeypatch.setattr(settings, "posts_per_page", 3)
+    monkeypatch.setattr(settings, "profile_posts_per_page", 4)
+    c = make_client()
+    tok = register(c, "sizer")
+    c.post("/new-subforum", data={"name": "sizes", "title": "Sizes", "csrf": tok})
+    tids = [_thread_id(c.post("/f/sizes/new", data={"title": f"T{i}", "body": "x", "csrf": tok})) for i in range(3)]
+    assert c.get("/f/sizes").text.count('class="thread-row') == 2
+    assert c.get("/f/sizes?page=2").text.count('class="thread-row') == 1
+    for i in range(4):
+        r = c.post(f"/t/{tids[0]}/reply", data={"body": f"r{i}", "csrf": tok})
+    # 5 posts at 3 per page: OP + 2 replies, then 2 replies.
+    assert r.headers["location"].startswith(f"/t/{tids[0]}?page=2#")
+    assert c.get(f"/t/{tids[0]}").text.count('<article class="post') == 3
+    assert c.get("/u/sizer").text.count('class="activity-item') == 4
+
+    # Signature length limit, and turning signatures off.
+    monkeypatch.setattr(settings, "signature_max_length", 10)
+    assert "Up to 10 characters" in c.get("/settings").text
+    r = c.post("/settings/signature", data={"body": "12345678901", "csrf": tok})
+    assert r.status_code == 400 and "at most 10" in r.text
+    c.post("/settings/signature", data={"body": "short sig", "csrf": tok})
+    assert "short sig" in c.get(f"/t/{tids[0]}").text
+    monkeypatch.setattr(settings, "signature_max_length", 0)
+    assert 'id="signature"' not in c.get("/settings").text
+    assert "short sig" not in c.get(f"/t/{tids[0]}").text
+    assert "signature" not in c.get("/u/sizer", headers=AP).json()
+    r = c.post("/settings/signature", data={"body": "again", "csrf": tok})
+    assert r.status_code == 403
+
+
+def _make_admin(client, username):
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import User
+    from sqlalchemy import select
+    tok = register(client, username)
+    with SessionLocal() as db:
+        db.scalar(select(User).where(User.username == username)).is_admin = True
+        db.commit()
+    return tok
+
+
+def test_config_file_editing_keeps_comments():
+    import tomllib
+    from fedibbs.config import updated_text
+    original = '''# fedibbs configuration.
+name = "Old # name"   # shown in the header
+open_signups = true
+upload_types = [
+  "jpg",  # photos
+  "png",
+]
+# threads_per_page = 99
+port = 8000
+
+[extra]
+threads_per_page = 5
+'''
+    new = updated_text(original, {"name": 'New "quoted" name', "open_signups": False,
+                                  "upload_types": ["gif"], "threads_per_page": 25})
+    parsed = tomllib.loads(new)
+    assert parsed["name"] == 'New "quoted" name' and parsed["open_signups"] is False
+    assert parsed["upload_types"] == ["gif"] and parsed["threads_per_page"] == 25
+    assert parsed["extra"]["threads_per_page"] == 5 and parsed["port"] == 8000   # others untouched
+    assert "# shown in the header" in new and "# fedibbs configuration." in new
+    assert "# threads_per_page = 99" in new                                     # comments untouched
+    assert new.index("threads_per_page = 25") < new.index("[extra]")            # added at top level
+
+
+def test_admin_settings_page(make_client, monkeypatch, tmp_path):
+    import tomllib
+    from fedibbs import config
+    from fedibbs.config import settings
+
+    path = tmp_path / "config.toml"
+    path.write_text('# my settings\nname = "Test BBS"  # header name\nthreads_per_page = 10\n', encoding="utf-8")
+    monkeypatch.setattr(config, "CONFIG_PATH", path)
+    for opt in config.OPTIONS:                      # put everything back afterwards
+        if opt.live:
+            monkeypatch.setattr(settings, opt.attr, getattr(settings, opt.attr))
+
+    anon, member, admin = make_client(), make_client(), make_client()
+    atok = _make_admin(admin, "settingsadmin")
+    mtok = register(member, "notadmin")
+    with __import__("fedibbs.db", fromlist=["SessionLocal"]).SessionLocal() as db:   # not the first-user admin
+        from fedibbs.models import User
+        from sqlalchemy import select
+        db.scalar(select(User).where(User.username == "notadmin")).is_admin = False
+        db.commit()
+    assert anon.get("/admin/settings").status_code == 303
+    assert member.get("/admin/settings").status_code == 403
+    assert member.post("/admin/settings", data={"csrf": mtok, "name": "Hacked"}).status_code == 403
+
+    page = admin.get("/admin/settings").text
+    assert "Site settings" in admin.get("/admin").text
+    assert 'name="threads_per_page"' in page and 'name="login_days"' in page
+    assert "set by FEDIBBS_CAPTCHA" in page                    # env vars win and are locked
+    assert "test-secret" not in page                           # the secret is never shown
+    assert "http://testserver" in page                         # server settings are listed read-only
+
+    def form(**changes):
+        data = {"csrf": atok}
+        for opt in config.OPTIONS:
+            if opt.live and not opt.from_env():
+                value = getattr(settings, opt.attr)
+                if opt.kind == "bool":
+                    if value:
+                        data[opt.key] = "true"
+                else:
+                    data[opt.key] = opt.display(value)
+        for k, v in changes.items():
+            if v is None:
+                data.pop(k, None)
+            else:
+                data[k] = v
+        return data
+
+    r = admin.post("/admin/settings", data=form())
+    assert r.status_code == 303 and "No changes" in admin.get("/admin/settings").text
+
+    # Invalid values: nothing saved, errors shown next to the fields.
+    r = admin.post("/admin/settings", data=form(threads_per_page="many", upload_types="jpg, ../evil"))
+    assert r.status_code == 400 and "must be a whole number" in r.text and "isn" in r.text
+    assert tomllib.loads(path.read_text(encoding="utf-8"))["threads_per_page"] == 10
+
+    r = admin.post("/admin/settings", data=form(name="Renamed BBS", threads_per_page="3", open_signups=None,
+                                                upload_types="png, .PDF", upload_max_mb="0.5", login_days="7"))
+    assert r.status_code == 303
+    text = path.read_text(encoding="utf-8")
+    saved = tomllib.loads(text)
+    assert saved["name"] == "Renamed BBS" and saved["threads_per_page"] == 3 and saved["open_signups"] is False
+    assert saved["upload_types"] == ["png", "pdf"] and saved["upload_max_mb"] == 0.5 and saved["login_days"] == 7
+    assert "# my settings" in text and "# header name" in text
+    # Applied immediately.
+    assert settings.instance_name == "Renamed BBS" and settings.threads_per_page == 3
+    assert "Renamed BBS" in anon.get("/").text
+    r = anon.post("/register", data={"username": "late", "password": "password123",
+                                     "csrf": csrf_of(anon.get("/login").text)})
+    assert r.status_code == 403
+    assert "Saved 6 settings" in admin.get("/admin/settings").text
+
+
+def test_login_length_and_avatar_limit(make_client, monkeypatch):
+    import io
+    import time as real_time
+    from types import SimpleNamespace
+    from PIL import Image
+    import fedibbs.app as app_module
+    from fedibbs.config import settings
+
+    c = make_client()
+    tok = register(c, "staylogged")
+    r = c.post("/settings/display", data={"time_format": "absolute", "csrf": tok})
+    assert "Max-Age=315360000" in r.headers["set-cookie"]   # default: until logout (renewed on visits)
+    # Two messages in a row both survive (the second used to be dropped).
+    c.post("/settings/display", data={"time_format": "relative", "csrf": tok})
+    assert c.get("/settings").text.count("Display settings saved.") == 2
+
+    monkeypatch.setattr(settings, "login_days", 3)
+    c.post("/settings/display", data={"time_format": "relative", "csrf": tok})
+    assert "Max-Age=259200" in c.get("/").headers["set-cookie"]
+    # Logged-in visits renew the cookie, at most once an hour.
+    assert "set-cookie" not in c.get("/").headers
+    later = real_time.time() + 3 * 3600
+    monkeypatch.setattr(app_module, "time", SimpleNamespace(time=lambda: later))
+    assert "Max-Age=259200" in c.get("/").headers["set-cookie"]
+    assert "set-cookie" not in c.get("/").headers
+    # Visitors who aren't logged in get no renewals.
+    anon = make_client()
+    anon.get("/")
+    assert "set-cookie" not in anon.get("/").headers
+
+    # Avatars use the upload limit.
+    big = io.BytesIO()
+    Image.new("RGB", (300, 300), (1, 2, 3)).save(big, "PNG")
+    monkeypatch.setattr(settings, "upload_max_mb", 100 / (1024 * 1024))
+    assert "up to 100 bytes" in c.get("/settings").text
+    c.post("/settings/avatar", data={"csrf": tok}, files={"avatar": ("a.png", big.getvalue(), "image/png")})
+    assert "too large (100 bytes maximum)" in c.get("/settings").text
+    monkeypatch.setattr(settings, "upload_max_mb", 0)
+    c.post("/settings/avatar", data={"csrf": tok}, files={"avatar": ("a.png", big.getvalue(), "image/png")})
+    assert "Uploads are turned off" in c.get("/settings").text

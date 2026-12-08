@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import avatar, sf_link, pager %}
+{% from "macros.html" import avatar, sf_link, pager, post_extras %}
 {% block title %}{{ profile.name }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <div class="profile card">
@@ -39,6 +39,7 @@
       {% if item.updated_at %} · edited{% endif %}
     </div>
     <div class="content">{{ item.content_html|safe }}</div>
+    {{ post_extras(item) }}
   </li>
   {% endfor %}
 </ul>

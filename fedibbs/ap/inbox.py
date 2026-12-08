@@ -162,6 +162,38 @@ def _resolve_parent(db: Session, url: str, depth: int, allow_fetch: bool) -> Thr
     return store_object(db, data, author, None, depth=depth + 1, allow_fetch=allow_fetch)
 
 
+ATTACHMENT_TYPES = ("Image", "Document", "Video", "Audio", "Link")
+
+
+def _attachment(obj: dict) -> tuple[str | None, str | None, str | None]:
+    """(url, media type, name) of the first usable attachment of a remote object."""
+    items = obj.get("attachment")
+    if isinstance(items, dict):
+        items = [items]
+    if not isinstance(items, list):
+        return None, None, None
+    for att in items:
+        if not isinstance(att, dict) or att.get("type") not in ATTACHMENT_TYPES:
+            continue
+        url = att.get("url") if att.get("type") != "Link" else att.get("href")
+        if isinstance(url, list):
+            url = url[0] if url else None
+        if isinstance(url, dict):
+            url = url.get("href")
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")) or len(url) > 2048:
+            continue
+        media_type = att.get("mediaType") if isinstance(att.get("mediaType"), str) else None
+        name = att.get("name") if isinstance(att.get("name"), str) else None
+        if media_type is None and att.get("type") == "Image":
+            media_type = "image/*"
+        return url, (media_type or "")[:127] or None, (name or "")[:255] or None
+    return None, None, None
+
+
+def _set_remote_attachment(item, obj: dict) -> None:
+    item.attachment_url, item.attachment_type, item.attachment_name = _attachment(obj)
+
+
 def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, depth: int = 0,
                  allow_fetch: bool = True, check_permissions: bool = False,
                  trusted_group: bool = False) -> Thread | Post | None:
@@ -214,6 +246,7 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
         thread.title = (title or excerpt(html, 80) or "(untitled)")[:300]
         thread.content_html = html
         thread.source = source
+        _set_remote_attachment(thread, obj)
         thread.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
         thread.updated_at = updated
         if trusted_group:
@@ -251,6 +284,7 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
         thread.last_activity_at = max(thread.last_activity_at, published)
     post.content_html = html
     post.source = source
+    _set_remote_attachment(post, obj)
     post.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
     post.updated_at = updated
     db.flush()

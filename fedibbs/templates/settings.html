@@ -10,7 +10,7 @@
       <form method="post" action="/settings/avatar" enctype="multipart/form-data">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="file" name="avatar" accept="image/png,image/jpeg,image/gif,image/webp" required>
-        <p class="hint">PNG, JPEG, GIF or WebP, up to 5 MB. It's cropped to a square and shrunk to 128×128.</p>
+        <p class="hint">PNG, JPEG, GIF or WebP, up to {{ format_size(settings.upload_max_bytes) }}. It's cropped to a square and shrunk to 128×128.</p>
         <button class="btn small">Upload</button>
       </form>
       {% if user.avatar_url %}
@@ -38,10 +38,11 @@
     <button class="btn small">Save</button>
   </form>
 </section>
+{% if settings.signature_max_length %}
 <section class="narrow card" id="signature">
   <h1>Signature</h1>
   <p class="hint">Shown under each of your posts, here and on other fedibbs servers that show them.
-    Up to 500 characters; leave it empty to remove it.</p>
+    Up to {{ settings.signature_max_length }} characters; leave it empty to remove it.</p>
   <form method="post" action="/settings/signature">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {{ editor(signature_draft if signature_draft is defined else (user.signature_source or ''),
@@ -50,6 +51,7 @@
     <button class="btn small">Save signature</button>
   </form>
 </section>
+{% endif %}
 <section class="narrow card">
   <h1>Profile</h1>
   <form method="post" action="/settings">

@@ -2,7 +2,10 @@
 {% from "macros.html" import author_link %}
 {% block title %}Admin · {{ settings.instance_name }}{% endblock %}
 {% block content %}
-<h1>Instance administration</h1>
+<div class="heading-row">
+  <h1>Instance administration</h1>
+  <a class="btn small secondary" href="/admin/settings">Site settings</a>
+</div>
 <div class="cols">
 <section class="primary">
   <div class="card">
