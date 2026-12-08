@@ -788,7 +788,7 @@ def test_private_messages(make_client):
 
     # Bob sees an unread badge and the conversation; opening it marks it read.
     home = bob.get("/").text
-    assert re.search(r'href="/messages"[^>]*>Messages <span class="badge">2</span>', home)
+    assert re.search(r'href="/messages"[^>]*aria-label="Private messages, 2 unread">.*?<span class="badge">2</span>', home, re.S)
     inbox = bob.get("/messages").text
     assert "pm_alice" in inbox and "2 new" in inbox and "second" in inbox
     convo = bob.get("/messages/pm_alice").text

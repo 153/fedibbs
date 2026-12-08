@@ -294,3 +294,11 @@ ul.activity { list-style: none; padding: 0; margin: 0; display: flex; flex-direc
 .setting.has-error input { border-color: var(--danger); }
 .field-error { color: var(--danger); font-size: .88rem; margin-top: 4px; }
 .server-settings td { word-break: break-all; }
+
+/* envelope and bell in the top bar */
+.icon-link { position: relative; display: inline-flex; align-items: center; padding: 2px; line-height: 1; }
+.icon-link .icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; }
+.icon-link:hover { text-decoration: none; }
+.icon-link .badge { position: absolute; top: -7px; right: -10px; font-size: .68rem; line-height: 1.5;
+  min-width: 1.5em; padding: 0 4px; text-align: center; }
