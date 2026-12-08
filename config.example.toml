@@ -41,6 +41,11 @@ signature_max_length = 500
 # Earlier versions of edited posts: false shows them only to the author, moderators and admins.
 edit_history_public = false
 
+# Link previews: a card under a post with the title, description and image of its first link.
+# The server fetches the page and keeps a small copy of the image, so readers' browsers don't
+# contact the linked site.
+link_previews = true
+
 # Moderation. Words match whole words, ignoring case; end one with * to match the start of a word.
 blocked_words = []            # posts containing one of these are refused, e.g. ["casino*", "buy followers"]
 held_words = []               # posts containing one of these wait for a moderator's approval

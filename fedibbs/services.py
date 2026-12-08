@@ -11,6 +11,7 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from . import revisions as _revisions  # noqa: F401  (saves edit history)
+from . import previews as _previews  # noqa: F401  (picks link previews for new and edited posts)
 from . import search as _search  # noqa: F401  (keeps the search index up to date)
 from . import filters, urls
 from .ap import outbound

@@ -211,6 +211,15 @@ def _is_inline_image(media_type: str | None) -> bool:
 
 
 templates.env.filters["youtube"] = _youtube
+
+
+def _hostname(url: str | None) -> str:
+    from urllib.parse import urlsplit
+    host = (urlsplit(url or "").hostname or "").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+templates.env.filters["hostname"] = _hostname
 def _format_size(n: int) -> str:
     from ..uploads import format_size
     return format_size(n)

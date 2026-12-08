@@ -34,6 +34,14 @@ fedibbs users can also follow and post in communities hosted on those servers.
 - Edit history: when a thread or reply is edited (here, or on its home server), the version it
   replaces is kept. The "edited" marker links to the earlier versions for the author, moderators and
   admins, or for everyone if the admin turns on `edit_history_public`.
+- Bare web addresses in posts become links.
+- Link previews: a card under a post shows the title, description and image of its first outside
+  link (not links in quotes, mentions, or YouTube links, which get a player). The server fetches the
+  page in the background, through the same guard that keeps federation away from private addresses,
+  reading at most 512 KB of it, and keeps a shrunk, re-encoded copy of the image (up to 5 MB
+  fetched), so readers' browsers never contact the linked site. Each address is fetched once and
+  shared by every post linking it; previews refresh after 30 days. Admins can turn them off
+  (Site settings › Posting).
 - Likes on other users' posts; each author's likes received are shown on their profile and under
   their avatar in threads, along with when they joined
 - Unread tracking: threads with posts you haven't read stand out in lists (with a **New** link to the
@@ -258,6 +266,7 @@ fedibbs/
   revisions.py      edit history, saved by ORM events
   ratelimit.py      counting wrong passwords
   filters.py        blocked and held word matching
+  previews.py       link previews: choosing the link, fetching, image thumbnails
   ap/
     signatures.py   HTTP Signatures (sign/verify)
     fetch.py        remote fetching, WebFinger, actor cache, SSRF guard, domain blocks

@@ -126,7 +126,8 @@
 {%- endmacro %}
 
 {% macro post_extras(item) -%}
-  {%- if item.attachment_url %}
+  {%- set pv = item.preview if settings.link_previews and item.preview is defined and item.preview and item.preview.shown else none %}
+  {%- if item.attachment_url and not (pv and item.attachment_url == pv.url) %}
   <div class="attachment">
     {%- if is_inline_image(item.attachment_type) %}
     <a href="{{ item.attachment_url }}" target="_blank" rel="noopener nofollow"><img src="{{ item.attachment_url }}"
@@ -135,6 +136,16 @@
     <a class="file" href="{{ item.attachment_url }}" rel="noopener nofollow">{{ item.attachment_name or item.attachment_url }}</a>
     {%- endif %}
   </div>
+  {%- endif %}
+  {%- if pv %}
+  <a class="link-card{% if pv.image %} has-image{% endif %}" href="{{ pv.url }}" target="_blank" rel="nofollow noopener noreferrer">
+    {%- if pv.image %}<img src="/link-previews/{{ pv.id }}/image" alt="" loading="lazy">{% endif %}
+    <span class="link-card-text">
+      <span class="link-card-site">{{ pv.site_name or (pv.url|hostname) }}</span>
+      <span class="link-card-title">{{ pv.title }}</span>
+      {%- if pv.description %}<span class="link-card-desc">{{ pv.description }}</span>{% endif %}
+    </span>
+  </a>
   {%- endif %}
   {%- set yt = item.content_html|youtube %}
   {%- if yt %}

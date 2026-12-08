@@ -136,6 +136,31 @@ class Avatar(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class LinkPreview(Base):
+    """What a linked page looks like: fetched once per URL and shared by every post that links it.
+
+    `status`: pending (not fetched yet), ok, or failed (nothing worth showing). The image is a small
+    re-encoded copy, served from this server so readers don't contact the linked site.
+    """
+
+    __tablename__ = "link_previews"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    url: Mapped[str] = mapped_column(String(2048), unique=True)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    title: Mapped[str | None] = mapped_column(String(300))
+    description: Mapped[str | None] = mapped_column(String(500))
+    site_name: Mapped[str | None] = mapped_column(String(100))
+    image: Mapped[bytes | None] = mapped_column(LargeBinary)
+    image_type: Mapped[str | None] = mapped_column(String(32))
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    @property
+    def shown(self) -> bool:
+        return self.status == "ok" and bool(self.title)
+
+
 class Category(Base):
     """A heading on the front page that groups this server's subforums. Not federated."""
 
@@ -249,9 +274,11 @@ class Thread(Base):
     last_activity_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     # Remote threads: when we last pulled in comments made before we saw the thread.
     replies_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+    preview_id: Mapped[int | None] = mapped_column(ForeignKey("link_previews.id", ondelete="SET NULL"))
 
     subforum: Mapped[Subforum] = relationship()
     author: Mapped[User] = relationship()
+    preview: Mapped[LinkPreview | None] = relationship()
 
 
 class Post(Base):
@@ -279,10 +306,12 @@ class Post(Base):
     held: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+    preview_id: Mapped[int | None] = mapped_column(ForeignKey("link_previews.id", ondelete="SET NULL"))
 
     thread: Mapped[Thread] = relationship()
     author: Mapped[User] = relationship()
     parent: Mapped["Post | None"] = relationship(remote_side=[id])
+    preview: Mapped[LinkPreview | None] = relationship()
 
 
 class ThreadRead(Base):

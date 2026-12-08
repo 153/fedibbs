@@ -74,6 +74,7 @@ def render(source: str, fmt: str | None = DEFAULT_FORMAT, mention_lookup: Mentio
         out = sanitize_html(render_bbcode_unsafe(source))
     else:
         out = render_markdown(source)
+    out = autolink(out)
     return link_mentions(out, mention_lookup) if mention_lookup else out
 
 
@@ -321,6 +322,50 @@ def link_mentions(html_text: str, lookup: MentionLookup) -> str:
                     return m.group(0)
                 return f'<a href="{html.escape(href)}" class="mention">@{m.group(1)}</a>'
             out.append(MENTION_RE.sub(repl, part))
+    return "".join(out)
+
+
+# Bare http(s) addresses in text. Runs on rendered (escaped) HTML, so the match is already
+# safe to put in an attribute: quotes and angle brackets end it.
+_BARE_URL_RE = re.compile(r"(?<![\w/=\"'])https?://[^\s<>\"']+", re.I)
+_TRAILING = ".,;:!?'*_~"
+
+
+def _trim_url(url: str) -> tuple[str, str]:
+    """Split trailing punctuation off a URL found in text: "(see https://x.org/a)." keeps "https://x.org/a"."""
+    tail = ""
+    while url:
+        last = url[-1]
+        if last in _TRAILING or (last == ")" and url.count("(") < url.count(")")):
+            url, tail = url[:-1], last + tail
+        elif url.endswith(("&amp;", "&gt;", "&lt;", "&quot;")):
+            cut = url.rindex("&")
+            url, tail = url[:cut], url[cut:] + tail
+        else:
+            break
+    return url, tail
+
+
+def autolink(html_text: str) -> str:
+    """Turn bare http(s) addresses in text (not inside links or code) into links."""
+    if "://" not in html_text:
+        return html_text
+    out, skip = [], 0
+    for part in _SPLIT_TAGS_RE.split(html_text):
+        if part.startswith("<"):
+            m = _SKIP_TAG_RE.match(part)
+            if m:
+                skip = max(0, skip - 1) if m.group(1) else skip + 1
+            out.append(part)
+        elif skip or "://" not in part:
+            out.append(part)
+        else:
+            def repl(m):
+                url, tail = _trim_url(m.group(0))
+                if len(url) <= len("https://"):
+                    return m.group(0)
+                return f'<a href="{url}" rel="nofollow noopener noreferrer">{url}</a>{tail}'
+            out.append(_BARE_URL_RE.sub(repl, part))
     return "".join(out)
 
 

@@ -148,6 +148,10 @@ OPTIONS: list[Option] = [
     Option("edit_history_public", "edit_history_public", "bool", False, "Anyone can see edit history",
            "Off: earlier versions of an edited post are shown only to its author, moderators and admins.",
            group="Posting", live=True),
+    Option("link_previews", "link_previews", "bool", True, "Link previews",
+           "Show a card with the title, description and image of the first link in a post. The server fetches "
+           "the page (and shrinks and keeps a copy of its image), so readers' browsers never contact the "
+           "linked site.", group="Posting", live=True),
     # -- moderation --
     Option("blocked_words", "blocked_words", "words", [], "Blocked words",
            "One word or phrase per line. Posts containing one are refused. Matches whole words, ignoring case; "

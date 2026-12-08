@@ -1207,6 +1207,17 @@ def discard_draft(request: Request, key: str = Form(...), next: str = Form("/dra
 # ---- attachments ---------------------------------------------------------------------------
 
 
+@router.get("/link-previews/{preview_id}/image")
+def link_preview_image(preview_id: int, db: Session = Depends(get_db)):
+    from ..models import LinkPreview
+    pv = db.get(LinkPreview, preview_id)
+    if pv is None or not pv.image or pv.image_type not in ("image/jpeg", "image/png"):
+        raise HTTPException(404, "No such image.")
+    return Response(pv.image, media_type=pv.image_type, headers={
+        "Cache-Control": "public, max-age=86400",
+        "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"})
+
+
 @router.get("/uploads/{upload_id}/{name}")
 def upload_file(upload_id: int, name: str, db: Session = Depends(get_db)):
     from ..models import Upload

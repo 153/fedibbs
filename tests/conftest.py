@@ -10,6 +10,7 @@ os.environ["FEDIBBS_BASE_URL"] = "http://testserver"
 os.environ["FEDIBBS_DELIVERY"] = "0"
 os.environ["FEDIBBS_SECRET"] = "test-secret"
 os.environ["FEDIBBS_CAPTCHA"] = "0"  # tests that need it turn it back on
+os.environ["FEDIBBS_LINK_PREVIEWS"] = "0"  # no outside fetches; test_link_previews turns it on
 
 import pytest  # noqa: E402
 
