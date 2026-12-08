@@ -66,9 +66,10 @@
     <div class="content">{{ thread.content_html|safe }}</div>
     {{ post_extras(thread) }}
     {{ signature(thread.author) }}
-    {{ like_bar(thread, 't' ~ thread.id, '/t/' ~ thread.id ~ '/like', likers.get('t' ~ thread.id, []), ('t' ~ thread.id) in liked, user, csrf) }}
-    {% if user %}
+    {% if user or likers.get('t' ~ thread.id) %}
     <div class="post-actions">
+      {{ like_bar(thread, 't' ~ thread.id, '/t/' ~ thread.id ~ '/like', likers.get('t' ~ thread.id, []), ('t' ~ thread.id) in liked, user, csrf) }}
+      {% if user %}
       {% if can_reply and not thread.deleted %}<a class="quote-link" data-quote="op" href="/t/{{ thread.id }}?page={{ page }}&amp;quote=op#reply">Quote</a>{% endif %}
       {% if thread.author_id == user.id and thread.local and not thread.deleted %}<a href="/t/{{ thread.id }}/edit">Edit</a>{% endif %}
       {% if thread.author_id == user.id and not thread.deleted and not is_mod %}
@@ -82,6 +83,7 @@
           <input type="hidden" name="target" value="{{ thread.author.handle }}">
           <button class="link danger">Ban author</button>
         </form>
+      {% endif %}
       {% endif %}
     </div>
     {% endif %}
@@ -113,10 +115,11 @@
       <div class="content">{{ p.content_html|safe }}</div>
       {{ post_extras(p) }}
       {{ signature(p.author) }}
-      {{ like_bar(p, 'p' ~ p.id, '/p/' ~ p.id ~ '/like', likers.get('p' ~ p.id, []), ('p' ~ p.id) in liked, user, csrf) }}
     {% endif %}
-    {% if user and not p.deleted %}
+    {% if not p.deleted and (user or likers.get('p' ~ p.id)) %}
     <div class="post-actions">
+      {{ like_bar(p, 'p' ~ p.id, '/p/' ~ p.id ~ '/like', likers.get('p' ~ p.id, []), ('p' ~ p.id) in liked, user, csrf) }}
+      {% if user %}
       {% if can_reply %}<a href="/t/{{ thread.id }}?page={{ page }}&amp;reply_to={{ p.id }}#reply">Reply</a>
         <a class="quote-link" data-quote="{{ p.id }}" href="/t/{{ thread.id }}?page={{ page }}&amp;quote={{ p.id }}#reply">Quote</a>{% endif %}
       {% if p.author_id == user.id and p.local %}<a href="/p/{{ p.id }}/edit">Edit</a>{% endif %}
@@ -131,6 +134,7 @@
           <input type="hidden" name="target" value="{{ p.author.handle }}">
           <button class="link danger">Ban author</button>
         </form>
+      {% endif %}
       {% endif %}
     </div>
     {% endif %}

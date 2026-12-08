@@ -312,7 +312,8 @@ ul.activity { list-style: none; padding: 0; margin: 0; display: flex; flex-direc
 @media (max-width: 640px) {
   .author-stats { display: flex; gap: 10px; margin: 0; }
 }
-.like-bar { display: flex; gap: 10px; align-items: center; margin-top: 10px; font-size: .85rem; }
+.like-bar { display: inline-flex; gap: 8px; align-items: center; }
+.like-bar form { display: inline-flex; }
 .like-btn { display: inline-flex; align-items: center; gap: 5px; background: none; border: 1px solid var(--line);
   border-radius: 999px; padding: 2px 10px 2px 8px; color: var(--muted); font: inherit; cursor: pointer; }
 .like-btn:hover { border-color: var(--danger); color: var(--danger); }

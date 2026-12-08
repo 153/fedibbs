@@ -43,7 +43,7 @@
   {%- set n = names|length %}
   {%- set can = user and not item.deleted and item.author_id != user.id %}
   {%- if n or can %}
-  <div class="like-bar">
+  <span class="like-bar">
     {%- if can %}
     <form class="inline" method="post" action="{{ action }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -59,7 +59,7 @@
     <span class="like-count" title="Liked by {{ names[:20]|join(', ') }}{% if n > 20 %} and {{ n - 20 }} more{% endif %}">
       {{- n }} like{{ '' if n == 1 else 's' }}</span>
     {%- endif %}
-  </div>
+  </span>
   {%- endif %}
 {%- endmacro %}
 
