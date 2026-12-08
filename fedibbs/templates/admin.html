@@ -4,7 +4,8 @@
 {% block content %}
 <div class="heading-row">
   <h1>Instance administration</h1>
-  <a class="btn small secondary" href="/admin/settings">Site settings</a>
+  <span><a class="btn small secondary" href="/reports">Reports{% if open_reports %} ({{ open_reports }}){% endif %}</a>
+  <a class="btn small secondary" href="/admin/settings">Site settings</a></span>
 </div>
 <div class="cols">
 <section class="primary">

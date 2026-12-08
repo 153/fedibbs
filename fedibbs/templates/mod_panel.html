@@ -4,6 +4,7 @@
 {% block content %}
 <div class="crumbs"><a href="/">Home</a> › <a href="{{ sf_path(sf) }}">{{ sf.title }}</a> › Moderation</div>
 <h1>Moderation: {{ sf.title }}</h1>
+<p><a href="/reports?f={{ sf.name }}">Reports{% if open_reports_here %} ({{ open_reports_here }} open){% endif %}</a></p>
 
 <div class="cols">
 <section class="primary">

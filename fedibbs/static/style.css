@@ -323,3 +323,14 @@ ul.activity { list-style: none; padding: 0; margin: 0; display: flex; flex-direc
 .like-btn.liked { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
 .like-btn.liked .icon { fill: currentColor; }
 .like-count { color: var(--muted); cursor: default; }
+
+/* ---- reports ---- */
+.tabs { display: flex; gap: 4px; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+.tabs a { padding: 6px 12px; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0;
+  color: var(--muted); margin-bottom: -1px; }
+.tabs a[aria-current="page"] { color: var(--text); background: var(--panel); border-color: var(--line); }
+.report .report-reason { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--danger); white-space: pre-wrap; }
+.report .excerpt { font-size: .92rem; margin: 6px 0; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.report-actions .small-input { width: 280px; max-width: 100%; }
+.post-actions a.report-link { color: var(--muted); }

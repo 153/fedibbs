@@ -19,6 +19,7 @@
       {% if user %}
         <a href="/new-subforum">New subforum</a>
         {% if user.is_admin %}<a href="/admin">Admin</a>{% endif %}
+        {% if open_reports %}<a class="reports-link" href="/reports" title="Reports waiting for a moderator">Reports ({{ open_reports }})</a>{% endif %}
         {% if draft_count %}<a href="/drafts" title="Saved drafts">Drafts ({{ draft_count }})</a>{% endif %}
         {% set n_msg = unread_messages %}{% set n_notif = unread_notifications %}
         <a class="icon-link{% if n_msg %} has-unread{% endif %}" href="/messages"

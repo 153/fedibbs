@@ -36,6 +36,8 @@ fedibbs users can also follow and post in communities hosted on those servers.
   - Follow / Accept / Undo
   - Create / Update / Delete
   - Like / Undo(Like), sent to the subforum like Lemmy's votes
+  - Flag (reports): sent to a remote subforum like Lemmy does; received from Lemmy (about posts in
+    our subforums) and Mastodon (about posts here or about local accounts)
   - Announce relay
   - Backfill of a remote subforum's outbox when you follow it
   - Backfill of a remote thread's earlier comments when someone opens it, from its `replies`
@@ -50,6 +52,11 @@ fedibbs users can also follow and post in communities hosted on those servers.
   - Instance admins: suspend users, block whole domains (federation stops in both directions),
     grant admin, inspect and retry failed deliveries
   - Public moderation log at `/modlog`
+  - Reports: anyone logged in can report a post (with a reason). Moderators get a **Reports** count
+    in the header and a queue at `/reports` (their own subforums; admins see everything, including
+    reports about accounts from other servers) where they can delete the post, mark the report
+    resolved, or dismiss it. Deleting reported content any other way resolves its reports too.
+    Reports stay private: they're not in the public moderation log.
 - Safety: CSRF tokens, scrypt password hashes, a strict CSP, SSRF protection on remote fetches,
   inbox size limits, origin checks on fetched objects, activity de-duplication
 
@@ -197,6 +204,7 @@ fedibbs/
   migrations/       Alembic migrations (versions/0001_baseline.py, 0002_…, …)
   services.py       domain logic + permission checks (used by the web UI)
   content.py        Markdown rendering, HTML sanitizing
+  ratelimit.py      counting wrong passwords
   ap/
     signatures.py   HTTP Signatures (sign/verify)
     fetch.py        remote fetching, WebFinger, actor cache, SSRF guard, domain blocks
@@ -220,6 +228,7 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
   likes this server has seen, so a remote user's total can be lower here than on their home server.
 - No full-text search beyond titles. Attachments are stored in the database, which suits
   small files (the default limit is 2 MB).
+- Report outcomes aren't federated: a moderator elsewhere resolving your Flag doesn't update it here.
 - Private messages only work between users on the same server (they are not federated yet).
 - Signatures are published as a `signature` property (HTML, namespace `https://github.com/153/fedibbs/ns#`)
   on the user's actor, so other fedibbs servers show them. Lemmy, Mastodon and others ignore it.

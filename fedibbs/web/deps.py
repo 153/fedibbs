@@ -154,14 +154,15 @@ templates.env.filters["iso"] = when_other
 
 
 def render(request: Request, name: str, user: User | None, status_code: int = 200, **ctx):
-    unread = unread_messages = drafts = 0
+    unread = unread_messages = drafts = open_reports = 0
     if user is not None:
         from ..db import SessionLocal
-        from ..services import draft_count, unread_count, unread_message_count
+        from ..services import draft_count, open_report_count, unread_count, unread_message_count
         with SessionLocal() as db:
             unread = unread_count(db, user)
             unread_messages = unread_message_count(db, user)
             drafts = draft_count(db, user)
+            open_reports = open_report_count(db, user)
     ctx.update(
         user=user,
         csrf=csrf_token(request),
@@ -169,6 +170,7 @@ def render(request: Request, name: str, user: User | None, status_code: int = 20
         unread_notifications=unread,
         unread_messages=unread_messages,
         draft_count=drafts,
+        open_reports=open_reports,
     )
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
 

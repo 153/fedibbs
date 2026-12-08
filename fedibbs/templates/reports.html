@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "macros.html" import author_link, sf_link, pager %}
+{% block title %}Reports · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="heading-row">
+  <h1>Reports{% if sf %}: {{ sf.title or sf.name }}{% endif %}</h1>
+</div>
+{% set base = '/reports?status=' ~ status ~ ('&f=' ~ sf.name if sf else '') %}
+<nav class="tabs">
+  <a href="/reports{{ '?f=' ~ sf.name if sf else '' }}"{% if status == 'open' %} aria-current="page"{% endif %}>Open</a>
+  <a href="/reports?status=closed{{ '&f=' ~ sf.name if sf else '' }}"{% if status == 'closed' %} aria-current="page"{% endif %}>Handled</a>
+  {% if sf %}<a href="/reports{{ '?status=closed' if status == 'closed' else '' }}">All subforums</a>{% endif %}
+</nav>
+{% if not reports %}
+  <p class="empty">{{ 'No open reports.' if status == 'open' else 'No handled reports yet.' }}</p>
+{% endif %}
+{% for r in reports %}
+<article class="card report" id="r{{ r.id }}">
+  <div class="meta">
+    {% if r.item %}
+      {% if r.post %}Reply{% else %}Opening post{% endif %} by {{ author_link(r.target_user) if r.target_user else 'someone' }}
+      in <a href="/t/{{ r.thread.id }}">{{ r.thread.title }}</a>{% if r.subforum %} ({{ sf_link(r.subforum) }}){% endif %}
+    {% elif r.target_user %}
+      Account {{ author_link(r.target_user) }}
+    {% endif %}
+    · reported {{ r.created_at|timeago }} by
+    {% if r.reporter %}{{ author_link(r.reporter) }}{% else %}someone{% endif %}
+    {%- if r.origin_domain %} (via {{ r.origin_domain }}){% endif %}
+  </div>
+  <blockquote class="report-reason">{{ r.reason or '(no reason given)' }}</blockquote>
+  {% if r.item %}
+    <div class="content excerpt{% if r.item.deleted %} muted{% endif %}">
+      {% if r.item.deleted %}<span class="tag danger">Deleted</span> {% endif %}{{ r.item.content_html|excerpt(400) }}
+      <a href="{{ '/p/' ~ r.post.id if r.post else '/t/' ~ r.thread.id }}">View</a>
+    </div>
+  {% endif %}
+  {% if r.sent_to %}<p class="hint">Sent to the moderators on {{ r.sent_to }}, who decide what happens to it there.</p>{% endif %}
+  {% if r.status == 'open' %}
+  <div class="report-actions">
+    {% if r.id in can_delete %}
+    <form class="inline" method="post" action="/reports/{{ r.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="delete">
+      <input name="reason" placeholder="Reason (goes in the moderation log)" class="small-input">
+      <button class="btn small danger">Delete post</button>
+    </form>
+    {% endif %}
+    <form class="inline" method="post" action="/reports/{{ r.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="resolve">
+      <button class="btn small secondary" title="Dealt with in another way (e.g. a ban or a warning)">Mark resolved</button>
+    </form>
+    <form class="inline" method="post" action="/reports/{{ r.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="dismiss">
+      <button class="link" title="Nothing needs doing">Dismiss</button>
+    </form>
+  </div>
+  {% else %}
+  <div class="meta">
+    <span class="tag{% if r.status == 'dismissed' %} muted{% endif %}">{{ r.status|capitalize }}</span>
+    {% if r.handled_by %}by {{ author_link(r.handled_by) }}{% endif %} {{ r.handled_at|timeago }}
+    <form class="inline" method="post" action="/reports/{{ r.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="reopen">
+      <button class="link">Reopen</button>
+    </form>
+  </div>
+  {% endif %}
+</article>
+{% endfor %}
+{{ pager(page, pages, base) }}
+{% endblock %}

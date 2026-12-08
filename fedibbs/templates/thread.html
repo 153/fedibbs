@@ -80,6 +80,7 @@
           <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button>
         </form>
       {% endif %}
+      {% if thread.author_id != user.id and not thread.deleted %}<a class="report-link" href="/t/{{ thread.id }}/report">Report</a>{% endif %}
       {% if is_mod and sf.local and thread.author_id != user.id %}
         <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
           <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -131,6 +132,7 @@
           <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button>
         </form>
       {% endif %}
+      {% if p.author_id != user.id %}<a class="report-link" href="/p/{{ p.id }}/report">Report</a>{% endif %}
       {% if is_mod and sf.local and p.author_id != user.id %}
         <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
           <input type="hidden" name="csrf" value="{{ csrf }}">

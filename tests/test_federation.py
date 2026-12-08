@@ -184,6 +184,14 @@ def test_two_instances_federate(instances):
     wait_for(lambda: thread_link(alice.get("/f/general").text, "Bob's topic"), what="remote thread on A")
     a_bob_thread = thread_link(alice.get("/f/general").text, "Bob's topic")
 
+    # 4b. Bob reports Alice's thread: a Flag goes to the subforum on A, whose moderators see it.
+    r = bob.post(f"{b_thread}/report", data={"reason": "Testing reports across servers", "csrf": btok})
+    assert r.status_code == 303
+    assert f"sent to the moderators on {a.domain}" in bob.get(r.headers["location"]).text
+    assert f"Sent to the moderators on {a.domain}" in bob.get("/reports").text   # B's admin sees it too
+    wait_for(lambda: "Testing reports across servers" in alice.get("/reports").text, what="Flag on A")
+    assert f"via {b.domain}" in alice.get("/reports").text and "Reports (1)" in alice.get("/").text
+
     # 5. Moderation federates: lock, pin, delete, ban.
     alice.post(f"{a_thread}/lock", data={"lock": "true", "csrf": atok})
     wait_for(lambda: "This thread is locked" in bob.get(b_thread).text, what="Lock on B")

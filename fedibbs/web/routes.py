@@ -25,6 +25,7 @@ from ..models import (
     Notification,
     ModLogEntry,
     Post,
+    Report,
     Subforum,
     SubforumBan,
     SubforumModerator,
@@ -438,7 +439,9 @@ def mod_panel(request: Request, handle: str, db: Session = Depends(get_db), user
                       .order_by(SubforumBan.created_at.desc())).all()
     log = db.scalars(select(ModLogEntry).where(ModLogEntry.subforum_id == sf.id)
                      .order_by(ModLogEntry.created_at.desc()).limit(50)).all()
-    return render(request, "mod_panel.html", user, sf=sf, mods=mods, bans=bans, log=log)
+    open_here = db.scalar(select(func.count()).select_from(Report)
+                          .where(Report.subforum_id == sf.id, Report.status == "open"))
+    return render(request, "mod_panel.html", user, sf=sf, mods=mods, bans=bans, log=log, open_reports_here=open_here)
 
 
 def _resolve_target_user(db: Session, handle: str) -> User:
@@ -1073,6 +1076,94 @@ def formatting_help(request: Request, user: User | None = Depends(current_user))
                               for lbl, src in BBCODE_EXAMPLES]),
     ]
     return render(request, "formatting_help.html", user, sections=sections)
+
+
+# ---- reports --------------------------------------------------------------------------------
+
+
+def _item_path(item) -> str:
+    return f"/t/{item.id}" if isinstance(item, Thread) else f"/p/{item.id}"
+
+
+def _report_form(request: Request, user: User, item, reason: str = "", status_code: int = 200):
+    thread = item if isinstance(item, Thread) else item.thread
+    if item.deleted or thread.deleted:
+        raise HTTPException(404, "That post was deleted.")
+    return render(request, "report.html", user, item=item, thread=thread, sf=thread.subforum,
+                  item_path=_item_path(item), reason=reason, max_reason=services.MAX_REPORT_REASON,
+                  status_code=status_code)
+
+
+def _submit_report(request: Request, user: User, item, reason: str, db: Session):
+    try:
+        report, is_new = services.report_content(db, user, item, reason)
+    except ServiceError as e:
+        flash(request, e.message, "error")
+        return _report_form(request, user, item, reason, status_code=e.status)
+    if not is_new:
+        flash(request, "You'd already reported this; your reason was updated.")
+    elif report.sent_to:
+        flash(request, f"Thanks. Your report was sent to the moderators on {report.sent_to}.")
+    else:
+        flash(request, "Thanks. The moderators will take a look.")
+    return redirect(_item_path(item))
+
+
+@router.get("/t/{thread_id}/report")
+def report_thread_form(request: Request, thread_id: int, db: Session = Depends(get_db),
+                       user: User = Depends(require_user)):
+    return _report_form(request, user, get_thread_or_404(db, thread_id))
+
+
+@router.post("/t/{thread_id}/report", dependencies=[Depends(verify_csrf)])
+def report_thread(request: Request, thread_id: int, reason: str = Form(""), db: Session = Depends(get_db),
+                  user: User = Depends(require_user)):
+    return _submit_report(request, user, get_thread_or_404(db, thread_id), reason, db)
+
+
+@router.get("/p/{post_id}/report")
+def report_post_form(request: Request, post_id: int, db: Session = Depends(get_db),
+                     user: User = Depends(require_user)):
+    return _report_form(request, user, get_post_or_404(db, post_id))
+
+
+@router.post("/p/{post_id}/report", dependencies=[Depends(verify_csrf)])
+def report_post(request: Request, post_id: int, reason: str = Form(""), db: Session = Depends(get_db),
+                user: User = Depends(require_user)):
+    return _submit_report(request, user, get_post_or_404(db, post_id), reason, db)
+
+
+REPORTS_PER_PAGE = 30
+
+
+@router.get("/reports")
+def reports_page(request: Request, status: str = "open", f: str = "", page: int = 1,
+                 db: Session = Depends(get_db), user: User = Depends(require_user)):
+    if not services.can_review_reports(db, user):
+        raise HTTPException(403, "Moderators only.")
+    status = "closed" if status == "closed" else "open"
+    sf = get_subforum_or_404(db, f) if f else None
+    _, total = services.list_reports(db, user, status, sf, 0, 0)
+    pages = _pages(total, REPORTS_PER_PAGE)
+    page = min(max(1, page), pages)
+    reports, _ = services.list_reports(db, user, status, sf, (page - 1) * REPORTS_PER_PAGE, REPORTS_PER_PAGE)
+    can_delete = {r.id for r in reports if r.item is not None and r.subforum is not None and r.subforum.local
+                  and not r.item.deleted}
+    return render(request, "reports.html", user, reports=reports, status=status, sf=sf, page=page, pages=pages,
+                  total=total, can_delete=can_delete)
+
+
+@router.post("/reports/{report_id}", dependencies=[Depends(verify_csrf)])
+def report_action(request: Request, report_id: int, action: str = Form(...), reason: str = Form(""),
+                  db: Session = Depends(get_db), user: User = Depends(require_user)):
+    report = db.get(Report, report_id)
+    if report is None:
+        raise HTTPException(404, "No such report.")
+    if _try(request, services.handle_report, db, user, report, action, reason):
+        flash(request, {"delete": "Deleted the post and resolved the report.", "resolve": "Report resolved.",
+                        "dismiss": "Report dismissed.", "reopen": "Report reopened."}[action])
+    back = request.headers.get("referer") or "/reports"
+    return redirect(back if back.startswith(settings.base_url) or back.startswith("/") else "/reports")
 
 
 # ---- password reset links ------------------------------------------------------------------

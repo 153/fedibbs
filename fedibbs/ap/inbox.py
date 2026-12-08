@@ -25,6 +25,7 @@ from ..db import SessionLocal
 from ..models import (
     Like,
     Post,
+    Report,
     SeenActivity,
     Subforum,
     SubforumBan,
@@ -328,6 +329,7 @@ def handle(db: Session, activity: dict, signer: User | Subforum) -> None:
         "Update": _on_update,
         "Delete": _on_delete,
         "Like": _on_like,
+        "Flag": _on_flag,
     }.get(kind)
     if handler is None:
         log.debug("ignoring %s from %s", kind, actor_id)
@@ -335,6 +337,58 @@ def handle(db: Session, activity: dict, signer: User | Subforum) -> None:
         return
     handler(db, activity, signer)
     db.commit()
+
+
+# ---- reports -------------------------------------------------------------------------------
+
+MAX_FLAG_OBJECTS = 20
+
+
+def _on_flag(db: Session, act: dict, actor: User | Subforum) -> None:
+    """Another server reporting something here.
+
+    - Lemmy: a user Flags a post or comment, sent to the subforum. Kept if the subforum is ours.
+    - Mastodon: the server's instance actor Flags an account, often with some of its posts.
+      Posts in our subforums become reports for their moderators; otherwise the account,
+      if it's ours, becomes a report for the admins.
+    Reports about content elsewhere are ignored: moderating it is up to its own server.
+    """
+    from ..content import html_to_text
+    if not isinstance(actor, User):
+        return
+    flag_id = act.get("id") if isinstance(act.get("id"), str) else None
+    if flag_id and db.scalar(select(Report.id).where(Report.ap_id == flag_id)) is not None:
+        return
+    reason = act.get("content") or act.get("summary") or ""
+    reason = html_to_text(reason if isinstance(reason, str) else "")[: services.MAX_REPORT_REASON].strip()
+    origin = host_of(actor.ap_id)
+    items, accounts = [], []
+    for ref in as_list(act.get("object"))[:MAX_FLAG_OBJECTS]:
+        ref_id = id_of(ref)
+        item = _find_content(db, ref_id)
+        if item is not None:
+            if _subforum_of(item).local and not item.deleted:
+                items.append(item)
+            continue
+        target = find_actor(db, ref_id) if ref_id else None
+        if isinstance(target, User) and target.local:
+            accounts.append(target)
+    rows = []
+    for item in items:
+        thread = item if isinstance(item, Thread) else item.thread
+        rows.append(Report(thread_id=thread.id, post_id=item.id if isinstance(item, Post) else None,
+                           target_user_id=item.author_id, subforum_id=thread.subforum_id))
+    if not rows:
+        rows = [Report(target_user_id=u.id) for u in accounts[:1]]
+    for n, report in enumerate(rows):
+        report.reporter_id = actor.id
+        report.reason = reason
+        report.origin_domain = origin
+        if flag_id:
+            report.ap_id = flag_id if n == 0 else f"{flag_id}#{n}"
+        db.add(report)
+    if rows:
+        log.info("report from %s about %d item(s)", origin, len(rows))
 
 
 # ---- follows -------------------------------------------------------------------------------

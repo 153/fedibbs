@@ -18,6 +18,7 @@ from .models import (
     InstanceBlock,
     Like,
     PasswordReset,
+    Report,
     ModLogEntry,
     Post,
     Subforum,
@@ -324,6 +325,7 @@ def delete_thread(db: Session, actor: User, thread: Thread, reason: str = "") ->
     thread.deleted = True
     if not own:
         modlog(db, "delete_thread", thread.ap_id, actor, sf, reason)
+        close_reports_about(db, thread, actor)
     db.commit()
     outbound.deleted(db, sf, thread.ap_id, actor, reason or None)
     db.commit()
@@ -339,9 +341,148 @@ def delete_post(db: Session, actor: User, post: Post, reason: str = "") -> None:
     post.deleted = True
     if not own:
         modlog(db, "delete_post", post.ap_id, actor, sf, reason)
+        close_reports_about(db, post, actor)
     db.commit()
     outbound.deleted(db, sf, post.ap_id, actor, reason or None)
     db.commit()
+
+
+# ---- reports -------------------------------------------------------------------------------
+
+MAX_REPORT_REASON = 1000
+REPORT_STATUSES = ("open", "resolved", "dismissed")
+
+
+def _report_filter(item: Thread | Post):
+    return Report.post_id == item.id if isinstance(item, Post) else (
+        (Report.thread_id == item.id) & Report.post_id.is_(None))
+
+
+def report_content(db: Session, reporter: User, item: Thread | Post, reason: str) -> tuple[Report, bool]:
+    """Report a post to its subforum's moderators. Returns (report, is_new): reporting the same
+    post again while the first report is open updates its reason instead.
+
+    In a remote subforum the report is also sent to that server as a Flag (its moderators
+    decide), and kept here so this server's admins see it too."""
+    from .ap.fetch import host_of
+    if reporter.is_suspended:
+        raise ServiceError("Your account is suspended.", 403)
+    if item.deleted:
+        raise ServiceError("That post was deleted.", 404)
+    if item.author_id == reporter.id:
+        raise ServiceError("You can't report your own post.")
+    reason = _clean_text(reason, MAX_REPORT_REASON, "Reason")
+    thread = _thread_of(item)
+    sf = thread.subforum
+    existing = db.scalar(select(Report).where(_report_filter(item), Report.reporter_id == reporter.id,
+                                              Report.status == "open"))
+    if existing is not None:
+        existing.reason = reason
+        db.commit()
+        return existing, False
+    report = Report(reporter_id=reporter.id, thread_id=thread.id,
+                    post_id=item.id if isinstance(item, Post) else None,
+                    target_user_id=item.author_id, subforum_id=sf.id, reason=reason)
+    if not sf.local:
+        report.ap_id = urls.activity("flag")
+        report.sent_to = host_of(sf.inbox or sf.ap_id)
+    db.add(report)
+    db.flush()
+    if not sf.local:
+        outbound.flagged(db, reporter, item, report.ap_id, reason)
+    db.commit()
+    return report, True
+
+
+def _moderated_subforum_ids(user: User):
+    return select(SubforumModerator.subforum_id).join(Subforum, Subforum.id == SubforumModerator.subforum_id) \
+        .where(SubforumModerator.user_id == user.id, Subforum.local.is_(True))
+
+
+def _visible_reports(user: User):
+    """Reports `user` may see and handle: all of them for admins, their subforums' for moderators."""
+    q = select(Report)
+    if not (user.is_admin and user.local):
+        q = q.where(Report.subforum_id.in_(_moderated_subforum_ids(user)))
+    return q
+
+
+def can_review_reports(db: Session, user: User | None) -> bool:
+    if user is None or user.is_suspended or not user.local:
+        return False
+    return user.is_admin or db.scalar(_moderated_subforum_ids(user).limit(1)) is not None
+
+
+def open_report_count(db: Session, user: User | None) -> int:
+    if not can_review_reports(db, user):
+        return 0
+    q = _visible_reports(user).where(Report.status == "open")
+    return db.scalar(select(func.count()).select_from(q.subquery())) or 0
+
+
+def list_reports(db: Session, user: User, status: str, subforum: Subforum | None = None,
+                 offset: int = 0, limit: int = 50) -> tuple[list[Report], int]:
+    if not can_review_reports(db, user):
+        raise ServiceError("Moderators only.", 403)
+    q = _visible_reports(user)
+    q = q.where(Report.status == "open") if status == "open" else q.where(Report.status != "open")
+    if subforum is not None:
+        q = q.where(Report.subforum_id == subforum.id)
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
+    order = Report.created_at.asc() if status == "open" else Report.handled_at.desc()
+    return db.scalars(q.order_by(order, Report.id).offset(offset).limit(limit)).all(), total
+
+
+def can_handle_report(db: Session, user: User, report: Report) -> bool:
+    if user.is_suspended or not user.local:
+        return False
+    if user.is_admin:
+        return True
+    sf = report.subforum
+    return sf is not None and sf.local and is_moderator(db, user, sf)
+
+
+def handle_report(db: Session, user: User, report: Report, action: str, reason: str = "") -> None:
+    """resolve / dismiss / reopen a report, or delete the reported post (which resolves it)."""
+    if not can_handle_report(db, user, report):
+        raise ServiceError("You can't handle this report.", 403)
+    if action == "delete":
+        item = report.item
+        if item is None:
+            raise ServiceError("This report isn't about a post.")
+        sf = _thread_of(item).subforum
+        if not sf.local:
+            raise ServiceError("That post is in a subforum on another server; its moderators decide.")
+        reason = reason.strip()[:500] or f"Reported: {report.reason[:200]}"
+        if isinstance(item, Thread):
+            delete_thread(db, user, item, reason)
+        else:
+            delete_post(db, user, item, reason)
+        _close(report, user, "resolved")   # in case it was already deleted
+        db.commit()
+        return
+    if action in ("resolve", "dismiss"):
+        _close(report, user, "resolved" if action == "resolve" else "dismissed")
+    elif action == "reopen":
+        report.status, report.handled_by_id, report.handled_at = "open", None, None
+    else:
+        raise ServiceError("Unknown action.")
+    db.commit()
+
+
+def _close(report: Report, user: User | None, status: str) -> None:
+    if report.status == "open":
+        report.status = status
+        report.handled_by_id = user.id if user else None
+        report.handled_at = utcnow()
+
+
+def close_reports_about(db: Session, item: Thread | Post, actor: User) -> None:
+    """A moderator deleted `item`: its open reports (and, for a thread, its replies' reports) are resolved."""
+    q = select(Report).where(Report.status == "open")
+    q = q.where(Report.thread_id == item.id) if isinstance(item, Thread) else q.where(_report_filter(item))
+    for report in db.scalars(q).all():
+        _close(report, actor, "resolved")
 
 
 # ---- moderation ---------------------------------------------------------------------

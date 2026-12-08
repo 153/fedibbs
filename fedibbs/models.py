@@ -339,6 +339,45 @@ class SubforumBan(Base):
     user: Mapped[User] = relationship()
 
 
+class Report(Base):
+    """Someone telling moderators about a post or an account.
+
+    - About a thread's opening post (`thread_id`) or a reply (`post_id`); `target_user_id` is its author.
+      `subforum_id` is where it was posted: that subforum's moderators handle it if it's local.
+    - About an account alone (only from other servers' Flags): `target_user_id` set, no content; admins handle it.
+    `reporter_id` is None when another server reported anonymously (as Mastodon does).
+    """
+
+    __tablename__ = "reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reporter_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    thread_id: Mapped[int | None] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
+    post_id: Mapped[int | None] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True)
+    target_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    subforum_id: Mapped[int | None] = mapped_column(ForeignKey("subforums.id", ondelete="CASCADE"), index=True)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)  # open | resolved | dismissed
+    # Incoming: the Flag's id. Outgoing (a local user reporting content in a remote subforum): the Flag we sent.
+    ap_id: Mapped[str | None] = mapped_column(String(2048), unique=True)
+    origin_domain: Mapped[str | None] = mapped_column(String(255))  # the server an incoming Flag came from
+    sent_to: Mapped[str | None] = mapped_column(String(255))        # the server an outgoing Flag went to
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    handled_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    handled_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    reporter: Mapped[User | None] = relationship(foreign_keys=[reporter_id])
+    target_user: Mapped[User | None] = relationship(foreign_keys=[target_user_id])
+    handled_by: Mapped[User | None] = relationship(foreign_keys=[handled_by_id])
+    thread: Mapped["Thread | None"] = relationship(foreign_keys=[thread_id])
+    post: Mapped["Post | None"] = relationship(foreign_keys=[post_id])
+    subforum: Mapped["Subforum | None"] = relationship(foreign_keys=[subforum_id])
+
+    @property
+    def item(self):
+        return self.post or self.thread
+
+
 class InstanceBlock(Base):
     __tablename__ = "instance_blocks"
 

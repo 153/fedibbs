@@ -199,6 +199,27 @@ def moderator_changed(db: Session, sf: Subforum, target: User, actor: User, adde
     publish(db, sf, act, actor)
 
 
+# ---- reports -----------------------------------------------------------------------
+
+
+def flagged(db: Session, reporter: User, item: Thread | Post, flag_id: str, reason: str) -> None:
+    """A local user reporting content in a remote subforum: a Flag to that Group, as Lemmy sends it."""
+    sf = item.subforum if isinstance(item, Thread) else item.thread.subforum
+    act = {
+        "@context": CONTEXT,
+        "type": "Flag",
+        "id": flag_id,
+        "actor": reporter.ap_id,
+        "to": [sf.ap_id],
+        "object": item.ap_id,
+        "summary": reason,
+        "content": reason,
+        "audience": sf.ap_id,
+    }
+    enqueue(db, act, reporter, [sf.inbox or sf.delivery_inbox or ""])
+    worker.wake()
+
+
 # ---- follows ----------------------------------------------------------------------
 
 

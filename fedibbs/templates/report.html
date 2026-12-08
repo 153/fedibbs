@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "macros.html" import author_link, sf_link %}
+{% block title %}Report a post · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/">Home</a> › {{ sf_link(sf) }} › <a href="/t/{{ thread.id }}">{{ thread.title }}</a></div>
+<section class="narrow card">
+  <h1>Report a post</h1>
+  <p>By {{ author_link(item.author) }}:</p>
+  <blockquote class="quote">{{ item.content_html|excerpt(300) }}</blockquote>
+  <form method="post" action="{{ item_path }}/report">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>What's wrong with it?
+      <textarea name="reason" rows="4" required maxlength="{{ max_reason }}"
+                placeholder="e.g. spam, harassment, breaks the subforum's rules">{{ reason }}</textarea></label>
+    {% if sf.local %}
+    <p class="hint">Only the moderators of {{ sf.title or sf.name }} and this server's admins see reports.
+      The person you report isn't told who reported them.</p>
+    {% else %}
+    <p class="hint">This subforum is on {{ sf.domain }}, so your report is sent to its moderators there
+      (they see your username), and to this server's admins.</p>
+    {% endif %}
+    <button class="btn danger">Send report</button>
+    <a href="{{ item_path }}">Cancel</a>
+  </form>
+</section>
+{% endblock %}
