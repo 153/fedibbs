@@ -523,9 +523,35 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
                              f"/t/{thread.id}?page={page}#reply")
         if ctx["draft_loaded"]:
             quote_text, fmt = ctx["draft"].body, ctx["draft"].format or fmt
+    on_page = [thread] if page == 1 else []
+    likers, liked = services.like_summary(db, user, on_page, posts)
+    authors = [thread.author_id, *(p.author_id for p in posts)]
     return render(request, "thread.html", user, thread=thread, sf=sf, posts=posts, page=page, pages=pages,
                   is_mod=is_mod, can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
-                  subscribed=services.is_subscribed(db, user, thread), **ctx)
+                  subscribed=services.is_subscribed(db, user, thread), likers=likers, liked=liked,
+                  likes_received=services.likes_received(db, authors), **ctx)
+
+
+def _like_route(request: Request, item, on: bool, db: Session, user: User, back: str):
+    if on:
+        _try(request, services.like, db, user, item)
+    else:
+        services.unlike(db, user, item)
+    return redirect(back)
+
+
+@router.post("/t/{thread_id}/like", dependencies=[Depends(verify_csrf)])
+def like_thread(request: Request, thread_id: int, on: bool = Form(True), db: Session = Depends(get_db),
+                user: User = Depends(require_user)):
+    thread = get_thread_or_404(db, thread_id)
+    return _like_route(request, thread, on, db, user, f"/t/{thread.id}#op")
+
+
+@router.post("/p/{post_id}/like", dependencies=[Depends(verify_csrf)])
+def like_post(request: Request, post_id: int, on: bool = Form(True), db: Session = Depends(get_db),
+              user: User = Depends(require_user)):
+    post = get_post_or_404(db, post_id)
+    return _like_route(request, post, on, db, user, f"/p/{post.id}")
 
 
 @router.get("/t/{thread_id}/quote")
@@ -722,7 +748,8 @@ def user_page(request: Request, handle: str, page: int = 1, db: Session = Depend
         except ServiceError:
             pass
     return render(request, "user.html", user, profile=profile, items=items, total=total, page=page,
-                  pages=pages, thread_count=thread_count, can_message=can_message)
+                  pages=pages, thread_count=thread_count, can_message=can_message,
+                  likes=services.likes_received(db, [profile.id])[profile.id])
 
 
 @router.get("/settings")

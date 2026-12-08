@@ -10,8 +10,9 @@
   <div class="meta">@{{ profile.handle }}
     {% if profile.is_admin and profile.local %}<span class="tag">Admin</span>{% endif %}
     {% if profile.is_suspended %}<span class="tag danger">Suspended</span>{% endif %}
-    · joined {{ profile.created_at|timeago }}
+    {% if profile.joined_at %}· joined <time title="{{ profile.joined_at|iso }}">{{ profile.joined_at|day }}</time>{% endif %}
     · {{ total }} post{{ '' if total == 1 else 's' }} ({{ thread_count }} thread{{ '' if thread_count == 1 else 's' }})
+    · <span class="likes-received">{{ likes }} like{{ '' if likes == 1 else 's' }} received</span>
     {% if not profile.local %} · <a href="{{ profile.url or profile.ap_id }}" rel="nofollow noopener">remote profile</a>{% endif %}
   </div>
   </div>

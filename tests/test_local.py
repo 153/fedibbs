@@ -1245,3 +1245,70 @@ def test_thread_list_shows_last_replier(make_client):
     b.post(f"/p/{last_id}/delete", data={"csrf": tb})
     busy_row = row(a.get("/f/lastby").text, busy)
     assert 'href="/u/replier"' not in busy_row and 'href="/u/starter"' in busy_row.split("stats", 1)[1]
+
+
+def _post_id_with(page: str, text: str) -> int:
+    m = re.search(rf'id="p(\d+)">(?:(?!<article).)*?{re.escape(text)}', page, re.S)
+    assert m, text
+    return int(m.group(1))
+
+
+def _likes_under_avatar(article: str) -> int:
+    return int(re.search(r"<dt>Likes</dt><dd>(\d+)</dd>", article).group(1))
+
+
+def test_likes(make_client):
+    from datetime import datetime, timezone
+
+    a, b, anon = make_client(), make_client(), make_client()
+    ta = register(a, "author")
+    tb = register(b, "fan")
+    a.post("/new-subforum", data={"name": "likes", "title": "Likes", "csrf": ta})
+    tid = _thread_id(a.post("/f/likes/new", data={"title": "Like me", "body": "opening", "csrf": ta}))
+    a.post(f"/t/{tid}/reply", data={"body": "a reply by author", "csrf": ta})
+    b.post(f"/t/{tid}/reply", data={"body": "a reply by fan", "csrf": tb})
+    page = a.get(f"/t/{tid}").text
+    author_reply, fan_reply = _post_id_with(page, "a reply by author"), _post_id_with(page, "a reply by fan")
+
+    # Registration date and a zero like count under every avatar.
+    today = datetime.now(timezone.utc)
+    assert f"<dt>Joined</dt><dd><time" in page and f"{today:%b} {today.day}, {today.year}" in page
+    assert page.count("<dt>Likes</dt><dd>0</dd>") == 3
+
+    # You can like other people's posts, not your own.
+    assert 'action="/p/%d/like"' % fan_reply in page and 'action="/p/%d/like"' % author_reply not in page
+    r = a.post(f"/p/{author_reply}/like", data={"csrf": ta}, follow_redirects=True)
+    assert "can&#39;t like your own posts" in r.text or "can't like your own posts" in r.text
+
+    assert b.post(f"/t/{tid}/like", data={"csrf": tb}).headers["location"] == f"/t/{tid}#op"
+    assert b.post(f"/p/{author_reply}/like", data={"csrf": tb}).headers["location"] == f"/p/{author_reply}"
+    b.post(f"/p/{author_reply}/like", data={"csrf": tb})          # liking twice changes nothing
+    a.post(f"/p/{fan_reply}/like", data={"csrf": ta})
+
+    page = b.get(f"/t/{tid}").text
+    op = page.split('id="op"', 1)[1].split("</article>", 1)[0]
+    assert 'title="Liked by fan">1 like</span>' in op and 'class="like-btn liked"' in op
+    assert _likes_under_avatar(op) == 2                          # the OP and a reply
+    fan_article = page.split(f'id="p{fan_reply}"', 1)[1].split("</article>", 1)[0]
+    assert _likes_under_avatar(fan_article) == 1 and "like-btn" not in fan_article
+    assert "2 likes received" in anon.get("/u/author").text
+    assert "1 like received" in anon.get("/u/fan").text
+
+    # Logged-out visitors see counts but no buttons.
+    page = anon.get(f"/t/{tid}").text
+    assert "like-btn" not in page and page.count('class="like-count"') == 3
+
+    # Unliking, and likes on deleted posts don't count.
+    b.post(f"/t/{tid}/like", data={"on": "false", "csrf": tb})
+    assert "1 like received" in anon.get("/u/author").text
+    a.post(f"/p/{author_reply}/delete", data={"csrf": ta})
+    assert "0 likes received" in anon.get("/u/author").text
+    r = b.post(f"/p/{author_reply}/like", data={"on": "true", "csrf": tb}, follow_redirects=True)
+    assert "That post was deleted" in r.text
+
+
+def test_remote_actor_joined_date():
+    from fedibbs.ap.fetch import _published
+    assert _published("2023-04-05T06:07:08Z").isoformat() == "2023-04-05T06:07:08"
+    assert _published("2023-04-05T08:07:08+02:00").isoformat() == "2023-04-05T06:07:08"
+    assert _published("2999-01-01T00:00:00Z") is None and _published("soon") is None and _published(5) is None

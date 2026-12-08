@@ -23,6 +23,7 @@ from .. import services, urls
 from ..content import excerpt, sanitize_html
 from ..db import SessionLocal
 from ..models import (
+    Like,
     Post,
     SeenActivity,
     Subforum,
@@ -322,6 +323,7 @@ def handle(db: Session, activity: dict, signer: User | Subforum) -> None:
         "Create": _on_create,
         "Update": _on_update,
         "Delete": _on_delete,
+        "Like": _on_like,
     }.get(kind)
     if handler is None:
         log.debug("ignoring %s from %s", kind, actor_id)
@@ -376,6 +378,13 @@ def _on_undo(db: Session, act: dict, actor: User | Subforum) -> None:
             q = q.where(Subscription.follow_ap_id == inner_id)
         for sub in db.scalars(q).all():
             db.delete(sub)
+        return
+    if isinstance(inner, dict) and inner.get("type") == "Like" or (
+        isinstance(inner, str) and db.scalar(select(Like.id).where(Like.ap_id == inner, Like.user_id == actor.id))
+    ):
+        item = _apply_like(db, actor, inner, on=False)
+        if item is not None and _subforum_of(item).local:
+            outbound.announce(db, _subforum_of(item), act)
         return
     if isinstance(inner, dict) and inner.get("type") == "Delete":
         item = _find_content(db, id_of(inner.get("object")))
@@ -490,6 +499,51 @@ def _on_delete(db: Session, act: dict, actor: User | Subforum) -> None:
         outbound.announce(db, sf, act)
 
 
+# ---- likes -------------------------------------------------------------------------------------
+
+
+def _apply_like(db: Session, user: User, like, on: bool, group: Subforum | None = None) -> Thread | Post | None:
+    """Record (or, with on=False, remove) `user`'s Like. `like` is the Like activity or, for
+    an Undo, possibly just its id. Returns the liked item if anything changed."""
+    like_id = id_of(like)
+    if isinstance(like, dict):
+        if id_of(like.get("actor")) not in (None, user.ap_id):
+            return None
+        item = _find_content(db, id_of(like.get("object")))
+    else:
+        row = db.scalar(select(Like).where(Like.ap_id == like_id, Like.user_id == user.id)) if like_id else None
+        item = None if row is None else (db.get(Thread, row.thread_id) if row.thread_id else db.get(Post, row.post_id))
+    if item is None:
+        return None
+    sf = _subforum_of(item)
+    if group is not None and sf.id != group.id:
+        return None
+    if on:
+        if item.deleted or item.author_id == user.id or services.is_banned(db, user, sf):
+            return None
+        return item if services.record_like(db, user, item, ap_id=like_id) is not None else None
+    row = services.find_like(db, user, item)
+    if row is None:
+        return None
+    db.delete(row)
+    db.flush()
+    return item
+
+
+def _on_like(db: Session, act: dict, actor: User | Subforum) -> None:
+    if not isinstance(actor, User):
+        return
+    item = _find_content(db, id_of(act.get("object")))
+    if item is None:
+        return
+    sf = _subforum_of(item)
+    # Direct Likes count for our own subforums and for our users' posts; others arrive via their group.
+    if not (sf.local or item.author.local):
+        return
+    if _apply_like(db, actor, act, on=True) is not None and sf.local:
+        outbound.announce(db, sf, act)
+
+
 # ---- activity relayed by a remote Group -------------------------------------------------
 
 
@@ -545,6 +599,18 @@ def _apply_group_activity(db: Session, inner: dict, group: Subforum) -> None:
             store_object(db, obj, author, group, trusted_group=True)
         except InboxError as e:
             log.info("rejected relayed object from %s: %s", group.ap_id, e)
+        return
+
+    if kind == "Like" or (kind == "Undo" and isinstance(obj, dict) and obj.get("type") == "Like"):
+        liker_id = id_of(inner.get("actor"))
+        if not liker_id or urls.is_local(liker_id):
+            return  # our own users' likes echoed back
+        try:
+            liker = get_user(db, liker_id)
+        except FetchError:
+            return
+        if not liker.is_suspended:
+            _apply_like(db, liker, inner if kind == "Like" else obj, on=kind == "Like", group=group)
         return
 
     if kind in ("Delete", "Undo") and not (kind == "Undo" and not isinstance(obj, dict)):

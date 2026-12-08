@@ -30,6 +30,39 @@
   </li>
 {%- endmacro %}
 
+{% macro author_stats(u, likes) -%}
+  <dl class="author-stats">
+    <div><dt>Likes</dt><dd>{{ likes or 0 }}</dd></div>
+    {%- if u.joined_at %}
+    <div><dt>Joined</dt><dd><time title="{{ u.joined_at|iso }}">{{ u.joined_at|day }}</time></dd></div>
+    {%- endif %}
+  </dl>
+{%- endmacro %}
+
+{% macro like_bar(item, key, action, names, is_liked, user, csrf) -%}
+  {%- set n = names|length %}
+  {%- set can = user and not item.deleted and item.author_id != user.id %}
+  {%- if n or can %}
+  <div class="like-bar">
+    {%- if can %}
+    <form class="inline" method="post" action="{{ action }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="on" value="{{ 'false' if is_liked else 'true' }}">
+      <button class="like-btn{% if is_liked %} liked{% endif %}" aria-pressed="{{ 'true' if is_liked else 'false' }}"
+        title="{{ 'Unlike' if is_liked else 'Like this post' }}">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+        {{- 'Liked' if is_liked else 'Like' -}}
+      </button>
+    </form>
+    {%- endif %}
+    {%- if n %}
+    <span class="like-count" title="Liked by {{ names[:20]|join(', ') }}{% if n > 20 %} and {{ n - 20 }} more{% endif %}">
+      {{- n }} like{{ '' if n == 1 else 's' }}</span>
+    {%- endif %}
+  </div>
+  {%- endif %}
+{%- endmacro %}
+
 {% macro avatar(u, cls="") -%}
   {%- if u.avatar_url -%}
     <img class="avatar {{ cls }}" src="{{ u.avatar_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">

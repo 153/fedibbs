@@ -158,6 +158,16 @@ def deleted(db: Session, sf: Subforum, object_ap_id: str, actor: User, reason: s
     publish(db, sf, act, actor)
 
 
+def liked(db: Session, user: User, item: Thread | Post, like_id: str, on: bool) -> None:
+    """A local user's Like (or Undo of it), sent like Lemmy's votes: to the subforum, which relays it."""
+    sf = item.subforum if isinstance(item, Thread) else item.thread.subforum
+    like = _activity("Like", user.ap_id, item.ap_id, sf, id=like_id)
+    act = like if on else _activity("Undo", user.ap_id, {k: v for k, v in like.items() if k != "@context"}, sf)
+    author = item.author
+    extra = [author.delivery_inbox] if not author.local and author.delivery_inbox else []
+    publish(db, sf, act, user, extra)
+
+
 # ---- moderation (local subforums) -------------------------------------------
 
 

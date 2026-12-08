@@ -22,11 +22,14 @@ fedibbs users can also follow and post in communities hosted on those servers.
 
 - Accounts (the first registered user becomes instance admin), profiles, Markdown posts (sanitized)
 - Subforums, paginated threads, replies with quoting of the parent post, edit and delete
+- Likes on other users' posts; each author's likes received are shown on their profile and under
+  their avatar in threads, along with when they joined
 - Federation:
   - WebFinger and NodeInfo
   - HTTP Signatures for incoming and outgoing requests; GET requests are signed by an instance actor
   - Follow / Accept / Undo
   - Create / Update / Delete
+  - Like / Undo(Like), sent to the subforum like Lemmy's votes
   - Announce relay
   - Backfill of a remote subforum's outbox when you follow it
   - A persistent delivery queue with exponential backoff
@@ -167,7 +170,9 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
 ## Known limitations / next steps
 
 - Subforums are moderated only by local users. Remote moderators are not supported yet.
-- No votes/likes or full-text search beyond titles. Attachments are stored in the database, which suits
+- Likes only, no downvotes (an incoming `Dislike` is ignored). A user's "likes received" counts only the
+  likes this server has seen, so a remote user's total can be lower here than on their home server.
+- No full-text search beyond titles. Attachments are stored in the database, which suits
   small files (the default limit is 2 MB).
 - Private messages only work between users on the same server (they are not federated yet).
 - Signatures are published as a `signature` property (HTML, namespace `https://github.com/153/fedibbs/ns#`)

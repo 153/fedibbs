@@ -62,7 +62,14 @@ class User(Base):
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     is_suspended: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Remote users: when their account was made on their own server (the actor's `published`).
+    published_at: Mapped[datetime | None] = mapped_column(DateTime)
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    @property
+    def joined_at(self) -> datetime | None:
+        """Registration date: ours for local users, the home server's (if it says) for remote ones."""
+        return self.created_at if self.local else self.published_at
 
     @property
     def handle(self) -> str:
@@ -365,3 +372,19 @@ class KeyValue(Base):
 
     key: Mapped[str] = mapped_column(String(128), primary_key=True)
     value: Mapped[str] = mapped_column(Text)
+
+
+class Like(Base):
+    """A user liking a thread's opening post (`thread_id`) or a reply (`post_id`); exactly one is set."""
+
+    __tablename__ = "likes"
+    __table_args__ = (UniqueConstraint("user_id", "thread_id"), UniqueConstraint("user_id", "post_id"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    thread_id: Mapped[int | None] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
+    post_id: Mapped[int | None] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True)
+    ap_id: Mapped[str] = mapped_column(String(2048), unique=True, default=placeholder_id)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    user: Mapped[User] = relationship()

@@ -11,6 +11,7 @@ from .config import settings
 from .content import normalize_format, render, render_markdown
 from .models import (
     InstanceBlock,
+    Like,
     ModLogEntry,
     Post,
     Subforum,
@@ -890,3 +891,111 @@ def last_replies(db: Session, threads) -> dict[int, Post]:
               .subquery())
     posts = db.scalars(select(Post).join(newest, newest.c.id == Post.id).where(newest.c.rank == 1)).all()
     return {p.thread_id: p for p in posts}
+
+
+# ---- likes -----------------------------------------------------------------------------------
+
+
+def _like_filter(item: Thread | Post):
+    return Like.thread_id == item.id if isinstance(item, Thread) else Like.post_id == item.id
+
+
+def _thread_of(item: Thread | Post) -> Thread:
+    return item if isinstance(item, Thread) else item.thread
+
+
+def check_can_like(db: Session, user: User, item: Thread | Post) -> None:
+    thread = _thread_of(item)
+    if user.is_suspended:
+        raise ServiceError("Your account is suspended.", 403)
+    if item.deleted or thread.deleted:
+        raise ServiceError("That post was deleted.", 404)
+    if item.author_id == user.id:
+        raise ServiceError("You can't like your own posts.", 400)
+    if is_banned(db, user, thread.subforum):
+        raise ServiceError("You are banned from this subforum.", 403)
+
+
+def find_like(db: Session, user: User, item: Thread | Post) -> Like | None:
+    return db.scalar(select(Like).where(Like.user_id == user.id, _like_filter(item)))
+
+
+def record_like(db: Session, user: User, item: Thread | Post, ap_id: str | None = None) -> Like | None:
+    """Store a like (no checks, no federation). Returns None if `user` already liked `item`."""
+    if find_like(db, user, item) is not None:
+        return None
+    like = Like(user_id=user.id, thread_id=item.id if isinstance(item, Thread) else None,
+                post_id=item.id if isinstance(item, Post) else None)
+    if ap_id:
+        like.ap_id = ap_id
+    db.add(like)
+    db.flush()
+    return like
+
+
+def like(db: Session, user: User, item: Thread | Post) -> None:
+    """A local user likes someone else's post (idempotent)."""
+    check_can_like(db, user, item)
+    row = record_like(db, user, item)
+    if row is None:
+        db.commit()
+        return
+    row.ap_id = urls.activity("like")
+    db.flush()
+    outbound.liked(db, user, item, row.ap_id, True)
+    db.commit()
+
+
+def unlike(db: Session, user: User, item: Thread | Post) -> None:
+    row = find_like(db, user, item)
+    if row is None:
+        return
+    like_id = row.ap_id
+    db.delete(row)
+    db.flush()
+    outbound.liked(db, user, item, like_id, False)
+    db.commit()
+
+
+def like_summary(db: Session, viewer: User | None, threads=(), posts=()) -> tuple[dict[str, list[str]], set[str]]:
+    """Who liked each of these items, and which of them `viewer` liked.
+
+    Keys are "t<id>" for a thread's opening post and "p<id>" for replies; values are likers' names.
+    """
+    t_ids = [t.id for t in threads]
+    p_ids = [p.id for p in posts]
+    conds = []
+    if t_ids:
+        conds.append(Like.thread_id.in_(t_ids))
+    if p_ids:
+        conds.append(Like.post_id.in_(p_ids))
+    if not conds:
+        return {}, set()
+    likers: dict[str, list[str]] = {}
+    mine: set[str] = set()
+    rows = db.execute(select(Like, User).join(User, User.id == Like.user_id)
+                      .where(or_(*conds)).order_by(Like.created_at, Like.id)).all()
+    for row, liker in rows:
+        key = f"t{row.thread_id}" if row.thread_id else f"p{row.post_id}"
+        likers.setdefault(key, []).append(liker.name)
+        if viewer is not None and liker.id == viewer.id:
+            mine.add(key)
+    return likers, mine
+
+
+def likes_received(db: Session, user_ids) -> dict[int, int]:
+    """Likes on each user's visible threads and replies, as far as this server knows."""
+    ids = list(set(user_ids))
+    if not ids:
+        return {}
+    on_threads = (select(Thread.author_id.label("uid"), func.count(Like.id).label("n"))
+                  .join(Like, Like.thread_id == Thread.id)
+                  .where(Thread.author_id.in_(ids), Thread.deleted.is_(False)).group_by(Thread.author_id))
+    on_posts = (select(Post.author_id.label("uid"), func.count(Like.id).label("n"))
+                .join(Like, Like.post_id == Post.id)
+                .where(Post.author_id.in_(ids), Post.deleted.is_(False)).group_by(Post.author_id))
+    both = on_threads.union_all(on_posts).subquery()
+    totals = {uid: 0 for uid in ids}
+    for uid, n in db.execute(select(both.c.uid, func.sum(both.c.n)).group_by(both.c.uid)).all():
+        totals[uid] = int(n or 0)
+    return totals

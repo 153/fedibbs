@@ -6,7 +6,7 @@ import ipaddress
 import json
 import logging
 import socket
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 import httpx
@@ -231,6 +231,19 @@ def _signature(value) -> str | None:
     return sanitize_html(value) or None
 
 
+def _published(value) -> datetime | None:
+    """An actor's `published` time as naive UTC, if it's a sensible date."""
+    if not isinstance(value, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt if dt <= utcnow() else None
+
+
 def upsert_actor(db: Session, data: dict) -> User | Subforum:
     ap_id = data.get("id")
     kind = data.get("type")
@@ -271,6 +284,7 @@ def upsert_actor(db: Session, data: dict) -> User | Subforum:
         user.bio = sanitize_html(data.get("summary"))
         user.avatar_url = _image_url(data.get("icon"))
         user.signature_html = _signature(data.get("signature"))
+        user.published_at = _published(data.get("published"))
         user.inbox = data.get("inbox")
         user.shared_inbox = _shared_inbox(data)
         user.url = _str(data.get("url")) or ap_id

@@ -161,6 +161,20 @@ def test_two_instances_federate(instances):
     assert r.status_code == 303
     wait_for(lambda: f'<img src="{b.base}/uploads/' in alice.get(a_thread).text, what="attachment on A")
 
+    # 3e. Likes travel through the subforum both ways, and Undo takes them back.
+    import re
+    r = bob.post(f"{b_thread}/like", data={"csrf": btok})
+    assert r.status_code == 303
+    wait_for(lambda: 'title="Liked by bob">1 like</span>' in alice.get(a_thread).text, what="Like on A")
+    a_page = alice.get(a_thread).text
+    greet = int(re.search(r'id="p(\d+)">(?:(?!<article).)*?Greetings from beta', a_page, re.S).group(1))
+    alice.post(f"/p/{greet}/like", data={"csrf": atok})
+    wait_for(lambda: "1 like received" in bob.get("/u/bob").text, what="Like on B")
+    assert "1 like received" in bob.get(f"/u/alice@{a.domain}").text
+    assert "<dt>Joined</dt>" in bob.get(b_thread).text.split("Thread starter", 1)[1]   # remote join date
+    bob.post(f"{b_thread}/like", data={"on": "false", "csrf": btok})
+    wait_for(lambda: "0 likes received" in alice.get("/u/alice").text, what="Undo(Like) on A")
+
     # 4. Bob starts a new thread in the remote subforum.
     r = bob.post(f"{remote_sf}/new", data={"title": "Bob's topic", "body": "Posted remotely", "csrf": btok})
     assert r.status_code == 303

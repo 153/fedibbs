@@ -136,7 +136,13 @@ def when_other(ctx, dt: datetime | None) -> str:
     return (absolute_time(dt) + " UTC") if dt else ""
 
 
+def day(dt: datetime | None) -> str:
+    """A plain date, e.g. "Dec 7, 2026"."""
+    return f"{dt:%b} {dt.day}, {dt.year}" if dt else ""
+
+
 templates.env.filters["timeago"] = when
+templates.env.filters["day"] = day
 templates.env.filters["iso"] = when_other
 
 

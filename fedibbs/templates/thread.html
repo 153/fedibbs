@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import author_link, sf_link, pager, avatar, editor, signature, post_extras, attachment_field, draft_notice, draft_discard_form, draft_button %}
+{% from "macros.html" import author_link, sf_link, pager, avatar, editor, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
 {% block head %}{% if not thread.deleted %}<link rel="alternate" type="application/atom+xml" title="{{ thread.title }}: replies" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
@@ -55,6 +55,7 @@
     {{ avatar(thread.author) }}
     {{ author_link(thread.author) }}
     <div class="meta">Thread starter</div>
+    {{ author_stats(thread.author, likes_received[thread.author_id]) }}
   </aside>
   <div class="post-body">
     <div class="post-meta">
@@ -65,6 +66,7 @@
     <div class="content">{{ thread.content_html|safe }}</div>
     {{ post_extras(thread) }}
     {{ signature(thread.author) }}
+    {{ like_bar(thread, 't' ~ thread.id, '/t/' ~ thread.id ~ '/like', likers.get('t' ~ thread.id, []), ('t' ~ thread.id) in liked, user, csrf) }}
     {% if user %}
     <div class="post-actions">
       {% if can_reply and not thread.deleted %}<a class="quote-link" data-quote="op" href="/t/{{ thread.id }}?page={{ page }}&amp;quote=op#reply">Quote</a>{% endif %}
@@ -93,6 +95,7 @@
     {{ avatar(p.author) }}
     {{ author_link(p.author) }}
     {% if p.author_id == thread.author_id %}<div class="meta">OP</div>{% endif %}
+    {{ author_stats(p.author, likes_received[p.author_id]) }}
   </aside>
   <div class="post-body">
     <div class="post-meta">
@@ -110,6 +113,7 @@
       <div class="content">{{ p.content_html|safe }}</div>
       {{ post_extras(p) }}
       {{ signature(p.author) }}
+      {{ like_bar(p, 'p' ~ p.id, '/p/' ~ p.id ~ '/like', likers.get('p' ~ p.id, []), ('p' ~ p.id) in liked, user, csrf) }}
     {% endif %}
     {% if user and not p.deleted %}
     <div class="post-actions">
