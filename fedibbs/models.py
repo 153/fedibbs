@@ -188,6 +188,8 @@ class Thread(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_activity_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    # Remote threads: when we last pulled in comments made before we saw the thread.
+    replies_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     subforum: Mapped[Subforum] = relationship()
     author: Mapped[User] = relationship()

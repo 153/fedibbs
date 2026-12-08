@@ -133,6 +133,8 @@ def thread_object(thread: Thread) -> dict:
         "commentsEnabled": not thread.locked,
         "stickied": thread.pinned,
     }
+    if thread.local:
+        obj["replies"] = f"{thread.ap_id}/replies"
     _add_mentions(obj, thread.content_html)
     _add_attachment(obj, thread)
     if thread.source is not None and (thread.source_format or "markdown") == "markdown":
@@ -186,6 +188,18 @@ def ordered_collection(ap_id: str, items: list, total: int | None = None) -> dic
         "totalItems": len(items) if total is None else total,
         "orderedItems": items,
     })
+
+
+MAX_REPLIES_LISTED = 1000
+
+
+def replies_collection(db: Session, thread: Thread) -> dict:
+    """Every visible reply in a local thread, oldest first, so other servers can backfill them."""
+    ids = db.scalars(
+        select(Post.ap_id).where(Post.thread_id == thread.id, Post.deleted.is_(False))
+        .order_by(Post.created_at, Post.id).limit(MAX_REPLIES_LISTED)
+    ).all()
+    return ordered_collection(f"{thread.ap_id}/replies", list(ids))
 
 
 def moderators_collection(db: Session, sf: Subforum) -> dict:

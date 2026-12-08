@@ -1314,3 +1314,107 @@ def test_remote_actor_joined_date():
     assert _published("2023-04-05T06:07:08Z").isoformat() == "2023-04-05T06:07:08"
     assert _published("2023-04-05T08:07:08+02:00").isoformat() == "2023-04-05T06:07:08"
     assert _published("2999-01-01T00:00:00Z") is None and _published("soon") is None and _published(5) is None
+
+
+def test_comment_backfill_from_lemmy(make_client, monkeypatch):
+    from sqlalchemy import select
+    from fedibbs.ap import comments, inbox
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import Notification, Post, Subforum, Thread, User
+
+    c = make_client()
+    tok = register(c, "reader")
+    lemmy = "https://lemmy.example"
+    with SessionLocal() as db:
+        sf = Subforum(name="news", domain="lemmy.example", local=False, ap_id=f"{lemmy}/c/news", title="News")
+        op = User(username="op", domain="lemmy.example", local=False, ap_id=f"{lemmy}/u/op")
+        db.add_all([sf, op])
+        db.flush()
+        thread = Thread(subforum_id=sf.id, author_id=op.id, local=False, ap_id=f"{lemmy}/post/7", title="Old news")
+        db.add(thread)
+        db.commit()
+        tid, sf_id = thread.id, sf.id
+    # The reader subscribes to the thread, which would normally notify them of new replies.
+    c.post(f"/t/{tid}/subscribe", data={"on": "true", "csrf": tok})
+
+    def note(ap_id, author, reply_to, text):
+        return {"type": "Note", "id": ap_id, "attributedTo": author, "inReplyTo": reply_to,
+                "audience": f"{lemmy}/c/news", "content": f"<p>{text}</p>", "published": "2026-12-01T10:00:00Z"}
+
+    objects = {
+        f"{lemmy}/post/7": {"type": "Page", "id": f"{lemmy}/post/7", "attributedTo": f"{lemmy}/u/op", "name": "Old news"},
+        f"{lemmy}/comment/1": note(f"{lemmy}/comment/1", f"{lemmy}/u/alice", f"{lemmy}/post/7", "first comment"),
+        "https://other.example/comment/2": note("https://other.example/comment/2", "https://other.example/u/bob",
+                                                f"{lemmy}/comment/1", "a reply from another server"),
+        # Claims to be someone else's: must not be stored.
+        f"{lemmy}/comment/4": note(f"{lemmy}/comment/4", "https://other.example/u/bob", f"{lemmy}/post/7", "forged"),
+    }
+    api_calls = []
+
+    def fake_fetch(db, url):
+        if url not in objects:
+            raise inbox.FetchError("gone")
+        return objects[url]
+
+    def fake_api(db, url, params=None):
+        api_calls.append((url, dict(params)))
+        assert url == f"{lemmy}/api/v3/comment/list" and params["post_id"] == "7" and params["sort"] == "Old"
+        views = [{"comment": {"ap_id": f"{lemmy}/comment/1"}},
+                 {"comment": {"ap_id": "https://other.example/comment/2"}},
+                 {"comment": {"ap_id": f"{lemmy}/comment/3", "deleted": True}},
+                 {"comment": {"ap_id": f"{lemmy}/comment/4"}},
+                 {"comment": {"ap_id": "http://testserver/p/999"}}]
+        return {"comments": views if params["page"] == 1 else []}
+
+    def fake_user(db, ap_id):
+        user = db.scalar(select(User).where(User.ap_id == ap_id))
+        if user is None:
+            user = User(username=ap_id.rsplit("/", 1)[1], domain=ap_id.split("/")[2], local=False, ap_id=ap_id)
+            db.add(user)
+            db.flush()
+        return user
+
+    monkeypatch.setattr(comments, "fetch_json", fake_fetch)
+    monkeypatch.setattr(comments, "fetch_api_json", fake_api)
+    monkeypatch.setattr(comments, "get_user", fake_user)
+    monkeypatch.setattr(inbox, "fetch_json", fake_fetch)
+    monkeypatch.setattr(inbox, "get_user", fake_user)
+
+    assert comments.backfill_comments(tid) == 2
+    with SessionLocal() as db:
+        posts = db.scalars(select(Post).where(Post.thread_id == tid).order_by(Post.id)).all()
+        assert [p.ap_id for p in posts] == [f"{lemmy}/comment/1", "https://other.example/comment/2"]
+        assert posts[1].parent_id == posts[0].id
+        thread = db.get(Thread, tid)
+        assert thread.reply_count == 2 and thread.replies_fetched_at is not None
+        reader = db.scalar(select(User).where(User.username == "reader", User.local.is_(True)))
+        assert db.scalar(select(Notification.id).where(Notification.user_id == reader.id)) is None   # no notices
+        assert not comments.needs_backfill(thread)
+    assert comments.backfill_comments(tid) == 0                         # nothing new the second time
+
+    page = c.get(f"/t/{tid}").text
+    assert "first comment" in page and "a reply from another server" in page and "forged" not in page
+
+    # Opening a remote thread that hasn't been backfilled starts it in the background.
+    started = []
+    monkeypatch.setattr(comments, "start", lambda thread_id: started.append(thread_id) or True)
+    with SessionLocal() as db:
+        db.get(Thread, tid).replies_fetched_at = None
+        db.commit()
+    c.get(f"/t/{tid}")
+    assert started == [tid]
+
+
+def test_local_threads_list_their_replies(make_client):
+    c = make_client()
+    tok = register(c, "lister")
+    c.post("/new-subforum", data={"name": "listed", "title": "Listed", "csrf": tok})
+    tid = _thread_id(c.post("/f/listed/new", data={"title": "T", "body": "x", "csrf": tok}))
+    ids = [int(c.post(f"/t/{tid}/reply", data={"body": f"r{i}", "csrf": tok}).headers["location"].rsplit("#p", 1)[1])
+           for i in range(3)]
+    c.post(f"/p/{ids[1]}/delete", data={"csrf": tok})
+    page = c.get(f"/t/{tid}", headers=AP).json()
+    assert page["replies"] == f"http://testserver/t/{tid}/replies"
+    coll = c.get(f"/t/{tid}/replies", headers=AP).json()
+    assert coll["type"] == "OrderedCollection"
+    assert coll["orderedItems"] == [f"http://testserver/p/{ids[0]}", f"http://testserver/p/{ids[2]}"]

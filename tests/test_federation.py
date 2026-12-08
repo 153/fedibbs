@@ -110,6 +110,8 @@ def test_two_instances_federate(instances):
     assert r.status_code == 303
     r = alice.post("/f/general/new", data={"title": "Welcome thread", "body": "Hello fediverse", "csrf": atok})
     a_thread = r.headers["location"]
+    # A reply from before anyone on B follows the subforum: B pulls it in when the thread is opened.
+    alice.post(f"{a_thread}/reply", data={"body": "An early reply", "csrf": atok})
 
     bob = b.client()
     btok = register(bob, "bob")
@@ -127,6 +129,7 @@ def test_two_instances_federate(instances):
     wait_for(lambda: thread_link(bob.get(remote_sf).text, "Welcome thread"), what="backfill")
     b_thread = thread_link(bob.get(remote_sf).text, "Welcome thread")
     assert "Hello fediverse" in bob.get(b_thread).text
+    wait_for(lambda: "An early reply" in bob.get(b_thread).text, what="comment backfill on B")
     wait_for(lambda: alice.get("/f/general/followers").json()["totalItems"] == 2, what="follower count")
 
     # 2. Bob replies from instance B -> delivered to the Group on A.

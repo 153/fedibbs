@@ -159,6 +159,15 @@ def subforum_featured(name: str):
         return APResponse(serialize.featured_collection(db, _local_subforum_or_404(db, name)))
 
 
+@router.get("/t/{thread_id}/replies")
+def thread_replies(thread_id: int):
+    with SessionLocal() as db:
+        thread = db.get(Thread, thread_id)
+        if thread is None or not thread.local or thread.deleted:
+            raise HTTPException(404)
+        return APResponse(serialize.replies_collection(db, thread))
+
+
 @router.get("/u/{name}/outbox")
 def user_outbox(name: str):
     with SessionLocal() as db:

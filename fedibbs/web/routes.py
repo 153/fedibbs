@@ -10,6 +10,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .. import services
+from ..ap import comments
 from ..ap import routes as ap_views
 from ..ap import wants_activitypub
 from ..ap.delivery import worker
@@ -523,6 +524,11 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
                              f"/t/{thread.id}?page={page}#reply")
         if ctx["draft_loaded"]:
             quote_text, fmt = ctx["draft"].body, ctx["draft"].format or fmt
+    fetching_comments = False
+    if not thread.local:
+        if comments.needs_backfill(thread):
+            comments.start(thread.id)
+        fetching_comments = comments.is_running(thread.id)
     on_page = [thread] if page == 1 else []
     likers, liked = services.like_summary(db, user, on_page, posts)
     authors = [thread.author_id, *(p.author_id for p in posts)]
@@ -530,7 +536,7 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
                   is_mod=is_mod, can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
                   subscribed=services.is_subscribed(db, user, thread), likers=likers, liked=liked,
                   likes_received=services.likes_received(db, authors),
-                  post_counts=services.post_counts(db, authors), **ctx)
+                  post_counts=services.post_counts(db, authors), fetching_comments=fetching_comments, **ctx)
 
 
 def _like_route(request: Request, item, on: bool, db: Session, user: User, back: str):

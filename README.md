@@ -32,6 +32,10 @@ fedibbs users can also follow and post in communities hosted on those servers.
   - Like / Undo(Like), sent to the subforum like Lemmy's votes
   - Announce relay
   - Backfill of a remote subforum's outbox when you follow it
+  - Backfill of a remote thread's earlier comments when someone opens it, from its `replies`
+    collection (fedibbs lists every thread's replies at `/t/<id>/replies`) or, for Lemmy posts,
+    Lemmy's comment list API. Each comment is still fetched from its own server. Up to 300 per
+    thread, checked again at most every 12 hours, without notifications.
   - A persistent delivery queue with exponential backoff
 - Moderation:
   - Per-subforum moderators: lock/unlock, pin/unpin, delete with reason, ban/unban (optionally

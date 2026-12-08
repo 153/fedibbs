@@ -144,6 +144,25 @@ def fetch_json(db: Session, url: str) -> dict:
     return data
 
 
+def fetch_api_json(db: Session, url: str, params: dict | None = None):
+    """GET a plain JSON API (not ActivityPub), e.g. Lemmy's. The result is only used to find
+    ActivityPub ids, which are then fetched from their own servers."""
+    if is_domain_blocked(db, hostname_of(url)):
+        raise FetchError(f"domain is blocked: {host_of(url)}")
+    try:
+        resp = client().get(url, params=params, headers={"Accept": "application/json"})
+    except httpx.HTTPError as e:
+        raise FetchError(f"GET {url} failed: {e}")
+    if resp.status_code >= 400:
+        raise FetchError(f"GET {url}: HTTP {resp.status_code}")
+    if len(resp.content) > MAX_RESPONSE_BYTES:
+        raise FetchError(f"GET {url}: response too large")
+    try:
+        return resp.json()
+    except (json.JSONDecodeError, ValueError):
+        raise FetchError(f"GET {url}: not JSON")
+
+
 def webfinger(db: Session, handle: str) -> str:
     """Resolve 'name@domain' to an actor URL."""
     handle = handle.lstrip("@!").strip()

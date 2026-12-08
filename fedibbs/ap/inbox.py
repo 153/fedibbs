@@ -150,7 +150,8 @@ def _target_group(db: Session, obj: dict, allow_fetch: bool) -> Subforum | None:
 # ---- storing remote content -------------------------------------------------------------
 
 
-def _resolve_parent(db: Session, url: str, depth: int, allow_fetch: bool) -> Thread | Post | None:
+def _resolve_parent(db: Session, url: str, depth: int, allow_fetch: bool,
+                    notify: bool = True) -> Thread | Post | None:
     found = _find_content(db, url)
     if found is not None or not allow_fetch or depth >= MAX_REPLY_DEPTH:
         return found
@@ -160,7 +161,7 @@ def _resolve_parent(db: Session, url: str, depth: int, allow_fetch: bool) -> Thr
     except FetchError as e:
         log.info("could not fetch parent %s: %s", url, e)
         return None
-    return store_object(db, data, author, None, depth=depth + 1, allow_fetch=allow_fetch)
+    return store_object(db, data, author, None, depth=depth + 1, allow_fetch=allow_fetch, notify=notify)
 
 
 ATTACHMENT_TYPES = ("Image", "Document", "Video", "Audio", "Link")
@@ -197,12 +198,13 @@ def _set_remote_attachment(item, obj: dict) -> None:
 
 def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, depth: int = 0,
                  allow_fetch: bool = True, check_permissions: bool = False,
-                 trusted_group: bool = False) -> Thread | Post | None:
+                 trusted_group: bool = False, notify: bool = True) -> Thread | Post | None:
     """Create or update a Thread/Post from a remote Page/Note.
 
     `sf` (when given) is the subforum the object must belong to.
     `check_permissions` enforces bans/locks (used for content sent to our own subforums).
     `trusted_group` lets moderator-controlled fields (pinned, locked) be set.
+    `notify=False` stores it without notifying anyone (used when backfilling old comments).
     """
     kind = obj.get("type")
     ap_id = obj.get("id")
@@ -256,10 +258,11 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
             if "stickied" in obj:
                 thread.pinned = bool(obj.get("stickied"))
         db.flush()
-        _notify_recent(db, thread, is_new, published)
+        if notify:
+            _notify_recent(db, thread, is_new, published)
         return thread
 
-    parent = _resolve_parent(db, in_reply_to, depth, allow_fetch)
+    parent = _resolve_parent(db, in_reply_to, depth, allow_fetch, notify)
     if parent is None:
         return None
     thread = parent if isinstance(parent, Thread) else parent.thread
@@ -289,7 +292,8 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
     post.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
     post.updated_at = updated
     db.flush()
-    _notify_recent(db, post, is_new, published)
+    if notify:
+        _notify_recent(db, post, is_new, published)
     return post
 
 

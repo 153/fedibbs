@@ -47,6 +47,9 @@
 </div>
 {% endif %}
 
+{% if fetching_comments %}
+<p class="notice">Fetching earlier comments from {{ thread.ap_id.split('/')[2] }}. <a href="/t/{{ thread.id }}?page={{ page }}">Reload</a> in a moment to see them.</p>
+{% endif %}
 {{ pager(page, pages, '/t/' ~ thread.id) }}
 
 {% if page == 1 %}
