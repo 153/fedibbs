@@ -1214,3 +1214,34 @@ def test_login_length_and_avatar_limit(make_client, monkeypatch):
     monkeypatch.setattr(settings, "upload_max_mb", 0)
     c.post("/settings/avatar", data={"csrf": tok}, files={"avatar": ("a.png", big.getvalue(), "image/png")})
     assert "Uploads are turned off" in c.get("/settings").text
+
+
+def test_thread_list_shows_last_replier(make_client):
+    a, b = make_client(), make_client()
+    ta = register(a, "starter")
+    tb = register(b, "replier")
+    a.post("/new-subforum", data={"name": "lastby", "title": "Last by", "csrf": ta})
+    quiet = _thread_id(a.post("/f/lastby/new", data={"title": "No replies yet", "body": "x", "csrf": ta}))
+    busy = _thread_id(a.post("/f/lastby/new", data={"title": "Busy thread", "body": "x", "csrf": ta}))
+    a.post(f"/t/{busy}/reply", data={"body": "first", "csrf": ta})
+    r = b.post(f"/t/{busy}/reply", data={"body": "second", "csrf": tb})
+    last_id = int(r.headers["location"].rsplit("#p", 1)[1])
+
+    def row(page, tid):
+        m = re.search(rf'<li class="thread-row[^"]*">\s*<div class="main">\s*<a class="title" href="/t/{tid}".*?</li>',
+                      page, re.S)
+        assert m, tid
+        return m.group(0)
+
+    page = a.get("/f/lastby").text
+    busy_row = row(page, busy)
+    assert 'class="meta last-reply"' in busy_row and 'href="/u/replier"' in busy_row
+    assert f'href="/p/{last_id}"' in busy_row
+    assert "last-reply" not in row(page, quiet) and "active" in row(page, quiet)
+    # Search results get the same column.
+    assert 'href="/u/replier"' in row(a.get("/search?q=Busy").text, busy)
+
+    # Deleting the newest reply falls back to the one before it.
+    b.post(f"/p/{last_id}/delete", data={"csrf": tb})
+    busy_row = row(a.get("/f/lastby").text, busy)
+    assert 'href="/u/replier"' not in busy_row and 'href="/u/starter"' in busy_row.split("stats", 1)[1]

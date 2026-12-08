@@ -12,7 +12,7 @@
     </div>
     {% if banned %}<div class="flash error">You are banned from this subforum.</div>{% endif %}
     {% if threads %}
-      <ul class="threads">{% for t in threads %}{{ thread_row(t) }}{% endfor %}</ul>
+      <ul class="threads">{% for t in threads %}{{ thread_row(t, last=last_replies.get(t.id)) }}{% endfor %}</ul>
       {{ pager(page, pages, sf_path(sf)) }}
     {% else %}
       <p class="empty">No threads yet.{% if not sf.local %} Follow this subforum to receive new threads from {{ sf.domain }}.{% endif %}</p>

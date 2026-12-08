@@ -6,7 +6,7 @@
   <a class="sf" href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a>{% if not sf.local %}<span class="domain">@{{ sf.domain }}</span>{% endif %}
 {%- endmacro %}
 
-{% macro thread_row(t, show_sf=False) -%}
+{% macro thread_row(t, show_sf=False, last=None) -%}
   <li class="thread-row{% if t.pinned %} pinned{% endif %}">
     <div class="main">
       <a class="title" href="/t/{{ t.id }}">{{ t.title }}</a>
@@ -20,7 +20,12 @@
     </div>
     <div class="stats">
       <span class="count">{{ t.reply_count }}</span> <span class="lbl">{{ 'reply' if t.reply_count == 1 else 'replies' }}</span>
+      {%- if last %}
+      <div class="meta last-reply">last by {{ author_link(last.author) }}
+        <a href="/p/{{ last.id }}" title="Go to the last reply"><time title="{{ last.created_at|iso }}">{{ last.created_at|timeago }}</time></a></div>
+      {%- else %}
       <div class="meta">active {{ t.last_activity_at|timeago }}</div>
+      {%- endif %}
     </div>
   </li>
 {%- endmacro %}

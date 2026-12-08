@@ -14,7 +14,7 @@
   {% if results_sf %}<ul class="plain">{% for sf in results_sf %}<li>{{ sf_link(sf) }}</li>{% endfor %}</ul>
   {% else %}<p class="empty">No matching subforums.</p>{% endif %}
   <h2>Threads</h2>
-  {% if results_threads %}<ul class="threads">{% for t in results_threads %}{{ thread_row(t, show_sf=True) }}{% endfor %}</ul>
+  {% if results_threads %}<ul class="threads">{% for t in results_threads %}{{ thread_row(t, show_sf=True, last=last_replies.get(t.id)) }}{% endfor %}</ul>
   {% else %}<p class="empty">No matching threads.</p>{% endif %}
 {% endif %}
 {% endblock %}

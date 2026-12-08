@@ -179,7 +179,8 @@ def search(request: Request, q: str = "", db: Session = Depends(get_db),
             results_threads = db.scalars(select(Thread).where(Thread.deleted.is_(False), Thread.title.like(like))
                                          .order_by(Thread.last_activity_at.desc()).limit(30)).all()
     return render(request, "search.html", user, q=q, results_sf=results_sf,
-                  results_threads=results_threads, error=error)
+                  results_threads=results_threads, error=error,
+                  last_replies=services.last_replies(db, results_threads))
 
 
 # ---- auth ------------------------------------------------------------------------------
@@ -301,6 +302,7 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
     followers = db.scalar(select(func.count()).select_from(Subscription)
                           .where(Subscription.subforum_id == sf.id, Subscription.accepted.is_(True)))
     return render(request, "subforum.html", user, sf=sf, threads=threads, page=page, pages=pages, sub=sub,
+                  last_replies=services.last_replies(db, threads),
                   mods=mods, followers=followers, is_mod=services.is_moderator(db, user, sf),
                   banned=bool(user and services.is_banned(db, user, sf)))
 

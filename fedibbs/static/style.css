@@ -112,6 +112,7 @@ ul.threads { list-style: none; padding: 0; margin: 0; background: var(--panel); 
 .thread-row .stats { text-align: right; min-width: 110px; }
 .thread-row .count { font-weight: 700; }
 .thread-row .lbl { color: var(--muted); font-size: .85rem; }
+.thread-row .last-reply a:not(.author) { color: inherit; }
 ul.compact .thread-row { padding: 8px 12px; }
 ul.compact .stats { display: none; }
 

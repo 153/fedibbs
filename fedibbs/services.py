@@ -873,3 +873,20 @@ def list_drafts(db: Session, user: User) -> list:
 def draft_count(db: Session, user: User) -> int:
     from .models import Draft
     return db.scalar(select(func.count()).select_from(Draft).where(Draft.user_id == user.id)) or 0
+
+
+# ---- thread lists ----------------------------------------------------------------------------
+
+
+def last_replies(db: Session, threads) -> dict[int, Post]:
+    """The newest visible reply in each of `threads`, keyed by thread id (threads with none are left out)."""
+    ids = [t.id for t in threads]
+    if not ids:
+        return {}
+    rank = func.row_number().over(partition_by=Post.thread_id,
+                                  order_by=(Post.created_at.desc(), Post.id.desc())).label("rank")
+    newest = (select(Post.id, rank)
+              .where(Post.thread_id.in_(ids), Post.deleted.is_(False))
+              .subquery())
+    posts = db.scalars(select(Post).join(newest, newest.c.id == Post.id).where(newest.c.rank == 1)).all()
+    return {p.thread_id: p for p in posts}
