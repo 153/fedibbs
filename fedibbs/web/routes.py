@@ -37,8 +37,19 @@ from .deps import current_user, flash, render, require_user, sf_path, user_path,
 
 router = APIRouter()
 
-THREADS_PER_PAGE = 30
-POSTS_PER_PAGE = 50
+THREADS_PER_PAGE = 10   # threads per page of a subforum
+POSTS_PER_PAGE = 10     # posts per page of a thread; the opening post counts as the first one
+PROFILE_PER_PAGE = 10   # posts per page of a user's profile
+MESSAGES_PER_PAGE = 20  # messages per page of a conversation
+
+
+def _pages(total: int, per_page: int) -> int:
+    return max(1, math.ceil(total / per_page))
+
+
+def _thread_page_of(reply_index: int) -> int:
+    """Page of a thread showing the reply at 0-based `reply_index` (the opening post is post 0)."""
+    return (reply_index + 1) // POSTS_PER_PAGE + 1
 
 
 def redirect(url: str) -> RedirectResponse:
@@ -257,7 +268,7 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
     sf = get_subforum_or_404(db, handle)
     base = select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False))
     total = db.scalar(select(func.count()).select_from(base.subquery()))
-    pages = max(1, math.ceil(total / THREADS_PER_PAGE))
+    pages = _pages(total, THREADS_PER_PAGE)
     page = min(max(1, page), pages)
     threads = db.scalars(base.order_by(Thread.pinned.desc(), Thread.last_activity_at.desc())
                          .offset((page - 1) * THREADS_PER_PAGE).limit(THREADS_PER_PAGE)).all()
@@ -453,10 +464,12 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
         raise HTTPException(410, "This thread was deleted.")
     base = select(Post).where(Post.thread_id == thread.id)
     total = db.scalar(select(func.count()).select_from(base.subquery()))
-    pages = max(1, math.ceil(total / POSTS_PER_PAGE))
+    pages = _pages(total + 1, POSTS_PER_PAGE)
     page = min(max(1, page), pages)
-    posts = db.scalars(base.order_by(Post.created_at, Post.id)
-                       .offset((page - 1) * POSTS_PER_PAGE).limit(POSTS_PER_PAGE)).all()
+    # Page 1 is the opening post plus the first replies; later pages are replies only.
+    first = 0 if page == 1 else (page - 1) * POSTS_PER_PAGE - 1
+    count = POSTS_PER_PAGE - 1 if page == 1 else POSTS_PER_PAGE
+    posts = db.scalars(base.order_by(Post.created_at, Post.id).offset(first).limit(count)).all()
     can_reply = False
     reply_block = None
     if user:
@@ -519,8 +532,7 @@ def reply(request: Request, thread_id: int, body: str = Form(""), parent_id: int
     # The box starts out showing the current state, so leaving it alone changes nothing.
     services.set_thread_subscription(db, user, thread, subscribe)
     total = db.scalar(select(func.count()).select_from(Post).where(Post.thread_id == thread.id))
-    last_page = max(1, math.ceil(total / POSTS_PER_PAGE))
-    return redirect(f"/t/{thread.id}?page={last_page}#p{post.id}")
+    return redirect(f"/t/{thread.id}?page={_thread_page_of(total - 1)}#p{post.id}")
 
 
 @router.get("/t/{thread_id}/edit")
@@ -583,7 +595,7 @@ def post_page(request: Request, post_id: int, db: Session = Depends(get_db)):
     index = db.scalar(select(func.count()).select_from(Post).where(
         Post.thread_id == post.thread_id,
         or_(Post.created_at < post.created_at, (Post.created_at == post.created_at) & (Post.id < post.id))))
-    page = index // POSTS_PER_PAGE + 1
+    page = _thread_page_of(index)
     return redirect(f"/t/{post.thread_id}?page={page}#p{post.id}")
 
 
@@ -617,16 +629,27 @@ def delete_post(request: Request, post_id: int, reason: str = Form(""), db: Sess
 
 
 @router.get("/u/{handle}")
-def user_page(request: Request, handle: str, db: Session = Depends(get_db),
+def user_page(request: Request, handle: str, page: int = 1, db: Session = Depends(get_db),
               user: User | None = Depends(current_user)):
     if wants_activitypub(request.headers.get("accept")) and "@" not in handle:
         return ap_views.user_json(db, handle.lower())
     profile = get_user_or_404(db, handle)
-    threads = db.scalars(select(Thread).where(Thread.author_id == profile.id, Thread.deleted.is_(False))
-                         .order_by(Thread.created_at.desc()).limit(20)).all()
-    posts = db.scalars(select(Post).where(Post.author_id == profile.id, Post.deleted.is_(False))
-                       .order_by(Post.created_at.desc()).limit(20)).all()
-    return render(request, "user.html", user, profile=profile, threads=threads, posts=posts)
+    page = max(1, page)
+    items, total = services.user_activity(db, profile, (page - 1) * PROFILE_PER_PAGE, PROFILE_PER_PAGE)
+    pages = _pages(total, PROFILE_PER_PAGE)
+    if page > pages:
+        return redirect(f"{user_path(profile)}?page={pages}")
+    thread_count = db.scalar(select(func.count()).select_from(Thread)
+                             .where(Thread.author_id == profile.id, Thread.deleted.is_(False)))
+    can_message = False
+    if user is not None:
+        try:
+            services.check_can_message(user, profile)
+            can_message = True
+        except ServiceError:
+            pass
+    return render(request, "user.html", user, profile=profile, items=items, total=total, page=page,
+                  pages=pages, thread_count=thread_count, can_message=can_message)
 
 
 @router.get("/settings")
@@ -643,6 +666,15 @@ def save_settings(request: Request, display_name: str = Form(""), bio: str = For
     db.commit()
     flash(request, "Profile saved.")
     return redirect(user_path(user))
+
+
+@router.post("/settings/signature", dependencies=[Depends(verify_csrf)])
+def save_signature(request: Request, body: str = Form(""), fmt: str = Form("markdown", alias="format"),
+                   db: Session = Depends(get_db), user: User = Depends(require_user)):
+    if _try(request, services.set_signature, db, user, body, fmt):
+        flash(request, "Signature saved." if user.signature_html else "Signature removed.")
+        return redirect("/settings")
+    return render(request, "settings.html", user, signature_draft=body, signature_fmt=fmt, status_code=400)
 
 
 @router.post("/settings/display", dependencies=[Depends(verify_csrf)])
@@ -708,6 +740,64 @@ def notification_open(notification_id: int, db: Session = Depends(get_db), user:
     n.read = True
     db.commit()
     return redirect(f"/p/{n.post_id}" if n.post_id else f"/t/{n.thread_id}#op")
+
+
+# ---- private messages ------------------------------------------------------------------------
+
+
+@router.get("/messages")
+def messages_page(request: Request, to: str = "", db: Session = Depends(get_db), user: User = Depends(require_user)):
+    if to.strip():
+        return redirect(f"/messages/{to.strip().lstrip('@')}")
+    return render(request, "messages.html", user, conversations=services.list_conversations(db, user))
+
+
+def _local_user_or_404(db: Session, handle: str) -> User:
+    other = get_user_or_404(db, handle)
+    if not other.local:
+        raise HTTPException(404, "Private messages only work between users on this server for now.")
+    return other
+
+
+@router.get("/messages/{handle}")
+def conversation_page(request: Request, handle: str, page: int = 0, db: Session = Depends(get_db),
+                      user: User = Depends(require_user)):
+    other = _local_user_or_404(db, handle)
+    if other.id == user.id:
+        return redirect("/messages")
+    _, total = services.conversation(db, user, other, 0, 0)
+    pages = _pages(total, MESSAGES_PER_PAGE)
+    page = pages if page < 1 else min(page, pages)   # newest messages (the last page) by default
+    items, _ = services.conversation(db, user, other, (page - 1) * MESSAGES_PER_PAGE, MESSAGES_PER_PAGE)
+    services.mark_conversation_read(db, user, other)
+    block = None
+    try:
+        services.check_can_message(user, other)
+    except ServiceError as e:
+        block = e.message
+    return render(request, "conversation.html", user, other=other, items=items, page=page, pages=pages,
+                  block=block, fmt=user.post_format or "markdown")
+
+
+@router.post("/messages/{handle}", dependencies=[Depends(verify_csrf)])
+def send_message(request: Request, handle: str, body: str = Form(""), fmt: str = Form("markdown", alias="format"),
+                 db: Session = Depends(get_db), user: User = Depends(require_user)):
+    other = _local_user_or_404(db, handle)
+    try:
+        msg = services.send_message(db, user, other, body, fmt)
+    except ServiceError as e:
+        flash(request, e.message, "error")
+        return redirect(f"/messages/{other.username}#compose")
+    return redirect(f"/messages/{other.username}#m{msg.id}")
+
+
+@router.post("/messages/{handle}/delete", dependencies=[Depends(verify_csrf)])
+def delete_conversation(request: Request, handle: str, db: Session = Depends(get_db),
+                        user: User = Depends(require_user)):
+    other = _local_user_or_404(db, handle)
+    services.delete_conversation(db, user, other)
+    flash(request, f"Conversation with {other.username} deleted from your messages.")
+    return redirect("/messages")
 
 
 # ---- live preview ---------------------------------------------------------------------------

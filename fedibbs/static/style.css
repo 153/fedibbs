@@ -240,3 +240,30 @@ a.feed-link::before { content: ""; display: inline-block; width: .8em; height: .
     radial-gradient(circle at 22% 78%, #fff 0 12%, transparent 13%),
     radial-gradient(circle at 0 100%, transparent 0 38%, #fff 39% 52%, transparent 53% 66%, #fff 67% 80%, transparent 81%),
     #f26522; }
+
+/* pagination */
+.pager { flex-wrap: wrap; align-items: center; }
+.pager .pages { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.pager .pages a, .pager .pages span { min-width: 2em; text-align: center; padding: 2px 6px; border-radius: 6px; }
+.pager .pages .current { background: var(--accent); color: #fff; font-weight: 600; }
+.pager .pages a:hover { background: var(--tag); text-decoration: none; }
+
+/* signatures */
+.signature { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted);
+  font-size: .85rem; max-height: 10em; overflow: hidden; }
+.signature > :first-child { margin-top: 0; }
+.signature > :last-child { margin-bottom: 0; }
+.signature img { max-height: 6em; }
+
+/* profile activity */
+.profile-actions { display: flex; gap: 14px; align-items: center; margin-bottom: 0; }
+ol.activity { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.activity-item { padding: 12px 18px; margin: 0; }
+.activity-item .content > :first-child { margin-top: 0; }
+.activity-item .content > :last-child { margin-bottom: 0; }
+
+/* private messages */
+.post.message.mine { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.conversations .badge { margin-left: 6px; }
+.new-message { display: flex; gap: 6px; align-items: center; }
+.new-message input { margin: 0; width: 12em; }

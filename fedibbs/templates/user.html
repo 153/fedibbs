@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import thread_row, avatar %}
+{% from "macros.html" import avatar, sf_link, pager %}
 {% block title %}{{ profile.name }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <div class="profile card">
@@ -11,28 +11,39 @@
     {% if profile.is_admin and profile.local %}<span class="tag">Admin</span>{% endif %}
     {% if profile.is_suspended %}<span class="tag danger">Suspended</span>{% endif %}
     · joined {{ profile.created_at|timeago }}
+    · {{ total }} post{{ '' if total == 1 else 's' }} ({{ thread_count }} thread{{ '' if thread_count == 1 else 's' }})
     {% if not profile.local %} · <a href="{{ profile.url or profile.ap_id }}" rel="nofollow noopener">remote profile</a>{% endif %}
   </div>
   </div>
   </div>
   {% if profile.bio %}<div class="desc">{{ profile.bio|safe }}</div>{% endif %}
-  {% if user and user.id == profile.id %}<p><a href="/settings">Edit profile</a></p>{% endif %}
+  <p class="profile-actions">
+    {% if user and user.id == profile.id %}<a href="/settings">Edit profile</a>{% endif %}
+    {% if can_message %}<a class="btn small" href="/messages/{{ profile.username }}#compose">Send a private message</a>{% endif %}
+  </p>
 </div>
-<div class="cols">
-  <section class="primary">
-    <h2>Threads</h2>
-    {% if threads %}<ul class="threads">{% for t in threads %}{{ thread_row(t, show_sf=True) }}{% endfor %}</ul>
-    {% else %}<p class="empty">No threads.</p>{% endif %}
-  </section>
-  <aside class="secondary">
-    <h2>Recent replies</h2>
-    {% if posts %}
-    <ul class="plain">
-      {% for p in posts %}
-      <li><a href="/p/{{ p.id }}">{{ p.thread.title }}</a><div class="meta">{{ p.created_at|timeago }}</div></li>
-      {% endfor %}
-    </ul>
-    {% else %}<p class="empty">No replies.</p>{% endif %}
-  </aside>
-</div>
+
+<h2 id="posts">Recent posts</h2>
+{% if items %}
+{{ pager(page, pages, user_path(profile), "#posts") }}
+<ol class="activity">
+  {% for item in items %}
+  {% set is_thread = item.__tablename__ == 'threads' %}
+  {% set t = item if is_thread else item.thread %}
+  <li class="activity-item card">
+    <div class="post-meta">
+      {% if is_thread %}Started <a href="/t/{{ t.id }}">{{ t.title }}</a>
+      {% else %}Replied in <a href="/p/{{ item.id }}">{{ t.title }}</a>{% endif %}
+      in {{ sf_link(t.subforum) }}
+      · <time title="{{ item.created_at|iso }}">{{ item.created_at|timeago }}</time>
+      {% if item.updated_at %} · edited{% endif %}
+    </div>
+    <div class="content">{{ item.content_html|safe }}</div>
+  </li>
+  {% endfor %}
+</ol>
+{{ pager(page, pages, user_path(profile), "#posts") }}
+{% else %}
+<p class="empty">No posts yet.</p>
+{% endif %}
 {% endblock %}

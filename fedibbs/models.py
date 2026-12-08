@@ -52,6 +52,10 @@ class User(Base):
     avatar_url: Mapped[str | None] = mapped_column(String(2048))
     post_format: Mapped[str | None] = mapped_column(String(16))  # last format used: markdown/bbcode
     time_format: Mapped[str | None] = mapped_column(String(16))  # "relative" (None) or "absolute"
+    # Shown under the user's posts on this server (not federated). Source kept for editing.
+    signature_source: Mapped[str | None] = mapped_column(Text)
+    signature_format: Mapped[str | None] = mapped_column(String(16))
+    signature_html: Mapped[str | None] = mapped_column(Text)
     public_key_pem: Mapped[str | None] = mapped_column(Text)
     private_key_pem: Mapped[str | None] = mapped_column(Text)
     password_hash: Mapped[str | None] = mapped_column(String(255))
@@ -232,6 +236,26 @@ class Notification(Base):
     actor: Mapped[User] = relationship(foreign_keys=[actor_id])
     thread: Mapped[Thread] = relationship()
     post: Mapped["Post | None"] = relationship()
+
+
+class Message(Base):
+    """A private message between two local users. Each side can hide it from their own view."""
+
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    recipient_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    content_html: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str | None] = mapped_column(Text)
+    source_format: Mapped[str | None] = mapped_column(String(16))
+    read: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    sender_deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    recipient_deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    sender: Mapped[User] = relationship(foreign_keys=[sender_id])
+    recipient: Mapped[User] = relationship(foreign_keys=[recipient_id])
 
 
 class SubforumBan(Base):

@@ -147,7 +147,9 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
 ## Known limitations / next steps
 
 - Subforums are moderated only by local users. Remote moderators are not supported yet.
-- No votes/likes, notifications, mentions, images/uploads, or full-text search beyond titles.
+- No votes/likes, image uploads in posts, or full-text search beyond titles.
+- Private messages only work between users on the same server (they are not federated yet).
+- Signatures are shown only on the server the user belongs to; other servers never receive them.
 - No account deletion or migration (`Move`) yet.
 - SQLite is fine for a small to medium instance. Moving to Postgres means changing the engine URL
   and adding migrations (Alembic). There are no migrations yet, so schema changes currently need a

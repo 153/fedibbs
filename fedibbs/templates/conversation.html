@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "macros.html" import avatar, author_link, pager, editor %}
+{% block title %}Messages with {{ other.name }} · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/messages">Messages</a> › {{ other.name }}</div>
+<div class="heading-row">
+  <h1>Conversation with {{ author_link(other) }}</h1>
+  {% if items %}
+  <form method="post" action="/messages/{{ other.username }}/delete">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="link danger" title="Removes it from your messages only; {{ other.username }} keeps their copy">Delete conversation</button>
+  </form>
+  {% endif %}
+</div>
+
+{{ pager(page, pages, '/messages/' ~ other.username) }}
+{% for m in items %}
+<article class="post message{% if m.sender_id == user.id %} mine{% endif %}" id="m{{ m.id }}">
+  <aside class="post-author">
+    {{ avatar(m.sender) }}
+    {{ author_link(m.sender) }}
+  </aside>
+  <div class="post-body">
+    <div class="post-meta"><a href="#m{{ m.id }}"><time title="{{ m.created_at|iso }}">{{ m.created_at|timeago }}</time></a>
+      {% if m.sender_id == user.id %} · {{ 'read' if m.read else 'not read yet' }}{% endif %}</div>
+    <div class="content">{{ m.content_html|safe }}</div>
+  </div>
+</article>
+{% else %}
+<p class="empty">No messages with {{ other.name }} yet.</p>
+{% endfor %}
+{{ pager(page, pages, '/messages/' ~ other.username) }}
+
+{% if block %}
+<p class="empty">{{ block }}</p>
+{% else %}
+<section class="card" id="compose">
+  <h2>Send a message to {{ other.name }}</h2>
+  <form method="post" action="/messages/{{ other.username }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ editor("", fmt, rows=6, required=True, placeholder="Write a private message", id="message-body") }}
+    <button class="btn">Send</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

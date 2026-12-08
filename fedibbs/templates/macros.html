@@ -57,12 +57,29 @@
 
 {% macro csrf_field(csrf) -%}<input type="hidden" name="csrf" value="{{ csrf }}">{%- endmacro %}
 
-{% macro pager(page, pages, base) -%}
+{% macro pager(page, pages, base, anchor="") -%}
   {% if pages > 1 %}
-  <nav class="pager">
-    {% if page > 1 %}<a href="{{ base }}?page={{ page - 1 }}">&larr; Prev</a>{% endif %}
-    <span>Page {{ page }} of {{ pages }}</span>
-    {% if page < pages %}<a href="{{ base }}?page={{ page + 1 }}">Next &rarr;</a>{% endif %}
+  {% set sep = '&' if '?' in base else '?' %}
+  <nav class="pager" aria-label="Pages">
+    {% if page > 1 %}<a href="{{ base }}{{ sep }}page={{ page - 1 }}{{ anchor }}" rel="prev">&larr; Prev</a>{% endif %}
+    <span class="pages">
+    {%- set shown = namespace(last=0) %}
+    {%- for n in range(1, pages + 1) %}
+      {%- if n == 1 or n == pages or (n - page)|abs <= 2 %}
+        {%- if n > shown.last + 1 %}<span class="gap">…</span>{% endif %}
+        {%- if n == page %}<span class="current" aria-current="page">{{ n }}</span>
+        {%- else %}<a href="{{ base }}{{ sep }}page={{ n }}{{ anchor }}">{{ n }}</a>{% endif %}
+        {%- set shown.last = n %}
+      {%- endif %}
+    {%- endfor %}
+    </span>
+    {% if page < pages %}<a href="{{ base }}{{ sep }}page={{ page + 1 }}{{ anchor }}" rel="next">Next &rarr;</a>{% endif %}
   </nav>
   {% endif %}
+{%- endmacro %}
+
+{% macro signature(u) -%}
+  {%- if u.local and u.signature_html %}
+  <div class="signature content">{{ u.signature_html|safe }}</div>
+  {%- endif %}
 {%- endmacro %}

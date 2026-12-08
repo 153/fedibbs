@@ -123,17 +123,19 @@ templates.env.filters["iso"] = when_other
 
 
 def render(request: Request, name: str, user: User | None, status_code: int = 200, **ctx):
-    unread = 0
+    unread = unread_messages = 0
     if user is not None:
         from ..db import SessionLocal
-        from ..services import unread_count
+        from ..services import unread_count, unread_message_count
         with SessionLocal() as db:
             unread = unread_count(db, user)
+            unread_messages = unread_message_count(db, user)
     ctx.update(
         user=user,
         csrf=csrf_token(request),
         flashes=pop_flashes(request),
         unread_notifications=unread,
+        unread_messages=unread_messages,
     )
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
 

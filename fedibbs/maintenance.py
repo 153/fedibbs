@@ -14,7 +14,7 @@ from .db import Base, engine
 
 # Tables whose text may contain this server's own URLs. Deliberately not included:
 # deliveries (already-signed outgoing messages), seen_activities, kv (keys).
-URL_TABLES = ("users", "subforums", "threads", "posts", "subscriptions", "modlog")
+URL_TABLES = ("users", "subforums", "threads", "posts", "subscriptions", "modlog", "messages")
 SKIP_COLUMNS = {"password_hash", "public_key_pem", "private_key_pem", "post_format", "time_format",
                 "source_format", "username", "name", "domain"}
 

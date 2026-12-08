@@ -621,3 +621,147 @@ def mark_all_read(db: Session, user: User) -> None:
     db.execute(update(Notification).where(Notification.user_id == user.id, Notification.read.is_(False))
                .values(read=True))
     db.commit()
+
+
+# ---- signatures ---------------------------------------------------------------------
+
+MAX_SIGNATURE = 500
+
+
+def set_signature(db: Session, user: User, source: str, fmt: str = "markdown") -> None:
+    """Save (or with blank text, clear) the signature shown under a local user's posts."""
+    if not user.local:
+        raise ServiceError("Only local users have signatures.", 403)
+    source = (source or "").replace("\r\n", "\n").strip()
+    if len(source) > MAX_SIGNATURE:
+        raise ServiceError(f"Signatures can be at most {MAX_SIGNATURE} characters (yours is {len(source)}).")
+    fmt = normalize_format(fmt)
+    if source:
+        user.signature_source = source
+        user.signature_format = None if fmt == "markdown" else fmt
+        user.signature_html = render(source, fmt, mention_lookup(db))
+    else:
+        user.signature_source = user.signature_format = user.signature_html = None
+    db.commit()
+
+
+# ---- profile activity -----------------------------------------------------------------
+
+
+def user_activity(db: Session, user: User, offset: int, limit: int) -> tuple[list[Thread | Post], int]:
+    """A user's threads and replies together, newest first, leaving out deleted ones
+    (and replies in deleted threads). Returns (one page of items, total count)."""
+    from sqlalchemy import literal, union_all
+
+    threads = (select(literal("t").label("kind"), Thread.id.label("id"), Thread.created_at.label("at"))
+               .where(Thread.author_id == user.id, Thread.deleted.is_(False)))
+    posts = (select(literal("p").label("kind"), Post.id.label("id"), Post.created_at.label("at"))
+             .join(Thread, Thread.id == Post.thread_id)
+             .where(Post.author_id == user.id, Post.deleted.is_(False), Thread.deleted.is_(False)))
+    both = union_all(threads, posts).subquery()
+    total = db.scalar(select(func.count()).select_from(both)) or 0
+    rows = db.execute(select(both.c.kind, both.c.id)
+                      .order_by(both.c.at.desc(), both.c.kind, both.c.id.desc())
+                      .offset(offset).limit(limit)).all()
+    t_ids = [i for k, i in rows if k == "t"]
+    p_ids = [i for k, i in rows if k == "p"]
+    by_key: dict[tuple[str, int], Thread | Post] = {}
+    if t_ids:
+        by_key.update((("t", t.id), t) for t in db.scalars(select(Thread).where(Thread.id.in_(t_ids))))
+    if p_ids:
+        by_key.update((("p", p.id), p) for p in db.scalars(select(Post).where(Post.id.in_(p_ids))))
+    return [by_key[(k, i)] for k, i in rows if (k, i) in by_key], total
+
+
+# ---- private messages -----------------------------------------------------------------
+
+MAX_MESSAGE = 20_000
+
+
+def check_can_message(sender: User, recipient: User) -> None:
+    if not sender.local:
+        raise ServiceError("Only local users can send messages.", 403)
+    if sender.is_suspended:
+        raise ServiceError("Your account is suspended.", 403)
+    if recipient.id == sender.id:
+        raise ServiceError("You can't send a message to yourself.")
+    if not recipient.local:
+        raise ServiceError("Private messages only work between users on this server for now.")
+    if recipient.is_suspended:
+        raise ServiceError(f"{recipient.username}'s account is suspended.")
+
+
+def send_message(db: Session, sender: User, recipient: User, body: str, fmt: str = "markdown"):
+    from .models import Message
+
+    check_can_message(sender, recipient)
+    body = _clean_text(body, MAX_MESSAGE, "Message")
+    fmt = normalize_format(fmt)
+    msg = Message(sender_id=sender.id, recipient_id=recipient.id, source=body,
+                  source_format=None if fmt == "markdown" else fmt,
+                  content_html=render(body, fmt, mention_lookup(db)))
+    db.add(msg)
+    sender.post_format = fmt
+    db.commit()
+    return msg
+
+
+def _conversation_filter(user: User, other: User):
+    from .models import Message
+    return or_(
+        (Message.sender_id == user.id) & (Message.recipient_id == other.id) & Message.sender_deleted.is_(False),
+        (Message.sender_id == other.id) & (Message.recipient_id == user.id) & Message.recipient_deleted.is_(False),
+    )
+
+
+def list_conversations(db: Session, user: User) -> list[dict]:
+    """One entry per person `user` has exchanged messages with, most recent first:
+    {"other": User, "last": Message, "unread": int}."""
+    from sqlalchemy import case
+    from .models import Message
+
+    mine = or_((Message.sender_id == user.id) & Message.sender_deleted.is_(False),
+               (Message.recipient_id == user.id) & Message.recipient_deleted.is_(False))
+    other_id = case((Message.sender_id == user.id, Message.recipient_id), else_=Message.sender_id)
+    rows = db.execute(
+        select(other_id.label("other"), func.max(Message.id).label("last_id"),
+               func.sum(case(((Message.recipient_id == user.id) & Message.read.is_(False), 1), else_=0)))
+        .where(mine).group_by(other_id).order_by(func.max(Message.id).desc())
+    ).all()
+    if not rows:
+        return []
+    users = {u.id: u for u in db.scalars(select(User).where(User.id.in_([r[0] for r in rows])))}
+    msgs = {m.id: m for m in db.scalars(select(Message).where(Message.id.in_([r[1] for r in rows])))}
+    return [{"other": users[o], "last": msgs[m], "unread": int(n or 0)} for o, m, n in rows if o in users]
+
+
+def conversation(db: Session, user: User, other: User, offset: int, limit: int):
+    """Messages between two users, oldest first, as (page, total)."""
+    from .models import Message
+    q = select(Message).where(_conversation_filter(user, other))
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
+    items = db.scalars(q.order_by(Message.created_at, Message.id).offset(offset).limit(limit)).all()
+    return items, total
+
+
+def mark_conversation_read(db: Session, user: User, other: User) -> None:
+    from .models import Message
+    db.execute(update(Message).where(Message.sender_id == other.id, Message.recipient_id == user.id,
+                                     Message.read.is_(False)).values(read=True))
+    db.commit()
+
+
+def delete_conversation(db: Session, user: User, other: User) -> None:
+    """Hide a conversation from `user`'s view only; the other person keeps their copy."""
+    from .models import Message
+    db.execute(update(Message).where(Message.sender_id == user.id, Message.recipient_id == other.id)
+               .values(sender_deleted=True))
+    db.execute(update(Message).where(Message.sender_id == other.id, Message.recipient_id == user.id)
+               .values(recipient_deleted=True, read=True))
+    db.commit()
+
+
+def unread_message_count(db: Session, user: User) -> int:
+    from .models import Message
+    return db.scalar(select(func.count()).select_from(Message).where(
+        Message.recipient_id == user.id, Message.read.is_(False), Message.recipient_deleted.is_(False))) or 0

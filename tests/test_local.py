@@ -675,3 +675,136 @@ def test_atom_feeds(make_client):
     assert '<link rel="alternate" type="application/atom+xml"' in page and 'href="/f/feedsf/feed.atom"' in page
     page = c.get(f"/t/{first}").text
     assert f'href="/t/{first}/feed.atom"' in page and "Atom feed" in page
+
+
+def test_pagination_of_subforums_threads_and_profiles(make_client):
+    c = make_client()
+    tok = register(c, "pager")
+    c.post("/new-subforum", data={"name": "pages", "title": "Pages", "csrf": tok})
+    tids = [_thread_id(c.post("/f/pages/new", data={"title": f"Thread {i}", "body": "x", "csrf": tok}))
+            for i in range(12)]
+
+    # Subforum: 10 threads per page, most recent activity first.
+    page1 = c.get("/f/pages").text
+    assert page1.count('class="thread-row') == 10
+    assert "Thread 11" in page1 and "Thread 1<" not in page1
+    assert 'href="/f/pages?page=2"' in page1
+    page2 = c.get("/f/pages?page=2").text
+    assert page2.count('class="thread-row') == 2 and "Thread 0<" in page2
+    assert c.get("/f/pages?page=99").text.count('class="thread-row') == 2   # clamped to the last page
+
+    # Thread: 10 posts per page, the opening post being the first of page 1.
+    tid = tids[0]
+    replies = []
+    for i in range(20):
+        r = c.post(f"/t/{tid}/reply", data={"body": f"reply number {i}", "csrf": tok})
+        replies.append(int(r.headers["location"].rsplit("#p", 1)[1]))
+        expected_page = (i + 1) // 10 + 1
+        assert r.headers["location"].startswith(f"/t/{tid}?page={expected_page}#")
+    t1 = c.get(f"/t/{tid}").text
+    assert 'id="op"' in t1 and t1.count('class="post"') + t1.count('class="post ') == 10
+    assert "reply number 8<" in t1 and "reply number 9<" not in t1
+    t2 = c.get(f"/t/{tid}?page=2").text
+    assert 'id="op"' not in t2 and "reply number 9<" in t2 and "reply number 18<" in t2
+    assert t2.count('<article class="post') == 10
+    t3 = c.get(f"/t/{tid}?page=3").text
+    assert t3.count('<article class="post') == 1 and "reply number 19<" in t3
+    # Permalinks land on the right page.
+    assert c.get(f"/p/{replies[8]}").headers["location"] == f"/t/{tid}?page=1#p{replies[8]}"
+    assert c.get(f"/p/{replies[9]}").headers["location"] == f"/t/{tid}?page=2#p{replies[9]}"
+    assert c.get(f"/p/{replies[19]}").headers["location"] == f"/t/{tid}?page=3#p{replies[19]}"
+
+    # Profile: threads and replies together, newest first, 10 per page; deleted ones left out.
+    c.post(f"/p/{replies[19]}/delete", data={"csrf": tok})
+    c.post(f"/t/{tids[1]}/delete", data={"csrf": tok})
+    prof = c.get("/u/pager").text
+    assert "30 posts (11 threads)" in prof     # 12 threads + 20 replies - 2 deleted
+    assert prof.count('class="activity-item') == 10
+    assert prof.index("reply number 18") < prof.index("reply number 17")
+    assert "reply number 19" not in prof
+    last = c.get("/u/pager?page=3").text
+    assert last.count('class="activity-item') == 10 and "Replied" not in last and "Thread 0<" in last
+    assert c.get("/u/pager?page=9").headers["location"] == "/u/pager?page=3"
+
+
+def test_signatures(make_client):
+    c = make_client()
+    tok = register(c, "signer")
+    c.post("/new-subforum", data={"name": "sigs", "title": "Sigs", "csrf": tok})
+    tid = _thread_id(c.post("/f/sigs/new", data={"title": "Hi", "body": "opening", "csrf": tok}))
+    c.post(f"/t/{tid}/reply", data={"body": "a reply", "csrf": tok})
+
+    r = c.post("/settings/signature", data={"body": "[b]Signed[/b], [url=https://example.com]site[/url]",
+                                            "format": "bbcode", "csrf": tok})
+    assert r.status_code == 303
+    page = c.get(f"/t/{tid}").text
+    assert page.count('<div class="signature content"><strong>Signed</strong>') == 2   # OP and reply
+    settings_page = c.get("/settings").text
+    assert "[b]Signed[/b]" in settings_page and 'value="bbcode" checked' in settings_page
+
+    # Visitors see it too; profiles don't repeat it on every item.
+    anon = make_client()
+    assert "<strong>Signed</strong>" in anon.get(f"/t/{tid}").text
+    assert "<strong>Signed</strong>" not in c.get("/u/signer").text
+
+    # Script is stripped like in posts, and over-long signatures are refused without losing the draft.
+    c.post("/settings/signature", data={"body": "<script>alert(1)</script>ok", "csrf": tok})
+    assert "<script>alert" not in c.get(f"/t/{tid}").text
+    r = c.post("/settings/signature", data={"body": "y" * 501, "csrf": tok})
+    assert r.status_code == 400 and "at most 500" in r.text and "y" * 501 in r.text
+
+    # The signature isn't sent to other servers.
+    assert "ok" not in json.dumps(c.get(f"/t/{tid}", headers=AP).json()).replace("opening", "")
+
+    c.post("/settings/signature", data={"body": "  ", "csrf": tok})
+    assert 'class="signature' not in c.get(f"/t/{tid}").text
+
+
+def test_private_messages(make_client):
+    alice, bob, carol = make_client(), make_client(), make_client()
+    atok = register(alice, "pm_alice")
+    btok = register(bob, "pm_bob")
+    ctok = register(carol, "pm_carol")
+
+    assert "Send a private message" in alice.get("/u/pm_bob").text
+    assert "Send a private message" not in alice.get("/u/pm_alice").text
+    assert make_client().get("/messages").status_code in (302, 303, 307)   # login required
+
+    r = alice.post("/messages/pm_bob", data={"body": "Hi **Bob**", "csrf": atok})
+    assert r.status_code == 303 and r.headers["location"].startswith("/messages/pm_bob#m")
+    alice.post("/messages/pm_bob", data={"body": "[i]second[/i]", "format": "bbcode", "csrf": atok})
+
+    # Bob sees an unread badge and the conversation; opening it marks it read.
+    home = bob.get("/").text
+    assert re.search(r'href="/messages"[^>]*>Messages <span class="badge">2</span>', home)
+    inbox = bob.get("/messages").text
+    assert "pm_alice" in inbox and "2 new" in inbox and "second" in inbox
+    convo = bob.get("/messages/pm_alice").text
+    assert "<strong>Bob</strong>" in convo and "<em>second</em>" in convo
+    assert '<span class="badge">' not in bob.get("/messages").text
+    assert "· read" in alice.get("/messages/pm_bob").text
+
+    bob.post("/messages/pm_alice", data={"body": "hello back", "csrf": btok})
+    assert "You: hello back" in bob.get("/messages").text
+
+    # Carol can't see their conversation; her own is empty.
+    cc = carol.get("/messages/pm_alice").text
+    assert "No messages with" in cc and "Bob</strong>" not in cc and "pm_bob" not in carol.get("/messages").text
+
+    # Not to yourself, not empty, not to unknown users; CSRF required.
+    assert alice.get("/messages/pm_alice").headers["location"] == "/messages"
+    r = alice.post("/messages/pm_alice", data={"body": "me", "csrf": atok})
+    assert r.status_code == 303 and "yourself" in alice.get("/messages").text
+    alice.post("/messages/pm_bob", data={"body": "  ", "csrf": atok})
+    assert "cannot be empty" in alice.get("/messages/pm_bob").text
+    assert alice.post("/messages/nobody", data={"body": "x", "csrf": atok}).status_code == 404
+    assert alice.post("/messages/pm_bob", data={"body": "x"}).status_code == 403
+    assert alice.get("/messages?to=pm_carol").headers["location"] == "/messages/pm_carol"
+
+    # Deleting hides it from one side only.
+    alice.post("/messages/pm_bob/delete", data={"csrf": atok})
+    assert 'href="/messages/pm_bob"' not in alice.get("/messages").text
+    assert "hello back" in bob.get("/messages/pm_alice").text
+    bob.post("/messages/pm_alice", data={"body": "are you there?", "csrf": btok})
+    ac = alice.get("/messages/pm_bob").text
+    assert "are you there?" in ac and "hello back" not in ac

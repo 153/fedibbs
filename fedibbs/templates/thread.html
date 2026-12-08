@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import author_link, sf_link, pager, avatar, editor %}
+{% from "macros.html" import author_link, sf_link, pager, avatar, editor, signature %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
 {% block head %}{% if not thread.deleted %}<link rel="alternate" type="application/atom+xml" title="{{ thread.title }}: replies" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
@@ -47,6 +47,8 @@
 </div>
 {% endif %}
 
+{{ pager(page, pages, '/t/' ~ thread.id) }}
+
 {% if page == 1 %}
 <article class="post op" id="op">
   <aside class="post-author">
@@ -61,6 +63,7 @@
       {% if not thread.local %} · <a href="{{ thread.url or thread.ap_id }}" rel="nofollow noopener">original</a>{% endif %}
     </div>
     <div class="content">{{ thread.content_html|safe }}</div>
+    {{ signature(thread.author) }}
     {% if user %}
     <div class="post-actions">
       {% if can_reply and not thread.deleted %}<a class="quote-link" data-quote="op" href="/t/{{ thread.id }}?page={{ page }}&amp;quote=op#reply">Quote</a>{% endif %}
@@ -104,6 +107,7 @@
         <blockquote class="quote"><div class="meta">{{ p.parent.author.name }} wrote:</div>{{ p.parent.content_html|safe }}</blockquote>
       {% endif %}
       <div class="content">{{ p.content_html|safe }}</div>
+      {{ signature(p.author) }}
     {% endif %}
     {% if user and not p.deleted %}
     <div class="post-actions">

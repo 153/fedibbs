@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "macros.html" import avatar %}
+{% block title %}Messages · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="heading-row">
+  <h1>Private messages</h1>
+  <form class="inline new-message" method="get" action="/messages">
+    <input name="to" placeholder="Username" aria-label="Username to message" required class="small-input">
+    <button class="btn small">New message</button>
+  </form>
+</div>
+{% if conversations %}
+<ul class="notifications conversations">
+  {% for c in conversations %}
+  <li class="notification{% if c.unread %} unread{% endif %}">
+    {{ avatar(c.other) }}
+    <a class="notif-body" href="/messages/{{ c.other.username }}">
+      <span class="notif-text"><strong>{{ c.other.name }}</strong>
+        {% if c.other.display_name %}<span class="meta">@{{ c.other.username }}</span>{% endif %}
+        {% if c.unread %}<span class="badge">{{ c.unread }} new</span>{% endif %}</span>
+      <span class="notif-excerpt">{% if c.last.sender_id == user.id %}You: {% endif %}{{ c.last.content_html|excerpt }}</span>
+      <time class="meta" title="{{ c.last.created_at|iso }}">{{ c.last.created_at|timeago }}</time>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No messages yet. To start a conversation, enter a username above or use
+"Send a private message" on someone's profile.</p>
+{% endif %}
+<p class="hint">Private messages are only visible to you and the other person (and this server's admins can read the database).
+They only work between users on this server.</p>
+{% endblock %}
