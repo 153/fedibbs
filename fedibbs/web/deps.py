@@ -212,6 +212,21 @@ def _youtube(html_text: str | None) -> str | None:
     return youtube_embed_url(html_text)
 
 
+def _local_links(html_text: str | None):
+    """Sanitized content, with links to threads and replies we hold pointed at our copy."""
+    from markupsafe import Markup
+    from ..db import SessionLocal
+    from ..objectlinks import localize
+    html_text = html_text or ""
+    if 'href="http' not in html_text:
+        return Markup(html_text)
+    with SessionLocal() as db:
+        return Markup(localize(db, html_text))
+
+
+templates.env.filters["local_links"] = _local_links
+
+
 def _upload_hint() -> str:
     from ..uploads import allowed_description
     return allowed_description()

@@ -7,11 +7,12 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from .. import urls
 from ..config import settings
 from ..content import mentioned_urls
+from ..objectlinks import object_link_tags
 from ..models import Post, Subforum, SubforumModerator, Subscription, Thread, User
 from . import AS_PUBLIC, CONTEXT
 
@@ -100,6 +101,16 @@ def _add_mentions(obj: dict, html: str) -> None:
     obj["cc"] = list(dict.fromkeys([*obj["cc"], *(h for h in hrefs if not urls.is_local(h))]))
 
 
+def _add_object_links(obj: dict, item: Thread | Post) -> None:
+    """FEP-e232 tags for links to threads and replies we hold (by their canonical ids)."""
+    db = object_session(item)
+    if db is None:
+        return
+    tags = object_link_tags(db, item.content_html or "")
+    if tags:
+        obj["tag"] = [*obj.get("tag", []), *tags]
+
+
 def _add_attachment(obj: dict, item: Thread | Post) -> None:
     if not item.attachment_url:
         return
@@ -171,6 +182,7 @@ def thread_object(thread: Thread) -> dict:
     if thread.poll is not None:
         _add_poll(obj, thread)
     _add_mentions(obj, thread.content_html)
+    _add_object_links(obj, thread)
     _add_attachment(obj, thread)
     if thread.source is not None and (thread.source_format or "markdown") == "markdown":
         obj["source"] = {"content": thread.source, "mediaType": "text/markdown"}
@@ -204,6 +216,7 @@ def post_object(post: Post) -> dict:
         "distinguished": False,
     }
     _add_mentions(obj, post.content_html)
+    _add_object_links(obj, post)
     _add_attachment(obj, post)
     if post.source is not None and (post.source_format or "markdown") == "markdown":
         obj["source"] = {"content": post.source, "mediaType": "text/markdown"}

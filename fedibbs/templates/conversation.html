@@ -23,7 +23,7 @@
   <div class="post-body">
     <div class="post-meta"><a href="#m{{ m.id }}"><time title="{{ m.created_at|iso }}">{{ m.created_at|timeago }}</time></a>
       {% if m.sender_id == user.id %} · {{ 'read' if m.read else 'not read yet' }}{% endif %}</div>
-    <div class="content">{{ m.content_html|safe }}</div>
+    <div class="content">{{ m.content_html|local_links }}</div>
     {{ post_extras(m) }}
   </div>
 </article>

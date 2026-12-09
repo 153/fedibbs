@@ -75,7 +75,7 @@
       · <time title="{{ item.created_at|iso }}">{{ item.created_at|timeago }}</time>
       {% if item.updated_at %} · edited{% endif %}
     </div>
-    <div class="content">{{ item.content_html|safe }}</div>
+    <div class="content">{{ item.content_html|local_links }}</div>
     {{ post_extras(item) }}
   </li>
   {% endfor %}

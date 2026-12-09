@@ -119,3 +119,48 @@ def test_remote_object_outside_a_subforum(remote):
 def test_remote_addresses_need_a_login(make_client):
     r = _search(make_client(), f"{R}/post/1")
     assert r.status_code == 200 and "Log in to look up" in r.text
+
+
+# ---- links in content to threads we hold ----------------------------------------------------
+
+
+def _remote_thread(db, stamp, deleted=False):
+    from fedibbs.models import Subforum, Thread, User, utcnow
+    sf = Subforum(name=f"linked{stamp}", domain="forum.example", local=False, ap_id=f"{R}/c/linked{stamp}",
+                  inbox=f"{R}/c/linked{stamp}/inbox", fetched_at=utcnow())
+    author = User(username=f"writer{stamp}", domain="forum.example", local=False, ap_id=f"{R}/u/writer{stamp}",
+                  fetched_at=utcnow())
+    db.add_all([sf, author])
+    db.flush()
+    t = Thread(ap_id=f"{R}/post/{stamp}", url=f"{R}/pretty/{stamp}", subforum_id=sf.id, author_id=author.id,
+               local=False, title="Elsewhere", content_html="<p>x</p>", deleted=deleted)
+    db.add(t)
+    db.commit()
+    return t.id
+
+
+def test_links_to_known_threads_open_our_copy(make_client):
+    from fedibbs.db import SessionLocal
+    stamp = next(_names)
+    with SessionLocal() as db:
+        known = _remote_thread(db, f"k{stamp}")
+        gone = _remote_thread(db, f"g{stamp}", deleted=True)
+
+    c = make_client()
+    tok = register(c, f"linker{stamp}")
+    c.post("/new-subforum", data={"name": f"links{stamp}", "title": "Links", "csrf": tok})
+    body = (f"See [that one]({R}/pretty/k{stamp}#comments), [by id]({R}/post/k{stamp}), "
+            f"[gone]({R}/post/g{stamp}) and [unknown]({R}/post/nope).")
+    tid = _thread_id(c.post(f"/f/links{stamp}/new", data={"title": "Links", "body": body, "csrf": tok}))
+
+    page = c.get(f"/t/{tid}").text
+    assert f'href="/t/{known}" ' in page and f'title="{R}/pretty/k{stamp}#comments"' in page
+    assert f'title="{R}/post/k{stamp}"' in page
+    assert f'href="{R}/post/g{stamp}"' in page and f'href="/t/{gone}"' not in page
+    assert f'href="{R}/post/nope"' in page
+
+    obj = c.get(f"/t/{tid}", headers={"Accept": "application/activity+json"}).json()
+    links = [t for t in obj.get("tag", []) if t["type"] == "Link"]
+    assert links == [{"type": "Link", "href": f"{R}/post/k{stamp}", "name": "that one",
+                      "mediaType": 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'}]
+    assert f"{R}/pretty/k{stamp}#comments" in obj["content"]   # the content itself is unchanged
