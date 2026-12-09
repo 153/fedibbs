@@ -489,3 +489,7 @@ details.poll-new select { width: auto; }
 .server-heading h3 { margin: 0; }
 .forums .actions { margin-top: 6px; }
 .forums tr.muted-row td { opacity: .6; }
+.heading-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.btn.with-icon { display: inline-flex; align-items: center; gap: 6px; }
+.btn.with-icon .icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; flex: none; }

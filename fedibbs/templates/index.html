@@ -5,9 +5,11 @@
   <section class="primary">
     <div class="heading-row">
       <h1>Subforums</h1>
-      <span>
-        <a class="btn small secondary" href="/discover">Discover forums on other servers</a>
-        {% if user %}<a class="btn small secondary" href="/new-subforum">New subforum</a>{% endif %}
+      <span class="heading-actions">
+        <a class="btn small secondary with-icon" href="/discover">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>Discover</a>
+        {% if user %}<a class="btn small secondary with-icon" href="/new-subforum">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New subforum</a>{% endif %}
       </span>
     </div>
     {% if local %}
