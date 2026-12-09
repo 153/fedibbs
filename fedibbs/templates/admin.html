@@ -87,6 +87,12 @@
 </section>
 <aside class="secondary">
   <div class="box">
+    <h3>Network directory</h3>
+    <p class="meta">Servers and forums on the <a href="/discover">discover page</a>: add, feature or hide them.</p>
+    {% if directory_waiting %}<p><a href="/admin/discover#waiting"><strong>{{ directory_waiting }} server{{ '' if directory_waiting == 1 else 's' }} waiting for approval</strong></a></p>{% endif %}
+    <a class="btn small secondary" href="/admin/discover">Manage the directory</a>
+  </div>
+  <div class="box">
     <h3>Limited servers</h3>
     <form method="post" action="/admin/blocks">
       <input type="hidden" name="csrf" value="{{ csrf }}">

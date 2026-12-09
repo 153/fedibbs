@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field %}
+{% block title %}NSFW · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<section class="narrow card">
+  <h1>Adult content</h1>
+  <p><strong>{{ sf.title }}</strong> (!{{ sf.name }}@{{ sf.domain }}) is marked NSFW. NSFW content is hidden {% if user %}in your settings{% else %}for visitors who haven't confirmed their age{% endif %}.</p>
+  <form method="post" action="/nsfw">
+    {{ csrf_field(csrf) }}
+    <input type="hidden" name="show" value="1">
+    <input type="hidden" name="next" value="{{ request.url.path ~ ('?' ~ request.url.query if request.url.query else '') }}">
+    <label class="check"><input type="checkbox" name="adult" value="true" required> I'm 18 or older and want to see NSFW content</label>
+    <button class="btn">Show NSFW content</button>
+  </form>
+  <p class="meta">{% if user %}You can change this later in <a href="/settings">Settings</a>.{% else %}This lasts until you close your browser or log in. Logged-in users choose in their settings.{% endif %}
+    <a href="/">Back to the front page</a></p>
+</section>
+{% endblock %}

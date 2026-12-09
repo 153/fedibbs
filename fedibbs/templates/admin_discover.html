@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field %}
+{% block title %}Network directory · Admin · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="heading-row">
+  <h1>Network directory</h1>
+  <a class="btn small secondary" href="/discover">Discover page</a>
+</div>
+<p class="meta">Servers listed on <a href="/discover">/discover</a>. They're found in what federates here, or added below, and crawled about once a day
+  {%- if not settings.discovery %} (<strong>crawling is off</strong>: turn on “Crawl the network” in <a href="/admin/settings">settings</a>){% endif %}.
+  Blocked domains are never crawled or shown. Hidden servers aren't shown or crawled.
+  The servers listed here (crawled, not hidden) are passed on to other fedibbs servers.</p>
+
+{% if waiting %}
+<section class="card" id="waiting">
+  <div class="heading-row">
+    <h2>Waiting for approval ({{ waiting|length }})</h2>
+    <form class="inline" method="post" action="/admin/discover">
+      {{ csrf_field(csrf) }}
+      <button class="btn small" name="action" value="approve_all">Approve all</button>
+      <button class="btn small secondary" name="action" value="dismiss_all">Turn all down</button>
+    </form>
+  </div>
+  <p class="meta">Other fedibbs servers listed these. Nothing is fetched from them until you approve one; a turned-down
+    server stays off the discover page{% if settings.peer_approval %}. To skip this step, turn off “Approve servers shared
+    by other fedibbs servers” in <a href="/admin/settings">settings</a>{% endif %}.</p>
+  <table class="forums">
+    <tbody>
+    {% for i in waiting %}
+      <tr>
+        <td><a href="https://{{ i.domain }}/" rel="nofollow noopener" target="_blank">{{ i.domain }}</a>
+          <div class="meta">listed by {{ i.learned_from or 'another server' }}, {{ i.created_at|timeago }}</div></td>
+        <td>
+          <form class="inline" method="post" action="/admin/discover">
+            {{ csrf_field(csrf) }}<input type="hidden" name="instance_id" value="{{ i.id }}">
+            <button class="link" name="action" value="approve">approve</button> ·
+            <button class="link danger" name="action" value="dismiss">turn down</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<form class="box" method="post" action="/admin/discover">
+  {{ csrf_field(csrf) }}
+  <h3>Add a server</h3>
+  <input name="domain" placeholder="forum.example" required>
+  <button class="btn small" name="action" value="add">Add and crawl</button>
+</form>
+
+<table class="forums">
+  <thead><tr><th scope="col">Server</th><th scope="col">Status</th><th class="num" scope="col">Forums</th><th scope="col">Actions</th></tr></thead>
+  <tbody>
+  {% for i in instances %}
+    <tr>
+      <td><a href="/discover/{{ i.domain }}">{{ i.domain }}</a>
+        {% if i.featured %}<span class="tag">Featured</span>{% endif %}
+        {% if i.hidden %}<span class="tag muted">Hidden</span>{% endif %}
+        {% if i.id in blocked %}<span class="tag danger">Blocked</span>{% endif %}
+        <div class="meta">{{ i.name or '' }}{% if i.software %} · {{ i.software }} {{ i.version or '' }}{% endif %} · {{ {'admin': 'added by an admin', 'peer': 'listed by ' ~ (i.learned_from or 'another server')}.get(i.source, 'seen in federation') }}</div></td>
+      <td class="meta">{{ i.status }}{% if i.crawled_at %}, {{ i.crawled_at|timeago }}{% endif %}
+        {% if i.last_error %}<div class="break">{{ i.last_error }}</div>{% endif %}</td>
+      <td class="num">{{ i.communities|length }}</td>
+      <td>
+        <form class="inline" method="post" action="/admin/discover">
+          {{ csrf_field(csrf) }}<input type="hidden" name="instance_id" value="{{ i.id }}">
+          <button class="link" name="action" value="crawl">crawl now</button> ·
+          <button class="link" name="action" value="{{ 'unfeature' if i.featured else 'feature' }}">{{ 'unfeature' if i.featured else 'feature' }}</button> ·
+          <button class="link" name="action" value="{{ 'unhide' if i.hidden else 'hide' }}">{{ 'unhide' if i.hidden else 'hide' }}</button>
+        </form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4" class="empty">No servers known yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

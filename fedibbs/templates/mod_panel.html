@@ -15,6 +15,7 @@
       <label>Title <input name="title" value="{{ sf.title }}" required maxlength="255"></label>
       <label>Description (Markdown) <textarea name="description" rows="4" placeholder="Replaces the current description"></textarea></label>
       <label class="check"><input type="checkbox" name="restricted" value="true" {% if sf.posting_restricted_to_mods %}checked{% endif %}> Only moderators can start threads</label>
+      <label class="check"><input type="checkbox" name="nsfw" value="true" {% if sf.nsfw %}checked{% endif %}> NSFW: this subforum is for adult content</label>
       <button class="btn">Save settings</button>
     </form>
   </div>

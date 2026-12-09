@@ -39,7 +39,7 @@ from ..models import (
 )
 from ..security import verify_password
 from ..services import ServiceError
-from .deps import current_user, flash, log_in, render, require_user, sf_path, user_path, verify_csrf
+from .deps import current_user, flash, log_in, render, require_user, sf_path, show_nsfw, user_path, verify_csrf
 
 router = APIRouter()
 
@@ -153,7 +153,8 @@ def index(request: Request, db: Session = Depends(get_db), user: User | None = D
     # Only this server's own subforums; followed remote subforums have their own pages.
     recent = db.scalars(
         select(Thread).join(Subforum, Subforum.id == Thread.subforum_id)
-        .where(Thread.deleted.is_(False), Subforum.local.is_(True), Thread.author_id.not_in(services.ignored_by(user)))
+        .where(Thread.deleted.is_(False), Subforum.local.is_(True), Thread.author_id.not_in(services.ignored_by(user)),
+               *([] if show_nsfw(request, user) else [Subforum.nsfw.is_(False)]))
         .order_by(Thread.last_activity_at.desc()).limit(15)
     ).all()
     return render(request, "index.html", user, groups=groups, local=local, remote=remote, counts=counts,
@@ -208,12 +209,13 @@ def search(request: Request, q: str = "", f: str = "", by: str = "", sort: str =
         if error is None:
             if page == 1 and sf_filter is None and author is None:
                 like = f"%{q}%"
-                results_sf = db.scalars(select(Subforum).where(or_(Subforum.name.like(like), Subforum.title.like(like)))
+                results_sf = db.scalars(select(Subforum).where(or_(Subforum.name.like(like), Subforum.title.like(like)),
+                                                               *([] if show_nsfw(request, user) else [Subforum.nsfw.is_(False)]))
                                         .limit(20)).all()
             page = max(1, page)
             hits, total = fts.search(db, q, subforum_id=sf_filter.id if sf_filter else None,
                                      author_id=author.id if author else None, sort=sort,
-                                     ignoring=user.id if user else None,
+                                     ignoring=user.id if user else None, hide_nsfw=not show_nsfw(request, user),
                                      offset=(page - 1) * SEARCH_PER_PAGE, limit=SEARCH_PER_PAGE)
     params = {"q": q, "f": f, "by": by, "sort": sort if sort == "new" else ""}
     base = "/search?" + urlencode({k: v for k, v in params.items() if v})
@@ -253,7 +255,7 @@ def captcha_image(captcha_id: str):
 @router.post("/register", dependencies=[Depends(verify_csrf)])
 def register(request: Request, username: str = Form(...), password: str = Form(...),
              display_name: str = Form(""), captcha_answer: str = Form("", alias="captcha"),
-             db: Session = Depends(get_db)):
+             wants_nsfw: bool = Form(False, alias="show_nsfw"), db: Session = Depends(get_db)):
     if not settings.open_signups:
         raise HTTPException(403, "Registration is closed.")
     if settings.captcha:
@@ -267,6 +269,9 @@ def register(request: Request, username: str = Form(...), password: str = Form(.
     except ServiceError as e:
         flash(request, e.message, "error")
         return _register_page(request, None, status_code=400, username=username, display_name=display_name)
+    if wants_nsfw:
+        new.show_nsfw = True
+        db.commit()
     log_in(request, new)
     flash(request, f"Welcome, {new.username}!" + (" You are the instance admin." if new.is_admin else ""))
     return redirect("/")
@@ -376,6 +381,8 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
     if wants_activitypub(request.headers.get("accept")) and "@" not in handle:
         return ap_views.subforum_json(db, handle.lower())
     sf = get_subforum_or_404(db, handle)
+    if sf.nsfw and not show_nsfw(request, user) and not services.is_moderator(db, user, sf):
+        return render(request, "nsfw_gate.html", user, sf=sf)
     base = select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False),
                                 Thread.author_id.not_in(services.ignored_by(user)))
     total = db.scalar(select(func.count()).select_from(base.subquery()))
@@ -546,9 +553,10 @@ def _resolve_target_user(db: Session, handle: str) -> User:
 
 @router.post("/f/{handle}/mod/settings", dependencies=[Depends(verify_csrf)])
 def mod_settings(request: Request, handle: str, title: str = Form(...), description: str = Form(""),
-                 restricted: bool = Form(False), db: Session = Depends(get_db), user: User = Depends(require_user)):
+                 restricted: bool = Form(False), nsfw: bool = Form(False), db: Session = Depends(get_db),
+                 user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle)
-    if _try(request, services.update_subforum, db, user, sf, title, description, restricted):
+    if _try(request, services.update_subforum, db, user, sf, title, description, restricted, nsfw):
         flash(request, "Settings saved.")
     return redirect(f"{sf_path(sf)}/mod")
 
@@ -599,6 +607,8 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
         return ap_views.thread_json(thread)
     sf = thread.subforum
     is_mod = services.is_moderator(db, user, sf)
+    if sf.nsfw and not show_nsfw(request, user) and not is_mod:
+        return render(request, "nsfw_gate.html", user, sf=sf)
     own_held = thread.held and user is not None and user.id == thread.author_id
     if thread.deleted and not is_mod and not own_held:
         raise HTTPException(410, "This thread was deleted.")
@@ -1086,9 +1096,10 @@ def change_password(request: Request, current: str = Form(""), new: str = Form("
 
 
 @router.post("/settings/display", dependencies=[Depends(verify_csrf)])
-def save_display_settings(request: Request, time_format: str = Form("relative"), db: Session = Depends(get_db),
-                          user: User = Depends(require_user)):
+def save_display_settings(request: Request, time_format: str = Form("relative"), wants_nsfw: bool = Form(False, alias="show_nsfw"),
+                          db: Session = Depends(get_db), user: User = Depends(require_user)):
     user.time_format = "absolute" if time_format == "absolute" else None
+    user.show_nsfw = wants_nsfw
     db.commit()
     flash(request, "Display settings saved.")
     return redirect("/settings")
@@ -1497,7 +1508,10 @@ def admin_page(request: Request, q: str = "", db: Session = Depends(get_db), use
     delivery_stats = dict(db.execute(select(Delivery.status, func.count()).group_by(Delivery.status)).all())
     failed = db.scalars(select(Delivery).where(Delivery.status != "done")
                         .order_by(Delivery.id.desc()).limit(20)).all()
-    return render(request, "admin.html", user, users=users, blocks=blocks, q=q,
+    from ..models import KnownInstance
+    directory_waiting = db.scalar(select(func.count()).select_from(KnownInstance)
+                                  .where(KnownInstance.pending.is_(True)))
+    return render(request, "admin.html", user, users=users, blocks=blocks, q=q, directory_waiting=directory_waiting,
                   delivery_stats=delivery_stats, failed=failed, durations=services.DURATIONS)
 
 

@@ -52,6 +52,8 @@ class User(Base):
     avatar_url: Mapped[str | None] = mapped_column(String(2048))
     post_format: Mapped[str | None] = mapped_column(String(16))  # last format used: markdown/bbcode
     time_format: Mapped[str | None] = mapped_column(String(16))  # "relative" (None) or "absolute"
+    # Confirmed 18+ and wants to see subforums marked NSFW (they're hidden behind a notice otherwise).
+    show_nsfw: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Shown under the user's posts on this server (not federated). Source kept for editing.
     signature_source: Mapped[str | None] = mapped_column(Text)
     signature_format: Mapped[str | None] = mapped_column(String(16))
@@ -191,6 +193,8 @@ class Subforum(Base):
     public_key_pem: Mapped[str | None] = mapped_column(Text)
     private_key_pem: Mapped[str | None] = mapped_column(Text)
     posting_restricted_to_mods: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Adult content (federated as the Group's `sensitive`).
+    nsfw: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     creator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -671,3 +675,63 @@ class Like(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     user: Mapped[User] = relationship()
+
+
+class KnownInstance(Base):
+    """Another server, for the discover page: found in what federates here, or added by an admin.
+    Crawled now and then for what software it runs (NodeInfo) and which forums it hosts."""
+
+    __tablename__ = "known_instances"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    domain: Mapped[str] = mapped_column(String(255), unique=True)
+    source: Mapped[str] = mapped_column(String(16), default="seen")   # seen · admin · peer
+    # Learned from another fedibbs server's list: not crawled, listed or passed on until an admin
+    # approves it (or it federates with us directly).
+    pending: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", index=True)
+    learned_from: Mapped[str | None] = mapped_column(String(255))
+    software: Mapped[str | None] = mapped_column(String(64))          # from NodeInfo, lowercased
+    version: Mapped[str | None] = mapped_column(String(64))
+    name: Mapped[str | None] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(Text)            # plain text
+    open_signups: Mapped[bool | None] = mapped_column(Boolean)
+    users: Mapped[int | None] = mapped_column(Integer)
+    featured: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # new (never crawled) · ok · error
+    status: Mapped[str] = mapped_column(String(16), default="new", server_default="new")
+    last_error: Mapped[str | None] = mapped_column(Text)
+    failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    crawled_at: Mapped[datetime | None] = mapped_column(DateTime)
+    next_crawl_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    communities: Mapped[list[DirectoryCommunity]] = relationship(
+        back_populates="instance", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class DirectoryCommunity(Base):
+    """A forum (Group) on a known server, as its server lists it. Not a Subforum: it becomes one
+    (through the usual actor fetch) when someone here opens or follows it."""
+
+    __tablename__ = "directory_communities"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    instance_id: Mapped[int] = mapped_column(ForeignKey("known_instances.id", ondelete="CASCADE"), index=True)
+    ap_id: Mapped[str] = mapped_column(String(2048), unique=True)
+    name: Mapped[str] = mapped_column(String(64))
+    title: Mapped[str] = mapped_column(String(255), default="")
+    description: Mapped[str | None] = mapped_column(Text)            # plain text
+    subscribers: Mapped[int | None] = mapped_column(Integer)
+    posts: Mapped[int | None] = mapped_column(Integer)
+    last_activity_at: Mapped[datetime | None] = mapped_column(DateTime)
+    nsfw: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    featured: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    instance: Mapped[KnownInstance] = relationship(back_populates="communities")
+
+    @property
+    def handle(self) -> str:
+        return f"{self.name}@{self.instance.domain}"

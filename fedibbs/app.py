@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import __version__
+from . import __version__, discovery
 from .ap import wants_activitypub
 from .ap.delivery import worker
 from .ap.routes import router as ap_router
@@ -20,6 +20,7 @@ from .config import settings
 from .db import SessionLocal, init_db
 from .services import ServiceError
 from .web.deps import LoginRequired, current_user, render
+from .web.discover import router as discover_router
 from .web.routes import router as web_router
 
 log = logging.getLogger("fedibbs")
@@ -54,10 +55,12 @@ async def lifespan(app: FastAPI):
     init_db()
     if settings.run_delivery:
         worker.start()
+        discovery.worker.start()
     log.info("fedibbs %s serving %s", __version__, settings.base_url)
     yield
     if settings.run_delivery:
         worker.stop()
+        discovery.worker.stop()
 
 
 def _setup_logging() -> None:
@@ -95,6 +98,7 @@ def create_app() -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
     app.include_router(ap_router)
+    app.include_router(discover_router)
     app.include_router(web_router)
 
     def _user(request: Request):

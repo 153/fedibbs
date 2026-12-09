@@ -35,6 +35,9 @@
         Date and time <span class="meta">(e.g. "2026-12-07 19:04", UTC)</span></label>
     </fieldset>
     <p class="hint">Hover over a time to see it the other way.</p>
+    <label class="check"><input type="checkbox" name="show_nsfw" value="true"{% if user.show_nsfw %} checked{% endif %}>
+      I'm 18 or older and want to see NSFW content</label>
+    <p class="hint">Off: subforums marked NSFW are left out of the discover page, recent activity and search, and open behind a notice.</p>
     <button class="btn small">Save</button>
   </form>
 </section>

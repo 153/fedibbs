@@ -136,6 +136,12 @@ OPTIONS: list[Option] = [
     Option("login_days", "login_days", "int", 0, "Stay logged in for (days)",
            "0 = until the person logs out. Otherwise they're logged out this many days after their last visit.",
            group="Site", live=True, low=0, high=3650),
+    Option("discovery", "discovery", "bool", True, "Crawl the network for the discover page",
+           "Now and then, ask the servers this one federates with what software they run and which forums "
+           "they host, for /discover. Off: the page lists only what's already here.", group="Site", live=True),
+    Option("peer_approval", "peer_approval", "bool", True, "Approve servers shared by other fedibbs servers",
+           "fedibbs servers pass on the servers they know. On: each new one waits in Admin › Network directory "
+           "until an admin approves it. Off: they're added and crawled straight away.", group="Site", live=True),
     # -- posting --
     Option("upload_types", "upload_types", "extensions", ["jpg", "jpeg", "png", "gif", "webp"],
            "Attachment file types", "Comma-separated extensions, e.g. jpg, png, pdf. Leave empty to turn "

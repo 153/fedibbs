@@ -1,0 +1,210 @@
+"""The discover page (/discover): forums on other servers, and the NSFW show/hide switch."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .. import discovery, services
+from ..ap.fetch import FetchError, domain_policy, get_subforum
+from ..ap.inbox import start_backfill
+from ..db import get_db
+from ..models import DirectoryCommunity, KnownInstance, Subforum, User
+from .deps import current_user, flash, render, require_user, sf_path, show_nsfw, verify_csrf
+
+router = APIRouter()
+
+PREVIEW = 6   # forums shown per server on /discover; the server's own page lists them all
+SOFTWARE_FILTERS = {"fedibbs": "fedibbs", "lemmy": "Lemmy", "piefed": "PieFed", "mbin": "Mbin", "other": "Other"}
+KNOWN_SOFTWARE = {"fedibbs", "lemmy", "piefed", "mbin"}
+
+
+def redirect(url: str) -> RedirectResponse:
+    return RedirectResponse(url, status_code=303)
+
+
+def _safe_next(url: str, default: str = "/discover") -> str:
+    return url if url.startswith("/") and not url.startswith("//") and "\\" not in url else default
+
+
+def _local_copies(db: Session, communities) -> dict[str, Subforum]:
+    """Subforums we already hold for these directory entries, by ap_id."""
+    ids = [c.ap_id for c in communities]
+    if not ids:
+        return {}
+    return {sf.ap_id: sf for sf in db.scalars(select(Subforum).where(Subforum.ap_id.in_(ids)))}
+
+
+def _sections(db: Session, request: Request, user: User | None, q: str, software: str, preview: int | None):
+    is_admin = bool(user and user.is_admin)
+    nsfw = show_nsfw(request, user)
+    q = q.strip()
+    rows = []
+    for inst in discovery.listed_instances(db, include_hidden=False):
+        kind = inst.software if inst.software in KNOWN_SOFTWARE else "other"
+        if software and software != kind:
+            continue
+        found = discovery.visible_communities(inst, nsfw, include_hidden=is_admin, q=q)
+        name_match = q and q.lower() in f"{inst.domain} {inst.name or ''} {inst.description or ''}".lower()
+        if q and not found and not name_match:
+            continue
+        if not q and not found and inst.status != "ok":
+            continue
+        if name_match and not found:
+            found = discovery.visible_communities(inst, nsfw, include_hidden=is_admin)
+        rows.append({"inst": inst, "kind": kind, "communities": found,
+                     "shown": found if preview is None else found[:preview]})
+    rows.sort(key=lambda r: (not r["inst"].featured, -sum(c.subscribers or 0 for c in r["communities"]),
+                             r["inst"].domain))
+    return rows
+
+
+@router.get("/discover")
+def discover_page(request: Request, q: str = "", software: str = "", db: Session = Depends(get_db),
+                  user: User | None = Depends(current_user)):
+    software = software if software in SOFTWARE_FILTERS else ""
+    rows = _sections(db, request, user, q, software, PREVIEW)
+    nsfw = show_nsfw(request, user)
+    featured = [] if q or software else [
+        c for c in db.scalars(select(DirectoryCommunity).where(DirectoryCommunity.featured.is_(True),
+                                                               DirectoryCommunity.hidden.is_(False)))
+        if (nsfw or not c.nsfw) and not c.instance.hidden and domain_policy(db, c.instance.domain) != "block"]
+    shown = [c for r in rows for c in r["shown"]] + featured
+    return render(request, "discover.html", user, rows=rows, featured=featured, q=q, software=software,
+                  filters=SOFTWARE_FILTERS, copies=_local_copies(db, shown), single=None)
+
+
+@router.get("/discover/{domain}")
+def discover_server(request: Request, domain: str, q: str = "", db: Session = Depends(get_db),
+                    user: User | None = Depends(current_user)):
+    inst = db.scalar(select(KnownInstance).where(KnownInstance.domain == domain.lower()))
+    is_admin = bool(user and user.is_admin)
+    if inst is None or ((inst.hidden or inst.pending) and not is_admin) or domain_policy(db, inst.domain) == "block":
+        raise HTTPException(404, "This server isn't in the directory.")
+    communities = discovery.visible_communities(inst, show_nsfw(request, user), include_hidden=is_admin, q=q)
+    kind = inst.software if inst.software in KNOWN_SOFTWARE else "other"
+    rows = [{"inst": inst, "kind": kind, "communities": communities, "shown": communities}]
+    return render(request, "discover.html", user, rows=rows, featured=[], q=q, software="",
+                  filters=SOFTWARE_FILTERS, copies=_local_copies(db, communities), single=inst)
+
+
+def _client_address(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+@router.post("/discover/open", dependencies=[Depends(verify_csrf)])
+def open_community(request: Request, community_id: int = Form(...), db: Session = Depends(get_db),
+                   user: User | None = Depends(current_user)):
+    """Open a directory entry here: our copy if we have one, otherwise fetch it (rate-limited)."""
+    from ..ratelimit import discover_fetches_anon, discover_fetches_user
+    c = db.get(DirectoryCommunity, community_id)
+    if c is None or c.hidden or c.instance.hidden or c.instance.pending or domain_policy(db, c.instance.domain) == "block":
+        raise HTTPException(404, "That forum isn't in the directory.")
+    sf = db.scalar(select(Subforum).where(Subforum.ap_id == c.ap_id))
+    if sf is not None:
+        return redirect(sf_path(sf))
+    limiter, key = (discover_fetches_user, ("discover", user.id)) if user else \
+        (discover_fetches_anon, ("discover", _client_address(request)))
+    wait = limiter.retry_after(key)
+    if wait:
+        minutes = max(1, -(-wait // 60))
+        flash(request, f"You've opened a lot of forums from other servers in a short time. Try again in "
+                       f"{minutes} minute{'s' if minutes != 1 else ''}"
+                       + (", or log in." if user is None else "."), "error")
+        return redirect(request.headers.get("referer") or "/discover")
+    limiter.fail(key)
+    try:
+        sf = get_subforum(db, c.ap_id)
+        db.commit()
+    except FetchError as e:
+        db.rollback()
+        flash(request, f"Couldn't reach {c.instance.domain}: {e}", "error")
+        return redirect(f"/discover/{c.instance.domain}")
+    start_backfill(sf.id)
+    flash(request, "Fetching recent threads from its server…")
+    return redirect(sf_path(sf))
+
+
+@router.post("/nsfw", dependencies=[Depends(verify_csrf)])
+def set_nsfw(request: Request, show: str = Form("0"), adult: bool = Form(False), next: str = Form("/discover"),
+             db: Session = Depends(get_db), user: User | None = Depends(current_user)):
+    want = show == "1"
+    if want and not adult:
+        flash(request, "Confirm that you're 18 or older to show NSFW content.", "error")
+        return redirect(_safe_next(next))
+    if user is not None:
+        user.show_nsfw = want
+        db.commit()
+    else:
+        request.session["show_nsfw"] = want
+    flash(request, "Showing NSFW content." if want else "NSFW content is hidden.")
+    return redirect(_safe_next(next))
+
+
+# ---- admin ------------------------------------------------------------------------------------------
+
+
+@router.get("/admin/discover")
+def admin_discover(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    services.require_admin(user)
+    everything = db.scalars(select(KnownInstance).order_by(KnownInstance.domain)).all()
+    blocked = {i.id for i in everything if domain_policy(db, i.domain) == "block"}
+    waiting = [i for i in everything if i.pending and i.id not in blocked]
+    instances = [i for i in everything if not i.pending]
+    return render(request, "admin_discover.html", user, instances=instances, waiting=waiting, blocked=blocked)
+
+
+@router.post("/admin/discover", dependencies=[Depends(verify_csrf)])
+def admin_discover_action(request: Request, action: str = Form(...), domain: str = Form(""),
+                          instance_id: int | None = Form(None), community_id: int | None = Form(None),
+                          next: str = Form("/admin/discover"), db: Session = Depends(get_db),
+                          user: User = Depends(require_user)):
+    services.require_admin(user)
+    back = _safe_next(next, "/admin/discover")
+    if action == "add":
+        try:
+            inst = discovery.add_instance(db, domain)
+        except ValueError as e:
+            flash(request, str(e), "error")
+            return redirect(back)
+        discovery.crawl_now(inst.id)
+        flash(request, f"Added {inst.domain}; crawling it now. Reload in a moment.")
+        return redirect(back)
+    if action in ("approve_all", "dismiss_all"):
+        waiting = db.scalars(select(KnownInstance).where(KnownInstance.pending.is_(True))).all()
+        for inst in waiting:
+            (discovery.approve if action == "approve_all" else discovery.dismiss)(db, inst)
+        flash(request, f"{'Approved' if action == 'approve_all' else 'Turned down'} {len(waiting)} "
+                       f"server{'' if len(waiting) == 1 else 's'}."
+                       + (" They'll be crawled over the next few minutes." if action == "approve_all" and waiting else ""))
+        return redirect(back)
+    target = db.get(DirectoryCommunity, community_id) if community_id else \
+        db.get(KnownInstance, instance_id) if instance_id else None
+    if target is None:
+        raise HTTPException(404)
+    if action in ("approve", "dismiss") and isinstance(target, KnownInstance):
+        if action == "approve":
+            discovery.approve(db, target)
+            discovery.crawl_now(target.id)
+            flash(request, f"Approved {target.domain}; crawling it now.")
+        else:
+            discovery.dismiss(db, target)
+            flash(request, f"Turned down {target.domain}. It won't be listed or crawled.")
+        return redirect(back)
+    if action == "crawl" and isinstance(target, KnownInstance):
+        discovery.crawl_now(target.id)
+        flash(request, f"Crawling {target.domain}. Reload in a moment.")
+        return redirect(back)
+    if action not in ("feature", "unfeature", "hide", "unhide"):
+        raise HTTPException(400)
+    if action in ("feature", "unfeature"):
+        target.featured = action == "feature"
+    else:
+        target.hidden = action == "hide"
+    db.commit()
+    label = target.domain if isinstance(target, KnownInstance) else target.handle
+    flash(request, {"feature": f"Featured {label}.", "unfeature": f"{label} is no longer featured.",
+                    "hide": f"Hid {label} from the discover page.", "unhide": f"{label} is listed again."}[action])
+    return redirect(back)

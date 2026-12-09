@@ -166,6 +166,11 @@ templates.env.filters["day"] = day
 templates.env.filters["iso"] = when_other
 
 
+def show_nsfw(request: Request, user: User | None) -> bool:
+    """Whether to show NSFW subforums: the user's setting, or (logged out) what they chose this visit."""
+    return user.show_nsfw if user is not None else bool(request.session.get("show_nsfw"))
+
+
 def render(request: Request, name: str, user: User | None, status_code: int = 200, **ctx):
     unread = unread_messages = drafts = open_reports = 0
     if user is not None:
@@ -184,6 +189,7 @@ def render(request: Request, name: str, user: User | None, status_code: int = 20
         unread_messages=unread_messages,
         draft_count=drafts,
         open_reports=open_reports,
+        show_nsfw=show_nsfw(request, user),
     )
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
 
@@ -205,6 +211,14 @@ def _excerpt(html_text: str | None, length: int = 140) -> str:
 
 
 templates.env.filters["excerpt"] = _excerpt
+
+
+def _first_line(text: str | None, html: bool = False) -> str:
+    from ..content import first_line
+    return first_line(text, is_html=html)
+
+
+templates.env.filters["first_line"] = _first_line
 
 
 def _youtube(html_text: str | None) -> str | None:

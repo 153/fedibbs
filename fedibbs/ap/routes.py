@@ -84,8 +84,38 @@ def nodeinfo():
         "services": {"inbound": [], "outbound": []},
         "openRegistrations": settings.open_signups,
         "usage": {"users": {"total": users}, "localPosts": threads + posts, "localComments": posts},
-        "metadata": {"nodeName": settings.instance_name},
+        "metadata": {"nodeName": settings.instance_name, "fedibbsDirectory": f"{urls.base()}/api/directory"},
     }
+
+
+@router.get("/api/directory")
+def directory():
+    """This server's subforums and the servers it lists, for other fedibbs servers' discover pages."""
+    from datetime import timezone
+    with SessionLocal() as db:
+        sfs = db.scalars(select(Subforum).where(Subforum.local.is_(True)).order_by(Subforum.name)).all()
+        threads = dict(db.execute(select(Thread.subforum_id, func.count())
+                                  .where(Thread.deleted.is_(False)).group_by(Thread.subforum_id)).all())
+        last = dict(db.execute(select(Thread.subforum_id, func.max(Thread.last_activity_at))
+                               .where(Thread.deleted.is_(False)).group_by(Thread.subforum_id)).all())
+        from ..models import Subscription
+        subs = dict(db.execute(select(Subscription.subforum_id, func.count())
+                               .where(Subscription.accepted.is_(True)).group_by(Subscription.subforum_id)).all())
+        items = [{
+            "id": sf.ap_id,
+            "name": sf.name,
+            "title": sf.title or sf.name,
+            "summary": sf.description or "",
+            "subscribers": subs.get(sf.id, 0),
+            "threads": threads.get(sf.id, 0),
+            "lastActivity": last[sf.id].replace(tzinfo=timezone.utc).isoformat() if last.get(sf.id) else None,
+            "sensitive": sf.nsfw,
+            "category": sf.category.name if sf.category else None,
+        } for sf in sfs]
+        from ..discovery import shared_peers
+        peers = shared_peers(db)
+    return JSONResponse({"software": "fedibbs", "name": settings.instance_name, "subforums": items, "peers": peers},
+                        headers={"Cache-Control": "public, max-age=900"})
 
 
 @router.get("/actor")

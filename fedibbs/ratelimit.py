@@ -61,6 +61,11 @@ account_failures = FailureLimiter(limit=5, window=WINDOW)
 # Guessing many accounts' passwords from one address.
 address_failures = FailureLimiter(limit=20, window=WINDOW)
 
+# Opening forums from the discover page that this server hasn't fetched yet (each one fetches the
+# forum and its recent threads from its server). Per address when logged out, per account when in.
+discover_fetches_anon = FailureLimiter(limit=10, window=60 * 60)
+discover_fetches_user = FailureLimiter(limit=60, window=60 * 60)
+
 
 def wait_message(seconds: int) -> str:
     minutes = max(1, math.ceil(seconds / 60))

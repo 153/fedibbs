@@ -478,3 +478,14 @@ li.mine progress.poll-bar::-moz-progress-bar { background: var(--accent); }
 details.poll-new { margin: 12px 0; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 14px; }
 details.poll-new > summary { cursor: pointer; font-weight: 600; }
 details.poll-new select { width: auto; }
+
+/* discover page */
+.discover-filters { display: flex; gap: 8px; margin: 12px 0 6px; }
+.discover-filters input[type=search] { flex: 1; }
+.discover-filters select { width: auto; }
+.nsfw-toggle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.nsfw-toggle .inline-check { margin-left: 4px; }
+.server-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-top: 22px; }
+.server-heading h3 { margin: 0; }
+.forums .actions { margin-top: 6px; }
+.forums tr.muted-row td { opacity: .6; }

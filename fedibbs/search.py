@@ -132,9 +132,9 @@ class Hit:
 
 def search(db: Session, q: str, *, subforum_id: int | None = None, author_id: int | None = None,
            sort: str = "relevance", offset: int = 0, limit: int = 20,
-           ignoring: int | None = None) -> tuple[list[Hit], int]:
+           ignoring: int | None = None, hide_nsfw: bool = False) -> tuple[list[Hit], int]:
     """Threads and replies matching `q`, best matches (or newest) first. Returns (hits, total).
-    `ignoring`: a user id whose ignored users' posts are left out."""
+    `ignoring`: a user id whose ignored users' posts are left out. `hide_nsfw`: leave out NSFW subforums."""
     match = match_query(q)
     if match is None:
         return [], 0
@@ -146,6 +146,8 @@ def search(db: Session, q: str, *, subforum_id: int | None = None, author_id: in
     if author_id is not None:
         where.append("CASE WHEN s.kind = 't' THEN t.author_id ELSE p.author_id END = :author")
         params["author"] = author_id
+    if hide_nsfw:
+        where.append("t.subforum_id NOT IN (SELECT id FROM subforums WHERE nsfw = 1)")
     if ignoring is not None:
         where.append("CASE WHEN s.kind = 't' THEN t.author_id ELSE p.author_id END NOT IN "
                      "(SELECT ignored_id FROM user_ignores WHERE user_id = :me)")

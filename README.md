@@ -60,6 +60,31 @@ fedibbs users can also follow and post in communities hosted on those servers.
   search, collapses their replies in threads (one click shows them), and stops their notifications
   and private messages to you. They aren't told. Moderators and admins here can't be ignored.
   Settings lists the people you ignore.
+- Discover page (`/discover`, linked from the front page): forums on other servers, fedibbs servers
+  first, then Lemmy, PieFed, Mbin and others. Servers are found in what already federates here (the
+  domains of remote users and subforums), in the lists other fedibbs servers share, or added by an
+  admin (Admin › Network directory). About
+  once a day each one is crawled: NodeInfo says what it runs, then its own listing gives up to 50 of
+  its forums (fedibbs `/api/directory`, Lemmy `/api/v3/community/list`, PieFed
+  `/api/alpha/community/list`, Mbin `/api/magazines`). A server may only list its own forums;
+  blocked domains are never crawled or shown; servers that fail are retried less and less often (up
+  to every 16 days). Admins can feature or hide servers and forums. **Browse here** opens a forum's
+  copy on this server, fetching it and its recent threads if it isn't here yet. Visitors who aren't
+  logged in can do that too, 10 times an hour per address (60 for an account); pasting any other
+  address into search still needs a login. Admins can turn crawling off (Site settings › Crawl the
+  network).
+- Shared server lists: each fedibbs server passes on the servers it lists (`peers` in
+  `/api/directory`: crawled, approved, not hidden or blocked). A server learned that way waits in
+  Admin › Network directory until an admin approves it or turns it down; until then nothing is
+  fetched from it and it isn't listed or passed on. Turned-down servers stay hidden even if another
+  list names them again. A waiting server that federates with this one directly needs no approval.
+  Admins can skip approval altogether (Site settings › Approve servers shared by other fedibbs
+  servers, on by default). At most 100 new servers are taken from one list per crawl.
+- NSFW: moderators can mark a subforum NSFW (federated as the Group's `sensitive`; remote ones are
+  read the same way). NSFW subforums are left out of the discover page, recent activity and search,
+  and open behind a notice, unless the reader has said they're 18 or older and want to see them: a
+  checkbox when signing up, in Settings, or on the notice and discover page (for visitors, until
+  they close the browser).
 - Federation:
   - WebFinger and NodeInfo
   - HTTP Signatures for incoming and outgoing requests; GET requests are signed by an instance actor
@@ -276,7 +301,8 @@ fedibbs/
   content.py        Markdown rendering, HTML sanitizing
   search.py         full-text search index (FTS5), kept up to date by ORM events
   revisions.py      edit history, saved by ORM events
-  ratelimit.py      counting wrong passwords
+  ratelimit.py      counting wrong passwords and discover-page fetches
+  discovery.py      the network directory: finding and crawling other servers
   filters.py        blocked and held word matching
   previews.py       link previews: choosing the link, fetching, image thumbnails
   ap/
@@ -318,6 +344,10 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
   a merged or split thread would look different here than everywhere else.
 - Lemmy and others will see a moved thread as deleted from one community and announced by another;
   they may not show it in the new one.
+- Discover page: only fedibbs servers share server lists; nothing is learned from Lemmy's, Mbin's
+  or Mastodon's lists of the servers they federate with. NSFW hiding covers
+  subforum and thread pages, the discover page, recent activity and search, but not profiles, Atom
+  feeds or Unread.
 - SQLite is fine for a small to medium instance. Moving to Postgres means changing the engine URL;
   the migrations are Alembic's, but they have only been run on SQLite.
 - No email yet, so there is no "forgot password" link on the login page: an admin makes reset links.

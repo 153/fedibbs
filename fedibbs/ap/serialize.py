@@ -73,7 +73,7 @@ def subforum_actor(sf: Subforum) -> dict:
         "publicKey": _public_key(ap_id, sf.public_key_pem),
         "postingRestrictedToMods": sf.posting_restricted_to_mods,
         "published": iso(sf.created_at),
-        "sensitive": False,
+        "sensitive": sf.nsfw,
     })
 
 
@@ -173,7 +173,7 @@ def thread_object(thread: Thread) -> dict:
         "mediaType": "text/html",
         "url": thread.url or thread.ap_id,
         "published": iso(thread.created_at),
-        "sensitive": False,
+        "sensitive": sf.nsfw,
         "commentsEnabled": not thread.locked,
         "stickied": thread.pinned,
     }

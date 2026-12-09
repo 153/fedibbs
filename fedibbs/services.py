@@ -232,12 +232,14 @@ def create_subforum(db: Session, creator: User, name: str, title: str, descripti
 
 
 def update_subforum(db: Session, actor: User, sf: Subforum, title: str, description: str,
-                    restricted: bool) -> None:
+                    restricted: bool, nsfw: bool | None = None) -> None:
     require_moderator(db, actor, sf)
     sf.title = _clean_text(title, 255, "Title")
     description = _clean_text(description, 5000, "Description", required=False)
     sf.description = render_markdown(description) if description else ""
     sf.posting_restricted_to_mods = restricted
+    if nsfw is not None:
+        sf.nsfw = nsfw
     db.commit()
     # Followers learn about the change via an Update of the Group actor.
     from .ap.serialize import subforum_actor

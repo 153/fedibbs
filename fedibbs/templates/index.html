@@ -5,7 +5,10 @@
   <section class="primary">
     <div class="heading-row">
       <h1>Subforums</h1>
-      {% if user %}<a class="btn small secondary" href="/new-subforum">New subforum</a>{% endif %}
+      <span>
+        <a class="btn small secondary" href="/discover">Discover forums on other servers</a>
+        {% if user %}<a class="btn small secondary" href="/new-subforum">New subforum</a>{% endif %}
+      </span>
     </div>
     {% if local %}
     {% set categorized = groups|length > 1 or groups[0][0] is not none %}
@@ -19,8 +22,9 @@
             <a class="sf-title{% if sf.id in unread_sf %} unread{% endif %}" href="{{ sf_path(sf) }}">{{ sf.title }}</a>
             {% if sf.id in unread_sf %}<span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
             {% if sf.id in subscribed_ids %}<span class="tag">Subscribed</span>{% endif %}
+            {% if sf.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
             <div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>
-            {% if sf.description %}<div class="desc">{{ sf.description|safe }}</div>{% endif %}
+            {% if sf.description %}<div class="desc">{{ sf.description|first_line(html=True) }}</div>{% endif %}
           </td>
           <td class="num">{{ counts.get(sf.id, 0) }}</td>
         </tr>
@@ -55,15 +59,16 @@
     {% else %}
       <p class="empty">Nothing yet.</p>
     {% endif %}
-    {% if user %}
     <div class="box">
       <h3>Join a subforum on another server</h3>
+      <p class="meta"><a href="/discover">Browse the directory</a> of fedibbs, Lemmy and other forums{% if user %}, or enter one's address:{% else %}.{% endif %}</p>
+      {% if user %}
       <form action="/search" method="get">
         <input name="q" placeholder="!community@lemmy.example">
         <button>Find</button>
       </form>
+      {% endif %}
     </div>
-    {% endif %}
   </aside>
 </div>
 {% endblock %}

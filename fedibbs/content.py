@@ -409,6 +409,22 @@ def quote_for_reply(name: str, body: str, fmt: str) -> str:
     return f"> @{name}\n" + "\n".join(lines) + "\n\n"
 
 
+def first_line(text: str | None, limit: int = 100, is_html: bool = False) -> str:
+    """The first line of a description, at most `limit` characters (cut at a word, with "…"),
+    for lists of subforums. `is_html`: `text` is rendered HTML rather than plain text."""
+    if is_html:
+        text = html_to_text(text or "")
+    line = next((l for l in (text or "").splitlines() if l.strip()), "")
+    line = " ".join(line.split())
+    if len(line) <= limit:
+        return line
+    cut = line[: limit - 1]
+    space = cut.rfind(" ")
+    if space >= limit // 2:
+        cut = cut[:space]
+    return cut.rstrip(" ,;:.-–—") + "…"
+
+
 def excerpt(html_text: str, length: int = 160) -> str:
     text = html.unescape(_TAG_RE.sub(" ", html_text or ""))
     text = " ".join(text.split())
