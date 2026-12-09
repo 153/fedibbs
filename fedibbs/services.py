@@ -617,6 +617,11 @@ def delete_post(db: Session, actor: User, post: Post, reason: str = "") -> None:
 READ_HORIZON = timedelta(days=30)
 
 
+def not_nsfw():
+    """A condition leaving out threads in subforums marked NSFW."""
+    return Thread.subforum_id.not_in(select(Subforum.id).where(Subforum.nsfw.is_(True)))
+
+
 def read_cutoff():
     return utcnow() - READ_HORIZON
 
@@ -659,10 +664,13 @@ def subforums_with_unread(db: Session, user: User | None, subforum_ids) -> set[i
 
 
 def unread_threads(db: Session, user: User, offset: int, limit: int) -> tuple[list[Thread], int]:
-    """Unread threads in this server's subforums and the remote ones `user` follows, newest first."""
+    """Unread threads in this server's subforums and the remote ones `user` follows, newest first
+    (NSFW subforums only if the user wants to see them)."""
     followed = select(Subscription.subforum_id).where(Subscription.user_id == user.id)
     q = _with_unread(select(Thread).join(Subforum, Subforum.id == Thread.subforum_id), user) \
         .where(or_(Subforum.local.is_(True), Thread.subforum_id.in_(followed)), Thread.author_id.not_in(ignored_by(user)))
+    if not user.show_nsfw:
+        q = q.where(Subforum.nsfw.is_(False))
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     rows = db.scalars(q.order_by(Thread.last_activity_at.desc()).offset(offset).limit(limit)).all()
     return rows, total
@@ -1554,16 +1562,19 @@ def set_signature(db: Session, user: User, source: str, fmt: str = "markdown") -
 # ---- profile activity -----------------------------------------------------------------
 
 
-def user_activity(db: Session, user: User, offset: int, limit: int) -> tuple[list[Thread | Post], int]:
+def user_activity(db: Session, user: User, offset: int, limit: int,
+                  hide_nsfw: bool = False) -> tuple[list[Thread | Post], int]:
     """A user's threads and replies together, newest first, leaving out deleted ones
-    (and replies in deleted threads). Returns (one page of items, total count)."""
+    (and replies in deleted threads), and with `hide_nsfw` those in NSFW subforums.
+    Returns (one page of items, total count)."""
     from sqlalchemy import literal, union_all
 
+    extra = [not_nsfw()] if hide_nsfw else []
     threads = (select(literal("t").label("kind"), Thread.id.label("id"), Thread.created_at.label("at"))
-               .where(Thread.author_id == user.id, Thread.deleted.is_(False)))
+               .where(Thread.author_id == user.id, Thread.deleted.is_(False), *extra))
     posts = (select(literal("p").label("kind"), Post.id.label("id"), Post.created_at.label("at"))
              .join(Thread, Thread.id == Post.thread_id)
-             .where(Post.author_id == user.id, Post.deleted.is_(False), Thread.deleted.is_(False)))
+             .where(Post.author_id == user.id, Post.deleted.is_(False), Thread.deleted.is_(False), *extra))
     both = union_all(threads, posts).subquery()
     total = db.scalar(select(func.count()).select_from(both)) or 0
     rows = db.execute(select(both.c.kind, both.c.id)

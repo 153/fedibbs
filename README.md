@@ -81,8 +81,8 @@ fedibbs users can also follow and post in communities hosted on those servers.
   Admins can skip approval altogether (Site settings › Approve servers shared by other fedibbs
   servers, on by default). At most 100 new servers are taken from one list per crawl.
 - NSFW: moderators can mark a subforum NSFW (federated as the Group's `sensitive`; remote ones are
-  read the same way). NSFW subforums are left out of the discover page, recent activity and search,
-  and open behind a notice, unless the reader has said they're 18 or older and want to see them: a
+  read the same way). NSFW subforums are left out of the discover page, recent activity, search,
+  profiles and Unread, and open behind a notice, unless the reader has said they're 18 or older and want to see them: a
   checkbox when signing up, in Settings, or on the notice and discover page (for visitors, until
   they close the browser).
 - Federation:
@@ -345,9 +345,9 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
 - Lemmy and others will see a moved thread as deleted from one community and announced by another;
   they may not show it in the new one.
 - Discover page: only fedibbs servers share server lists; nothing is learned from Lemmy's, Mbin's
-  or Mastodon's lists of the servers they federate with. NSFW hiding covers
-  subforum and thread pages, the discover page, recent activity and search, but not profiles, Atom
-  feeds or Unread.
+  or Mastodon's lists of the servers they federate with.
+- Atom feeds of NSFW subforums and their threads are only served to a browser that's opted in to
+  NSFW content. Feed readers don't send the login cookie, so they can't follow those feeds.
 - SQLite is fine for a small to medium instance. Moving to Postgres means changing the engine URL;
   the migrations are Alembic's, but they have only been run on SQLite.
 - No email yet, so there is no "forgot password" link on the login page: an admin makes reset links.

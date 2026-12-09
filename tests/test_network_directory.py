@@ -442,3 +442,40 @@ def test_subforum_lists_show_one_line_of_description(make_client):
     assert "The rules" not in front and "A forum about very" in front and long_first not in front
     page = c.get(f"/f/{name}").text
     assert "The rules: be kind." in page                     # the subforum's own page shows it all
+
+
+def test_nsfw_is_left_out_of_profiles_feeds_and_unread(make_client):
+    owner = make_client()
+    owner_name = _uniq("nsfwposter")
+    tok = register(owner, owner_name)
+    name, tame = _uniq("afterdark"), _uniq("daylight")
+    for sf in (name, tame):
+        owner.post("/new-subforum", data={"name": sf, "title": sf, "csrf": tok})
+    loc = owner.post(f"/f/{name}/new", data={"title": "Midnight thread", "body": "x", "csrf": tok}).headers["location"]
+    tid = loc.split("/t/")[1].split("#")[0].split("?")[0]
+    owner.post(f"/t/{tid}/reply", data={"body": "a midnight reply", "csrf": tok})
+    owner.post(f"/f/{tame}/new", data={"title": "Noon thread", "body": "x", "csrf": tok})
+    owner.post(f"/f/{name}/mod/settings", data={"title": name, "nsfw": "true", "csrf": tok})
+
+    anon = make_client()
+    profile = anon.get(f"/u/{owner_name}").text
+    assert "Noon thread" in profile and "Midnight thread" not in profile and "a midnight reply" not in profile
+    assert anon.get(f"/f/{name}/feed.atom").status_code == 404
+    assert anon.get(f"/t/{tid}/feed.atom").status_code == 404
+    assert anon.get(f"/f/{tame}/feed.atom").status_code == 200
+
+    plain = make_client()
+    register(plain, _uniq("plainreader"))
+    unread = plain.get("/unread").text
+    assert "Noon thread" in unread and "Midnight thread" not in unread
+    assert "Midnight thread" not in plain.get(f"/u/{owner_name}").text
+
+    adult = make_client()
+    token = csrf_of(adult.get("/register").text)
+    adult.post("/register", data={"username": _uniq("nightowl"), "password": "password123",
+                                  "show_nsfw": "true", "csrf": token})
+    assert "Midnight thread" in adult.get("/unread").text
+    profile = adult.get(f"/u/{owner_name}").text
+    assert "Midnight thread" in profile and "a midnight reply" in profile
+    assert adult.get(f"/f/{name}/feed.atom").status_code == 200   # a browser that's opted in
+    assert "Midnight thread" in adult.get(f"/t/{tid}/feed.atom").text

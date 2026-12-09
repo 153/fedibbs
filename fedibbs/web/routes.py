@@ -418,10 +418,18 @@ def _feed_response(request: Request, body: bytes) -> Response:
     return Response(body, media_type="application/atom+xml; charset=utf-8", headers=headers)
 
 
+def _nsfw_feed_check(request: Request, db: Session, sf: Subforum) -> None:
+    """NSFW subforums' feeds only go to browsers logged in (or opted in) to see NSFW content;
+    feed readers don't send the login cookie, so they get nothing."""
+    if sf.nsfw and not show_nsfw(request, current_user(request, db)):
+        raise HTTPException(404, "This subforum is marked NSFW, so it has no public feed.")
+
+
 @router.get("/f/{handle}/feed.atom")
 def subforum_feed(request: Request, handle: str, db: Session = Depends(get_db)):
     from .. import feeds
     sf = get_subforum_or_404(db, handle)
+    _nsfw_feed_check(request, db, sf)
     threads = db.scalars(select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False))
                          .order_by(Thread.created_at.desc()).limit(feeds.FEED_THREADS)).all()
     return _feed_response(request, feeds.subforum_feed(sf, threads, sf_path(sf)))
@@ -433,6 +441,7 @@ def thread_feed(request: Request, thread_id: int, db: Session = Depends(get_db))
     thread = get_thread_or_404(db, thread_id)
     if thread.deleted:
         raise HTTPException(410, "This thread was deleted.")
+    _nsfw_feed_check(request, db, thread.subforum)
     posts = db.scalars(select(Post).where(Post.thread_id == thread.id, Post.deleted.is_(False))
                        .order_by(Post.created_at.desc(), Post.id.desc()).limit(feeds.FEED_POSTS)).all()
     return _feed_response(request, feeds.thread_feed(thread, posts))
@@ -995,7 +1004,8 @@ def user_page(request: Request, handle: str, page: int = 1, db: Session = Depend
         return ap_views.user_json(db, handle.lower())
     profile = get_user_or_404(db, handle)
     page = max(1, page)
-    items, total = services.user_activity(db, profile, (page - 1) * settings.profile_posts_per_page, settings.profile_posts_per_page)
+    items, total = services.user_activity(db, profile, (page - 1) * settings.profile_posts_per_page,
+                                          settings.profile_posts_per_page, hide_nsfw=not show_nsfw(request, user))
     pages = _pages(total, settings.profile_posts_per_page)
     if page > pages:
         return redirect(f"{user_path(profile)}?page={pages}")
