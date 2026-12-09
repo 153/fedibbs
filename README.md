@@ -131,11 +131,13 @@ fedibbs users can also follow and post in communities hosted on those servers.
 
 Requires Python 3.11+.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python -m pip install -e ".[dev]"
-.\.venv\Scripts\python -m fedibbs serve --port 8000
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -e ".[dev]"
+.venv/bin/python -m fedibbs serve --port 8000
 ```
+
+On Windows the interpreter is `.venv\Scripts\python` instead of `.venv/bin/python`.
 
 Open http://localhost:8000 and register. The first account becomes the admin.
 
@@ -222,7 +224,7 @@ while testing on `http://localhost:8000` keeps showing `@localhost:8000` after y
 `base_url`. To move it: stop the server, set the new `base_url` in `config.toml`, then run, from the
 directory you run the server from:
 
-```
+```sh
 python -m fedibbs change-url http://localhost:8000 --dry-run   # show what would change
 python -m fedibbs change-url http://localhost:8000             # back up the database, then rewrite it
 ```
@@ -232,8 +234,8 @@ address keep their copies under it.
 
 ## Tests
 
-```powershell
-.\.venv\Scripts\python -m pytest -q
+```sh
+.venv/bin/python -m pytest -q
 ```
 
 `tests/test_migrations.py` checks that the migrations build exactly the schema in `models.py`, so a
@@ -248,8 +250,8 @@ posts for approval, moving a thread, and federated lock, pin, delete and ban.
 
 Every change to `models.py` that changes the schema needs a migration:
 
-```powershell
-.\.venv\Scripts\python -m fedibbs new-migration "add bookmarks"
+```sh
+.venv/bin/python -m fedibbs new-migration "add bookmarks"
 ```
 
 This compares the models with a scratch database built from the existing migrations (your own

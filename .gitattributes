@@ -1,0 +1,7 @@
+# Unix line endings everywhere, whatever core.autocrlf says on this machine.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
