@@ -37,7 +37,7 @@ from ..models import (
     utcnow,
 )
 from . import as_list, id_of, outbound
-from .fetch import FetchError, fetch_json, find_actor, get_actor, get_user, host_of
+from .fetch import FetchError, fetch_json, find_actor, get_actor, get_user, host_of, upsert_actor, webfinger
 
 log = logging.getLogger("fedibbs.inbox")
 
@@ -320,6 +320,52 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
     if notify:
         _notify_recent(db, post, is_new, published)
     return post
+
+
+# ---- resolving a pasted address -------------------------------------------------------------
+
+
+def resolve_reference(db: Session, query: str) -> User | Subforum | Thread | Post:
+    """What a pasted handle or URL points to: a user, a subforum, a thread or a reply.
+
+    A URL we already hold (as an object's id or its `url`) is looked up without fetching
+    anything. Otherwise it's fetched; a Page/Note in a group is stored here (without
+    notifying anyone) so it can be opened like any other thread. Raises FetchError."""
+    query = query.strip()
+    if not query.startswith(("http://", "https://")):
+        return get_actor(db, webfinger(db, query))
+    url = query.split("#", 1)[0]
+    if urls.is_local(url):
+        url = url.split("?", 1)[0].rstrip("/")
+        found = _find_content(db, url) or find_actor(db, url)
+        if found is None:
+            raise FetchError("there is nothing at that address here")
+        return found
+    found = (_find_content(db, url) or find_actor(db, url)
+             or db.scalar(select(Thread).where(Thread.url == url))
+             or db.scalar(select(Post).where(Post.url == url)))
+    if found is not None:
+        return found
+    data = fetch_json(db, url)
+    if data.get("type") not in CONTENT_TYPES:
+        return upsert_actor(db, data)
+    ap_id = data.get("id")
+    if not isinstance(ap_id, str):
+        raise FetchError("the object has no id")
+    found = _find_content(db, ap_id)
+    if found is not None:
+        return found
+    author_id = id_of(data.get("attributedTo"))
+    if not author_id:
+        raise FetchError("the object has no author")
+    author = get_user(db, author_id)
+    try:
+        item = store_object(db, data, author, None, notify=False)
+    except InboxError as e:
+        raise FetchError(str(e))
+    if item is None:
+        raise FetchError("it isn't a thread or reply in a subforum")
+    return item
 
 
 # ---- polls ----------------------------------------------------------------------------------

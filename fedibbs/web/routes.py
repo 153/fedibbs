@@ -10,14 +10,14 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import services
+from .. import services, urls
 from ..ap import comments
 from ..ap import routes as ap_views
 from ..ap import wants_activitypub
 from ..ap.delivery import worker
 from ..ap.fetch import FetchError, get_actor, resolve_handle_or_url
 from ..ap import inbox as poll_inbox
-from ..ap.inbox import start_backfill
+from ..ap.inbox import resolve_reference, start_backfill
 from ..config import settings
 from ..db import get_db
 from ..models import (
@@ -172,18 +172,25 @@ def search(request: Request, q: str = "", f: str = "", by: str = "", sort: str =
     results_sf, hits, total, error = [], [], 0, None
     sf_filter = author = None
     if q and not any(ch.isspace() for ch in q) and ("@" in q or q.startswith(("http://", "https://"))):
-        if user is None:
-            error = "Log in to look up remote subforums and users."
+        if user is None and not urls.is_local(q):
+            error = "Log in to look up remote subforums, users and threads."
         else:
             try:
-                actor = resolve_handle_or_url(db, q)
+                found = resolve_reference(db, q)
                 db.commit()
-                if isinstance(actor, Subforum):
-                    return redirect(sf_path(actor))
-                return redirect(user_path(actor))
             except FetchError as e:
                 db.rollback()
                 error = f"Could not resolve {q}: {e}"
+            else:
+                if isinstance(found, Subforum):
+                    return redirect(sf_path(found))
+                if isinstance(found, User):
+                    return redirect(user_path(found))
+                thread = found if isinstance(found, Thread) else found.thread
+                if found.deleted or thread.deleted:
+                    error = f"{q} was deleted or is waiting for a moderator's approval."
+                else:
+                    return redirect(f"/t/{found.id}" if isinstance(found, Thread) else f"/p/{found.id}")
     elif q:
         sort = "new" if sort == "new" else "relevance"
         if f:
