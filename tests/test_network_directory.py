@@ -479,3 +479,59 @@ def test_nsfw_is_left_out_of_profiles_feeds_and_unread(make_client):
     assert "Midnight thread" in profile and "a midnight reply" in profile
     assert adult.get(f"/f/{name}/feed.atom").status_code == 200   # a browser that's opted in
     assert "Midnight thread" in adult.get(f"/t/{tid}/feed.atom").text
+
+
+def _new_thread(client, sf, title, tok, **extra):
+    loc = client.post(f"/f/{sf}/new", data={"title": title, "body": "x", "csrf": tok, **extra}).headers["location"]
+    return int(loc.split("/t/")[1].split("#")[0].split("?")[0])
+
+
+def test_nsfw_when_creating_subforums_and_threads(make_client):
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import Subforum, Thread
+
+    owner = make_client()
+    owner_name = _uniq("creator")
+    tok = register(owner, owner_name)
+    assert 'name="nsfw"' in owner.get("/new-subforum").text
+    adults, general = _uniq("adultsonly"), _uniq("general")
+    owner.post("/new-subforum", data={"name": adults, "title": "Adults", "nsfw": "true", "csrf": tok})
+    owner.post("/new-subforum", data={"name": general, "title": "General", "csrf": tok})
+
+    # In an NSFW subforum every thread is NSFW, ticked or not.
+    assert "every thread in it is marked NSFW" in owner.get(f"/f/{adults}/new").text
+    forced = _new_thread(owner, adults, "Forced thread", tok)
+    spicy = _new_thread(owner, general, "Spicy thread", tok, nsfw="true")
+    tame = _new_thread(owner, general, "Tame thread", tok)
+    with SessionLocal() as db:
+        assert db.scalar(select(Subforum).where(Subforum.name == adults)).nsfw
+        assert db.get(Thread, forced).nsfw and db.get(Thread, spicy).nsfw and not db.get(Thread, tame).nsfw
+    page = owner.get(f"/t/{spicy}", headers={"Accept": "application/activity+json"}).json()
+    assert page["sensitive"] is True
+    assert owner.get(f"/t/{tame}", headers={"Accept": "application/activity+json"}).json()["sensitive"] is False
+    assert owner.get(f"/f/{adults}", headers={"Accept": "application/activity+json"}).json()["sensitive"] is True
+    assert "Spicy thread" in owner.get(f"/t/{spicy}").text      # the author always sees their own thread
+
+    anon = make_client()
+    listing = anon.get(f"/f/{general}").text
+    assert "Tame thread" in listing and "Spicy thread" not in listing and "1 NSFW thread hidden" in listing
+    gate = anon.get(f"/t/{spicy}").text
+    assert "This thread in" in gate and "Spicy thread" not in gate.split("<main")[1]
+    assert "Spicy thread" not in anon.get("/").text
+    assert "Spicy thread" not in anon.get(f"/u/{owner_name}").text
+    assert "Spicy thread" not in anon.get("/search", params={"q": "spicy"}).text
+    assert "Spicy thread" not in anon.get(f"/f/{general}/feed.atom").text
+    assert anon.get(f"/t/{spicy}/feed.atom").status_code == 404
+    plain = make_client()
+    register(plain, _uniq("tamereader"))
+    assert "Spicy thread" not in plain.get("/unread").text
+
+    adult = make_client()
+    token = csrf_of(adult.get("/register").text)
+    adult.post("/register", data={"username": _uniq("grownup"), "password": "password123",
+                                  "show_nsfw": "true", "csrf": token})
+    assert "Spicy thread" in adult.get("/unread").text         # before opening it marks it read
+    listing = adult.get(f"/f/{general}").text
+    assert "Spicy thread" in listing and "NSFW" in listing and "NSFW thread hidden" not in listing
+    assert "Spicy thread" in adult.get(f"/t/{spicy}").text
+    assert "Spicy thread" in adult.get(f"/f/{general}/feed.atom").text

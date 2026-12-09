@@ -80,11 +80,14 @@ fedibbs users can also follow and post in communities hosted on those servers.
   list names them again. A waiting server that federates with this one directly needs no approval.
   Admins can skip approval altogether (Site settings › Approve servers shared by other fedibbs
   servers, on by default). At most 100 new servers are taken from one list per crawl.
-- NSFW: moderators can mark a subforum NSFW (federated as the Group's `sensitive`; remote ones are
-  read the same way). NSFW subforums are left out of the discover page, recent activity, search,
-  profiles and Unread, and open behind a notice, unless the reader has said they're 18 or older and want to see them: a
-  checkbox when signing up, in Settings, or on the notice and discover page (for visitors, until
-  they close the browser).
+- NSFW: a subforum can be marked NSFW when it's created or later by its moderators, and a thread
+  when it's started; every thread in an NSFW subforum is NSFW. Both are federated as `sensitive`
+  (on the Group and on the Page), and remote ones are read the same way. NSFW subforums and threads
+  are left out of the discover page, subforum thread lists (which say how many are hidden), recent
+  activity, search, profiles, Unread and Atom feeds, and open behind a notice, unless the reader has
+  said they're 18 or older and want to see them: a checkbox when signing up, in Settings, or on the
+  notice, subforum and discover pages (for visitors, until they close the browser). Moderators of a
+  subforum and a thread's author always see it.
 - Federation:
   - WebFinger and NodeInfo
   - HTTP Signatures for incoming and outgoing requests; GET requests are signed by an instance actor

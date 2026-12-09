@@ -8,6 +8,7 @@
   <h1>{{ thread.title }}
     {% if thread.pinned %}<span class="tag">Pinned</span>{% endif %}
     {% if thread.locked %}<span class="tag muted">Locked</span>{% endif %}
+    {% if thread.is_nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
     {% if thread.held %}<span class="tag">Waiting for approval</span>{% elif thread.deleted %}<span class="tag danger">Deleted</span>{% endif %}
   </h1>
 </div>

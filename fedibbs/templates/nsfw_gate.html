@@ -4,7 +4,12 @@
 {% block content %}
 <section class="narrow card">
   <h1>Adult content</h1>
-  <p><strong>{{ sf.title }}</strong> (!{{ sf.name }}@{{ sf.domain }}) is marked NSFW. NSFW content is hidden {% if user %}in your settings{% else %}for visitors who haven't confirmed their age{% endif %}.</p>
+  {% if thread and not sf.nsfw %}
+  <p>This thread in <strong>{{ sf.title }}</strong> is marked NSFW.
+  {% else %}
+  <p><strong>{{ sf.title }}</strong> (!{{ sf.name }}@{{ sf.domain }}) is marked NSFW.
+  {% endif %}
+    NSFW content is hidden {% if user %}in your settings{% else %}for visitors who haven't confirmed their age{% endif %}.</p>
   <form method="post" action="/nsfw">
     {{ csrf_field(csrf) }}
     <input type="hidden" name="show" value="1">
@@ -13,6 +18,6 @@
     <button class="btn">Show NSFW content</button>
   </form>
   <p class="meta">{% if user %}You can change this later in <a href="/settings">Settings</a>.{% else %}This lasts until you close your browser or log in. Logged-in users choose in their settings.{% endif %}
-    <a href="/">Back to the front page</a></p>
+    {% if thread and not sf.nsfw %}<a href="{{ sf_path(sf) }}">Back to {{ sf.title }}</a>{% else %}<a href="/">Back to the front page</a>{% endif %}</p>
 </section>
 {% endblock %}

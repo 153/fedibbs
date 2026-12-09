@@ -270,6 +270,9 @@ class Thread(Base):
     attachment_name: Mapped[str | None] = mapped_column(String(255))
     locked: Mapped[bool] = mapped_column(Boolean, default=False)
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Adult content (federated as `sensitive`). Always set on threads started in an NSFW subforum;
+    # read it through `is_nsfw`, which also covers subforums marked NSFW later.
+    nsfw: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
     # Waiting for a moderator's approval (word filter, new account): also `deleted` until approved,
     # so everything that hides deleted content hides it too. Not federated until approved.
@@ -285,6 +288,10 @@ class Thread(Base):
     subforum: Mapped[Subforum] = relationship()
     author: Mapped[User] = relationship()
     preview: Mapped[LinkPreview | None] = relationship()
+
+    @property
+    def is_nsfw(self) -> bool:
+        return self.nsfw or self.subforum.nsfw
 
 
 class Post(Base):

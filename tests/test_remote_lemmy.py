@@ -166,3 +166,18 @@ def test_outgoing_temporary_ban_has_both_spellings(make_client):
     block = next(b for b in blocks if isinstance(b, dict) and b.get("type") == "Block" and b.get("object") == far.ap_id)
     assert block["expires"] == block["endTime"]
     db.close()
+
+
+def test_nsfw_posts_are_marked(lemmy):
+    from fedibbs.models import Thread
+    post_id = f"{L}/post/nsfw{lemmy.stamp}"
+    lemmy.announce({"type": "Create", "id": _id("create"), "actor": lemmy.alpha.ap_id, "to": [PUBLIC],
+                    "cc": [lemmy.group.ap_id], "audience": lemmy.group.ap_id,
+                    "object": {"type": "Page", "id": post_id, "attributedTo": lemmy.alpha.ap_id,
+                               "to": [lemmy.group.ap_id, PUBLIC], "audience": lemmy.group.ap_id,
+                               "name": "Spicy", "content": "<p>x</p>", "sensitive": True,
+                               "published": "2026-01-02T00:00:00Z"}})
+    lemmy.db.expire_all()
+    assert lemmy.db.query(Thread).filter_by(ap_id=post_id).one().nsfw is True
+    t, _ = _items(lemmy)
+    assert t.nsfw is False

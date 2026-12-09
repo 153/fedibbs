@@ -28,6 +28,12 @@
         </select></label>
       {% if not sf.local %}<p class="hint">{{ sf.domain }} may not show polls: if it doesn't, people there see the options as a list with a link to vote here.</p>{% endif %}
     </details>
+    {% if sf.nsfw %}
+    <label class="check"><input type="checkbox" checked disabled> NSFW</label>
+    <p class="hint">{{ sf.title }} is an NSFW subforum, so every thread in it is marked NSFW.</p>
+    {% else %}
+    <label class="check"><input type="checkbox" name="nsfw" value="true"{% if nsfw %} checked{% endif %}> NSFW: this thread has adult content</label>
+    {% endif %}
     <label class="check subscribe-check"><input type="checkbox" name="subscribe" value="true"{% if subscribe %} checked{% endif %}>
       Notify me of replies to this thread</label>
     <div class="form-actions">

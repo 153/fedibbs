@@ -173,7 +173,7 @@ def thread_object(thread: Thread) -> dict:
         "mediaType": "text/html",
         "url": thread.url or thread.ap_id,
         "published": iso(thread.created_at),
-        "sensitive": sf.nsfw,
+        "sensitive": thread.is_nsfw,
         "commentsEnabled": not thread.locked,
         "stickied": thread.pinned,
     }

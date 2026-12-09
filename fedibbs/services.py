@@ -199,7 +199,7 @@ def register(db: Session, username: str, password: str, display_name: str = "") 
 
 
 def create_subforum(db: Session, creator: User, name: str, title: str, description: str,
-                    restricted: bool = False) -> Subforum:
+                    restricted: bool = False, nsfw: bool = False) -> Subforum:
     if creator.is_silenced:
         raise ServiceError("Your account is silenced: you can read, but not post.", 403)
     if creator.is_suspended:
@@ -216,7 +216,7 @@ def create_subforum(db: Session, creator: User, name: str, title: str, descripti
         name=name, domain=settings.domain, local=True, ap_id=urls.subforum(name), title=title,
         description=render_markdown(description) if description else "",
         private_key_pem=priv, public_key_pem=pub, creator_id=creator.id,
-        posting_restricted_to_mods=restricted,
+        posting_restricted_to_mods=restricted, nsfw=nsfw,
     )
     sf.url = sf.ap_id
     sf.inbox = f"{sf.ap_id}/inbox"
@@ -454,7 +454,9 @@ def _reject_held(db: Session, actor: User, item: Thread | Post, reason: str, own
 
 
 def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str,
-                  fmt: str = "markdown", attachment=None, poll: PollSpec | None = None) -> Thread:
+                  fmt: str = "markdown", attachment=None, poll: PollSpec | None = None,
+                  nsfw: bool = False) -> Thread:
+    """`nsfw` marks the thread as adult content; threads in an NSFW subforum always are."""
     check_can_post_thread(db, author, sf)
     title = _clean_text(title, MAX_TITLE, "Title")
     body = _clean_text(body, MAX_BODY, "Body", required=False)
@@ -467,6 +469,7 @@ def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str
         subforum_id=sf.id, author_id=author.id, local=True, title=title,
         source=body, source_format=fmt, content_html=render(body, fmt, mention_lookup(db)),
         created_at=now, last_activity_at=now, held=hold is not None, deleted=hold is not None,
+        nsfw=nsfw or sf.nsfw,
     )
     author.post_format = fmt
     db.add(thread)
@@ -618,8 +621,9 @@ READ_HORIZON = timedelta(days=30)
 
 
 def not_nsfw():
-    """A condition leaving out threads in subforums marked NSFW."""
-    return Thread.subforum_id.not_in(select(Subforum.id).where(Subforum.nsfw.is_(True)))
+    """A condition leaving out NSFW threads (marked so themselves, or in a subforum marked NSFW)."""
+    return and_(Thread.nsfw.is_(False),
+                Thread.subforum_id.not_in(select(Subforum.id).where(Subforum.nsfw.is_(True))))
 
 
 def read_cutoff():
@@ -670,7 +674,7 @@ def unread_threads(db: Session, user: User, offset: int, limit: int) -> tuple[li
     q = _with_unread(select(Thread).join(Subforum, Subforum.id == Thread.subforum_id), user) \
         .where(or_(Subforum.local.is_(True), Thread.subforum_id.in_(followed)), Thread.author_id.not_in(ignored_by(user)))
     if not user.show_nsfw:
-        q = q.where(Subforum.nsfw.is_(False))
+        q = q.where(Subforum.nsfw.is_(False), Thread.nsfw.is_(False))
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     rows = db.scalars(q.order_by(Thread.last_activity_at.desc()).offset(offset).limit(limit)).all()
     return rows, total

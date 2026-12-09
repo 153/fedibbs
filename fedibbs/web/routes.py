@@ -154,7 +154,7 @@ def index(request: Request, db: Session = Depends(get_db), user: User | None = D
     recent = db.scalars(
         select(Thread).join(Subforum, Subforum.id == Thread.subforum_id)
         .where(Thread.deleted.is_(False), Subforum.local.is_(True), Thread.author_id.not_in(services.ignored_by(user)),
-               *([] if show_nsfw(request, user) else [Subforum.nsfw.is_(False)]))
+               *([] if show_nsfw(request, user) else [Subforum.nsfw.is_(False), Thread.nsfw.is_(False)]))
         .order_by(Thread.last_activity_at.desc()).limit(15)
     ).all()
     return render(request, "index.html", user, groups=groups, local=local, remote=remote, counts=counts,
@@ -330,14 +330,15 @@ def new_subforum_form(request: Request, user: User = Depends(require_user)):
 
 @router.post("/new-subforum", dependencies=[Depends(verify_csrf)])
 def new_subforum(request: Request, name: str = Form(...), title: str = Form(""), description: str = Form(""),
-                 restricted: bool = Form(False), db: Session = Depends(get_db),
+                 restricted: bool = Form(False), nsfw: bool = Form(False), db: Session = Depends(get_db),
                  user: User = Depends(require_user)):
     try:
-        sf = services.create_subforum(db, user, name, title, description, restricted)
+        sf = services.create_subforum(db, user, name, title, description, restricted, nsfw)
     except ServiceError as e:
         flash(request, e.message, "error")
         return render(request, "subforum_new.html", user, status_code=400,
-                      form={"name": name, "title": title, "description": description})
+                      form={"name": name, "title": title, "description": description,
+                            "restricted": restricted, "nsfw": nsfw})
     return redirect(sf_path(sf))
 
 
@@ -381,10 +382,15 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
     if wants_activitypub(request.headers.get("accept")) and "@" not in handle:
         return ap_views.subforum_json(db, handle.lower())
     sf = get_subforum_or_404(db, handle)
-    if sf.nsfw and not show_nsfw(request, user) and not services.is_moderator(db, user, sf):
+    is_mod = services.is_moderator(db, user, sf)
+    if sf.nsfw and not show_nsfw(request, user) and not is_mod:
         return render(request, "nsfw_gate.html", user, sf=sf)
     base = select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False),
                                 Thread.author_id.not_in(services.ignored_by(user)))
+    hidden_nsfw = 0
+    if not show_nsfw(request, user) and not is_mod:
+        hidden_nsfw = db.scalar(select(func.count()).select_from(base.where(Thread.nsfw.is_(True)).subquery()))
+        base = base.where(Thread.nsfw.is_(False))
     total = db.scalar(select(func.count()).select_from(base.subquery()))
     pages = _pages(total, settings.threads_per_page)
     page = min(max(1, page), pages)
@@ -401,7 +407,7 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
     return render(request, "subforum.html", user, sf=sf, threads=threads, page=page, pages=pages, sub=sub,
                   last_replies=services.last_replies(db, threads),
                   unread=_unread_map(db, user, threads),
-                  mods=mods, followers=followers, is_mod=services.is_moderator(db, user, sf),
+                  mods=mods, followers=followers, is_mod=is_mod, hidden_nsfw=hidden_nsfw,
                   banned=bool(user and services.is_banned(db, user, sf)))
 
 
@@ -418,19 +424,23 @@ def _feed_response(request: Request, body: bytes) -> Response:
     return Response(body, media_type="application/atom+xml; charset=utf-8", headers=headers)
 
 
-def _nsfw_feed_check(request: Request, db: Session, sf: Subforum) -> None:
-    """NSFW subforums' feeds only go to browsers logged in (or opted in) to see NSFW content;
-    feed readers don't send the login cookie, so they get nothing."""
-    if sf.nsfw and not show_nsfw(request, current_user(request, db)):
-        raise HTTPException(404, "This subforum is marked NSFW, so it has no public feed.")
+def _nsfw_feed_check(request: Request, db: Session, nsfw: bool) -> bool:
+    """Whether NSFW content may go in this feed. NSFW subforums' and threads' feeds only go to
+    browsers logged in (or opted in) to see NSFW content; feed readers don't send the login cookie,
+    so they get nothing. Returns True if the reader may see NSFW threads."""
+    allowed = show_nsfw(request, current_user(request, db))
+    if nsfw and not allowed:
+        raise HTTPException(404, "This is marked NSFW, so it has no public feed.")
+    return allowed
 
 
 @router.get("/f/{handle}/feed.atom")
 def subforum_feed(request: Request, handle: str, db: Session = Depends(get_db)):
     from .. import feeds
     sf = get_subforum_or_404(db, handle)
-    _nsfw_feed_check(request, db, sf)
-    threads = db.scalars(select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False))
+    nsfw_ok = _nsfw_feed_check(request, db, sf.nsfw)
+    threads = db.scalars(select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False),
+                                              *([] if nsfw_ok else [Thread.nsfw.is_(False)]))
                          .order_by(Thread.created_at.desc()).limit(feeds.FEED_THREADS)).all()
     return _feed_response(request, feeds.subforum_feed(sf, threads, sf_path(sf)))
 
@@ -441,7 +451,7 @@ def thread_feed(request: Request, thread_id: int, db: Session = Depends(get_db))
     thread = get_thread_or_404(db, thread_id)
     if thread.deleted:
         raise HTTPException(410, "This thread was deleted.")
-    _nsfw_feed_check(request, db, thread.subforum)
+    _nsfw_feed_check(request, db, thread.is_nsfw)
     posts = db.scalars(select(Post).where(Post.thread_id == thread.id, Post.deleted.is_(False))
                        .order_by(Post.created_at.desc(), Post.id.desc()).limit(feeds.FEED_POSTS)).all()
     return _feed_response(request, feeds.thread_feed(thread, posts))
@@ -495,7 +505,7 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
                fmt: str = Form("markdown", alias="format"), subscribe: bool = Form(False),
                action: str = Form("post"), attachment: UploadFile | None = File(None),
                poll_options: str = Form(""), poll_multiple: bool = Form(False), poll_duration: str = Form(""),
-               db: Session = Depends(get_db), user: User = Depends(require_user)):
+               nsfw: bool = Form(False), db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle)
     key = services.draft_key("thread", sf.id)
     poll = services.PollSpec(poll_options, poll_multiple, poll_duration)
@@ -507,12 +517,12 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
                                              "when you post." if _chose_file(attachment) else ""))
             return redirect(f"{sf_path(sf)}/new?draft=1")
         thread = services.create_thread(db, user, sf, title, body, fmt, _read_attachment(attachment),
-                                        poll=None if poll.empty else poll)
+                                        poll=None if poll.empty else poll, nsfw=nsfw)
     except ServiceError as e:
         flash(request, e.message, "error")
         ctx = _draft_context(db, user, key, False, f"{sf_path(sf)}/new")
         return render(request, "thread_new.html", user, sf=sf, title=title, body=body, fmt=fmt,
-                      subscribe=subscribe, status_code=e.status, durations=services.POLL_DURATIONS,
+                      subscribe=subscribe, nsfw=nsfw, status_code=e.status, durations=services.POLL_DURATIONS,
                       **poll_form, **ctx)
     services.delete_draft(db, user, key)
     if subscribe:
@@ -616,8 +626,9 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
         return ap_views.thread_json(thread)
     sf = thread.subforum
     is_mod = services.is_moderator(db, user, sf)
-    if sf.nsfw and not show_nsfw(request, user) and not is_mod:
-        return render(request, "nsfw_gate.html", user, sf=sf)
+    own_thread = user is not None and user.id == thread.author_id
+    if thread.is_nsfw and not show_nsfw(request, user) and not is_mod and not own_thread:
+        return render(request, "nsfw_gate.html", user, sf=sf, thread=thread)
     own_held = thread.held and user is not None and user.id == thread.author_id
     if thread.deleted and not is_mod and not own_held:
         raise HTTPException(410, "This thread was deleted.")
