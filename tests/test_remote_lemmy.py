@@ -181,3 +181,33 @@ def test_nsfw_posts_are_marked(lemmy):
     assert lemmy.db.query(Thread).filter_by(ap_id=post_id).one().nsfw is True
     t, _ = _items(lemmy)
     assert t.nsfw is False
+
+
+def test_an_admins_nsfw_decision_outlasts_updates(lemmy):
+    from fedibbs import services
+    from fedibbs.models import Thread, User
+    post_id = f"{L}/post/mislabeled{lemmy.stamp}"
+
+    def page(sensitive):
+        return {"type": "Page", "id": post_id, "attributedTo": lemmy.alpha.ap_id,
+                "to": [lemmy.group.ap_id, PUBLIC], "audience": lemmy.group.ap_id, "name": "Mislabeled",
+                "content": "<p>x</p>", "sensitive": sensitive, "published": "2026-01-03T00:00:00Z"}
+
+    lemmy.announce({"type": "Create", "id": _id("create"), "actor": lemmy.alpha.ap_id, "to": [PUBLIC],
+                    "cc": [lemmy.group.ap_id], "audience": lemmy.group.ap_id, "object": page(True)})
+    admin = services.register(lemmy.db, f"nsfwadmin{lemmy.stamp}", "password123")
+    admin.is_admin = True
+    lemmy.db.commit()
+    thread = lemmy.db.query(Thread).filter_by(ap_id=post_id).one()
+    services.set_thread_nsfw(lemmy.db, admin, thread, False)
+
+    lemmy.announce({"type": "Update", "id": _id("update"), "actor": lemmy.alpha.ap_id, "to": [PUBLIC],
+                    "cc": [lemmy.group.ap_id], "audience": lemmy.group.ap_id, "object": page(True)})
+    lemmy.db.expire_all()
+    thread = lemmy.db.query(Thread).filter_by(ap_id=post_id).one()
+    assert thread.nsfw is False and thread.nsfw_admin == "off"
+    services.set_thread_nsfw(lemmy.db, admin, thread, True)
+    lemmy.announce({"type": "Update", "id": _id("update"), "actor": lemmy.alpha.ap_id, "to": [PUBLIC],
+                    "cc": [lemmy.group.ap_id], "audience": lemmy.group.ap_id, "object": page(False)})
+    lemmy.db.expire_all()
+    assert lemmy.db.query(Thread).filter_by(ap_id=post_id).one().nsfw is True

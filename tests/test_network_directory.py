@@ -535,3 +535,64 @@ def test_nsfw_when_creating_subforums_and_threads(make_client):
     assert "Spicy thread" in listing and "NSFW" in listing and "NSFW thread hidden" not in listing
     assert "Spicy thread" in adult.get(f"/t/{spicy}").text
     assert "Spicy thread" in adult.get(f"/f/{general}/feed.atom").text
+
+
+def test_changing_a_threads_nsfw_mark(make_client, monkeypatch):
+    from fedibbs.ap import outbound
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import ModLogEntry, Thread, User
+
+    sent = []
+    monkeypatch.setattr(outbound, "thread_updated", lambda db, thread, actor: sent.append((thread.nsfw, actor.id)))
+    admin, atok = _make_admin(make_client)
+    author = make_client()
+    author_name = _uniq("oops")
+    tok = register(author, author_name)
+    general, adults = _uniq("mixed"), _uniq("adultzone")
+    author.post("/new-subforum", data={"name": general, "title": "Mixed", "csrf": tok})
+    author.post("/new-subforum", data={"name": adults, "title": "Adult zone", "nsfw": "true", "csrf": tok})
+    tid = _new_thread(author, general, "Accidentally spicy", tok, nsfw="true")
+    with SessionLocal() as db:
+        author_id = db.scalar(select(User.id).where(User.username == author_name))
+
+    def nsfw():
+        with SessionLocal() as db:
+            t = db.get(Thread, tid)
+            return t.nsfw, t.nsfw_admin
+
+    # The author can take back their own mark, and put it back.
+    assert "Remove NSFW mark" in author.get(f"/t/{tid}").text
+    author.post(f"/t/{tid}/nsfw", data={"nsfw": "false", "csrf": tok})
+    assert nsfw() == (False, None) and sent[-1] == (False, author_id)   # sent as the author's edit
+    author.post(f"/t/{tid}/nsfw", data={"nsfw": "true", "csrf": tok})
+    assert nsfw() == (True, None)
+
+    # Other users can't touch it.
+    other = make_client()
+    otok = register(other, _uniq("bystander"))
+    other.post("/nsfw", data={"show": "1", "adult": "true", "next": "/", "csrf": otok})
+    assert "NSFW mark" not in other.get(f"/t/{tid}").text
+    assert other.post(f"/t/{tid}/nsfw", data={"nsfw": "false", "csrf": otok}).status_code == 303
+    assert nsfw() == (True, None)
+
+    # An admin's mark sticks: the author can no longer remove it.
+    author.post(f"/t/{tid}/nsfw", data={"nsfw": "false", "csrf": tok})
+    admin.post(f"/t/{tid}/nsfw", data={"nsfw": "true", "csrf": atok})
+    assert nsfw() == (True, "on") and sent[-1] == (True, author_id)
+    assert "only an admin can remove the mark" in author.get(f"/t/{tid}").text
+    author.post(f"/t/{tid}/nsfw", data={"nsfw": "false", "csrf": tok})
+    assert nsfw() == (True, "on")
+    admin.post(f"/t/{tid}/nsfw", data={"nsfw": "false", "csrf": atok})
+    assert nsfw() == (False, "off")
+    with SessionLocal() as db:
+        actions = set(db.scalars(select(ModLogEntry.action).where(ModLogEntry.target.like(f"%/t/{tid}"))))
+        assert {"mark_nsfw", "unmark_nsfw"} <= actions
+
+    # In an NSFW subforum nobody can remove it, admins included.
+    forced = _new_thread(author, adults, "Always spicy", tok)
+    admin.post("/nsfw", data={"show": "1", "adult": "true", "next": "/", "csrf": atok})
+    assert "Every thread in Adult zone is NSFW." in admin.get(f"/t/{forced}").text
+    for client, token in ((admin, atok), (author, tok)):
+        client.post(f"/t/{forced}/nsfw", data={"nsfw": "false", "csrf": token})
+    with SessionLocal() as db:
+        assert db.get(Thread, forced).nsfw is True

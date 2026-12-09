@@ -15,6 +15,14 @@
 
 <div class="thread-tools">
 {% if not thread.deleted %}<a class="feed-link" href="/t/{{ thread.id }}/feed.atom" title="Follow this thread in a feed reader">Atom feed</a>{% endif %}
+{% set nsfw_to, nsfw_why = nsfw_choice %}
+{% if nsfw_to is not none %}
+<form class="inline" method="post" action="/t/{{ thread.id }}/nsfw">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="nsfw" value="{{ 'true' if nsfw_to else 'false' }}">
+  <button class="link">{{ 'Mark NSFW' if nsfw_to else 'Remove NSFW mark' }}</button>
+</form>
+{% elif nsfw_why %}<span class="meta">{{ nsfw_why }}</span>{% endif %}
 {% if user %}
 <a href="/t/{{ thread.id }}/unread">First unread post</a>
 <form class="inline thread-sub" method="post" action="/t/{{ thread.id }}/subscribe">

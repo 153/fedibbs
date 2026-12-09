@@ -273,6 +273,9 @@ class Thread(Base):
     # Adult content (federated as `sensitive`). Always set on threads started in an NSFW subforum;
     # read it through `is_nsfw`, which also covers subforums marked NSFW later.
     nsfw: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # An admin's decision, which the author (and, for remote threads, its server) can't undo:
+    # "on" = marked NSFW by an admin, "off" = the mark removed by an admin, None = the author's call.
+    nsfw_admin: Mapped[str | None] = mapped_column(String(8))
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
     # Waiting for a moderator's approval (word filter, new account): also `deleted` until approved,
     # so everything that hides deleted content hides it too. Not federated until approved.

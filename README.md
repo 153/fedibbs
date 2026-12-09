@@ -88,6 +88,11 @@ fedibbs users can also follow and post in communities hosted on those servers.
   said they're 18 or older and want to see them: a checkbox when signing up, in Settings, or on the
   notice, subforum and discover pages (for visitors, until they close the browser). Moderators of a
   subforum and a thread's author always see it.
+  A thread's author can add or remove its NSFW mark later (**Mark NSFW** / **Remove NSFW mark** on
+  the thread), and so can admins, for any thread. An admin's mark can't be removed by the author, and
+  an admin's decision either way outlasts updates from a remote thread's own server. Nobody can remove
+  the mark from a thread in an NSFW subforum. Admins' changes go in the moderation log; changes to
+  this server's threads are sent out as an update from the author.
 - Federation:
   - WebFinger and NodeInfo
   - HTTP Signatures for incoming and outgoing requests; GET requests are signed by an instance actor

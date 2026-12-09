@@ -268,7 +268,9 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
         _set_remote_attachment(thread, obj)
         thread.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
         thread.updated_at = updated
-        thread.nsfw = obj.get("sensitive") is True or target.nsfw
+        # An admin's decision here outlasts what the thread's server says.
+        thread.nsfw = target.nsfw or thread.nsfw_admin == "on" or (
+            thread.nsfw_admin != "off" and obj.get("sensitive") is True)
         if is_new:
             why = services.screen_remote(db, author, target, thread.title, html)
             if why:

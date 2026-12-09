@@ -686,7 +686,7 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
         db, [x for x in edited.values() if isinstance(x, Thread)], [x for x in edited.values() if isinstance(x, Post)])
         if services.can_see_history(db, user, edited[k])}
     return render(request, "thread.html", user, thread=thread, sf=sf, posts=posts, page=page, pages=pages,
-                  is_mod=is_mod, can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
+                  is_mod=is_mod, nsfw_choice=services.nsfw_choice(user, thread), can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
                   subscribed=services.is_subscribed(db, user, thread), likers=likers, liked=liked,
                   likes_received=services.likes_received(db, authors),
                   post_counts=services.post_counts(db, authors), fetching_comments=fetching_comments,
@@ -918,6 +918,15 @@ def delete_thread(request: Request, thread_id: int, reason: str = Form(""), db: 
     if _try(request, services.delete_thread, db, user, thread, reason):
         flash(request, "Thread deleted.")
         return redirect(sf_path(thread.subforum))
+    return redirect(f"/t/{thread.id}")
+
+
+@router.post("/t/{thread_id}/nsfw", dependencies=[Depends(verify_csrf)])
+def thread_nsfw(request: Request, thread_id: int, nsfw: bool = Form(True), db: Session = Depends(get_db),
+                user: User = Depends(require_user)):
+    thread = get_thread_or_404(db, thread_id)
+    if _try(request, services.set_thread_nsfw, db, user, thread, nsfw):
+        flash(request, "Marked NSFW." if nsfw else "Removed the NSFW mark.")
     return redirect(f"/t/{thread.id}")
 
 

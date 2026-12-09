@@ -1070,6 +1070,46 @@ def set_pinned(db: Session, actor: User, thread: Thread, pin: bool) -> None:
     db.commit()
 
 
+def nsfw_choice(user: User | None, thread: Thread) -> tuple[bool | None, str | None]:
+    """What `user` may do about `thread`'s NSFW mark: (True = mark it, False = remove it, None =
+    nothing), and if they can't remove it, why (to show instead of the button)."""
+    if user is None or thread.deleted:
+        return None, None
+    admin = user.is_admin and user.local
+    author = user.id == thread.author_id and thread.local
+    if not admin and not author:
+        return None, None
+    if not thread.nsfw:
+        return True, None
+    if thread.subforum.nsfw:
+        return None, f"Every thread in {thread.subforum.title or thread.subforum.name} is NSFW."
+    if not admin and thread.nsfw_admin == "on":
+        return None, "An admin marked this thread NSFW; only an admin can remove the mark."
+    return False, None
+
+
+def set_thread_nsfw(db: Session, actor: User, thread: Thread, nsfw: bool) -> None:
+    """Mark a thread NSFW or remove the mark. Its author can do either, unless an admin marked it;
+    admins can do either for any thread. A thread in an NSFW subforum always stays NSFW."""
+    allowed, why = nsfw_choice(actor, thread)
+    if thread.nsfw == nsfw:
+        return
+    if allowed is None or allowed != nsfw:
+        raise ServiceError(why or "Only the thread's author or an admin can change its NSFW mark.", 403)
+    admin = actor.is_admin and actor.local
+    thread.nsfw = nsfw
+    if admin:
+        thread.nsfw_admin = "on" if nsfw else "off"
+        modlog(db, "mark_nsfw" if nsfw else "unmark_nsfw", thread.ap_id, actor, thread.subforum)
+    else:
+        thread.nsfw_admin = None
+    db.commit()
+    if thread.local and not thread.held:
+        # Sent as the author's own edit, which every server accepts; remote threads change only here.
+        outbound.thread_updated(db, thread, thread.author)
+        db.commit()
+
+
 def move_targets(db: Session, user: User | None, sf: Subforum) -> list[Subforum]:
     """Local subforums a moderator of `sf` can move its threads to (ones they also moderate)."""
     if user is None or not sf.local or not is_moderator(db, user, sf):
