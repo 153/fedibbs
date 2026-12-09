@@ -317,6 +317,8 @@ def upsert_actor(db: Session, data: dict) -> User | Subforum:
         user.shared_inbox = _shared_inbox(data)
         user.url = _str(data.get("url")) or ap_id
         user.public_key_pem = _public_key_pem(data)
+        # Lemmy (and servers built like it) only take private messages as ChatMessage.
+        user.chat_messages = bool(user.chat_messages) or "join-lemmy.org/context.json" in str(data.get("@context"))
         user.fetched_at = utcnow()
         db.flush()
         return user

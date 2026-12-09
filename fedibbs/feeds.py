@@ -57,14 +57,13 @@ def _feed(title: str, subtitle: str | None, page_url: str, feed_url: str, update
 
 
 def _with_extras(item: Thread | Post) -> str:
-    """Post HTML plus its attachment, for feed readers."""
+    """Post HTML plus its attachments, for feed readers."""
     from html import escape
     html = item.content_html or ""
-    if item.attachment_url:
-        url = item.attachment_url
-        url = settings.base_url + url if url.startswith("/") else url
-        name = escape(item.attachment_name or "attachment")
-        if (item.attachment_type or "").startswith("image/"):
+    for att in item.attachments:
+        url = settings.base_url + att.url if att.url.startswith("/") else att.url
+        name = escape(att.name or "attachment")
+        if att.is_image:
             html += f'<p><img src="{escape(url)}" alt="{name}"></p>'
         else:
             html += f'<p><a href="{escape(url)}">{name}</a></p>'

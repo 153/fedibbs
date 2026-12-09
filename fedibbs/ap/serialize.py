@@ -112,20 +112,21 @@ def _add_object_links(obj: dict, item: Thread | Post) -> None:
 
 
 def _add_attachment(obj: dict, item: Thread | Post) -> None:
-    if not item.attachment_url:
+    attachments = []
+    for a in item.attachments:
+        url = settings.base_url + a.url if a.url.startswith("/") else a.url
+        att = {"type": "Image" if a.is_image else "Document", "url": url}
+        if a.media_type:
+            att["mediaType"] = a.media_type
+        if a.name:
+            att["name"] = a.name
+        attachments.append(att)
+    if not attachments:
         return
-    url = item.attachment_url
-    if url.startswith("/"):
-        url = settings.base_url + url
-    media_type = item.attachment_type or None
-    att = {"type": "Image" if (media_type or "").startswith("image/") else "Document", "url": url}
-    if media_type:
-        att["mediaType"] = media_type
-    if item.attachment_name:
-        att["name"] = item.attachment_name
-    obj["attachment"] = [att]
-    if att["type"] == "Image":
-        obj["image"] = {"type": "Image", "url": url}   # Lemmy's thumbnail
+    obj["attachment"] = attachments
+    first_image = next((att for att in attachments if att["type"] == "Image"), None)
+    if first_image:
+        obj["image"] = {"type": "Image", "url": first_image["url"]}   # Lemmy's thumbnail
 
 
 POLL_FALLBACK_MARK = "<hr><p>Poll ("

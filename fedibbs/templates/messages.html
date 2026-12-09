@@ -5,20 +5,26 @@
 <div class="heading-row">
   <h1>Private messages</h1>
   <form class="inline new-message" method="get" action="/messages">
-    <input name="to" placeholder="Username" aria-label="Username to message" required class="small-input">
+    <input name="to" placeholder="Username, or several with commas" aria-label="Who to message: usernames, or name@server for someone elsewhere" required class="small-input to-field">
     <button class="btn small">New message</button>
   </form>
 </div>
 {% if conversations %}
 <ul class="notifications conversations">
   {% for c in conversations %}
+  {%- set first = c.others[0] if c.others else user %}
   <li class="notification{% if c.unread %} unread{% endif %}">
-    {{ avatar(c.other) }}
-    <a class="notif-body" href="/messages/{{ c.other.username }}">
-      <span class="notif-text"><strong>{{ c.other.name }}</strong>
-        {% if c.other.display_name %}<span class="meta">@{{ c.other.username }}</span>{% endif %}
+    {{ avatar(first) }}
+    <a class="notif-body" href="{{ c.path }}">
+      <span class="notif-text">
+        {%- if c.others|length == 1 %}<strong>{{ first.name }}</strong>
+        <span class="meta">@{{ first.username if first.local else first.handle }}</span>
+        {%- else %}<strong>{{ c.others|map(attribute='name')|join(', ') }}</strong>
+        <span class="meta">{{ c.others|length + 1 }} people</span>
+        {%- endif %}
         {% if c.unread %}<span class="badge">{{ c.unread }} new</span>{% endif %}</span>
-      <span class="notif-excerpt">{% if c.last.sender_id == user.id %}You: {% endif %}{{ c.last.content_html|excerpt }}</span>
+      <span class="notif-excerpt">{% if c.last.sender_id == user.id %}You: {% elif c.others|length > 1 %}{{ c.last.sender.name }}: {% endif %}
+        {%- if c.last.deleted %}<em>deleted</em>{% else %}{{ c.last.content_html|excerpt }}{% endif %}</span>
       <time class="meta" title="{{ c.last.created_at|iso }}">{{ c.last.created_at|timeago }}</time>
     </a>
   </li>
@@ -28,6 +34,8 @@
 <p class="empty">No messages yet. To start a conversation, enter a username above or use
 "Send a private message" on someone's profile.</p>
 {% endif %}
-<p class="hint">Private messages are only visible to you and the other person (and this server's admins can read the database).
-They only work between users on this server.</p>
+<p class="hint">Private messages are only visible to the people in the conversation (and this server's admins can
+read the database). To write to several people at once, separate their names with commas. People on other
+servers work too: enter them as <code>name@server</code>. Lemmy only has one-to-one messages, so its users can't
+be added to a group.</p>
 {% endblock %}

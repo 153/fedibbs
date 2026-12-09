@@ -179,6 +179,18 @@ def test_two_instances_federate(instances):
     bob.post(f"{b_thread}/like", data={"on": "false", "csrf": btok})
     wait_for(lambda: "0 likes received" in alice.get("/u/alice").text, what="Undo(Like) on A")
 
+    # 3f. Private messages go between the servers both ways, and stay in one conversation.
+    r = bob.get("/messages", params={"to": f"alice@{a.domain}"})
+    bob_side = r.headers["location"]
+    assert bob_side == f"/messages/alice@{a.domain}"
+    bob.post(bob_side, data={"body": "Psst, **Alice**", "csrf": btok})
+    wait_for(lambda: "Psst, <strong>Alice</strong>" in alice.get(f"/messages/bob@{b.domain}").text, what="message on A")
+    assert "Psst" not in alice.get(a_thread).text and "1 new" not in alice.get("/messages").text
+    alice.post(f"/messages/bob@{b.domain}", data={"body": "Hi Bob, got it", "csrf": atok})
+    wait_for(lambda: "Hi Bob, got it" in bob.get(bob_side).text, what="reply on B")
+    page = bob.get(bob_side).text
+    assert page.index("Psst") < page.index("Hi Bob, got it") and "@<span>bob</span>" not in page
+
     # 4. Bob starts a new thread in the remote subforum.
     r = bob.post(f"{remote_sf}/new", data={"title": "Bob's topic", "body": "Posted remotely", "csrf": btok})
     assert r.status_code == 303

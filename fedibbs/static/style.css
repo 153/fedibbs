@@ -493,3 +493,14 @@ details.poll-new select { width: auto; }
 .btn.with-icon { display: inline-flex; align-items: center; gap: 6px; }
 .btn.with-icon .icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* several attachments: images in a grid, files in a row; the compose form's chosen-file list */
+.attachment.gallery.several { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-width: 640px; }
+.attachment.gallery.several img { width: 100%; height: 100%; max-height: none; aspect-ratio: 4 / 3; object-fit: cover; }
+.attachment.files { display: flex; flex-wrap: wrap; gap: 8px; }
+ul.attached, ul.chosen-files { list-style: none; padding: 0; margin: 4px 0 8px; }
+ul.attached li, ul.chosen-files li { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: .92rem; }
+ul.chosen-files .meta { color: var(--muted); }
+ul.chosen-files button.link { font-size: .88rem; }
+textarea.drop-target { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.new-message .to-field { width: 260px; max-width: 60vw; }

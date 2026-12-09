@@ -1,19 +1,26 @@
 {% extends "base.html" %}
-{% from "macros.html" import avatar, author_link, pager, editor, post_extras, draft_notice, draft_discard_form, draft_button %}
-{% block title %}Messages with {{ other.name }} · {{ settings.instance_name }}{% endblock %}
+{% from "macros.html" import avatar, author_link, pager, editor, draft_notice, draft_discard_form, draft_button %}
+{%- macro names(people) -%}
+  {%- for u in people -%}
+    {{ author_link(u) }}{% if not loop.last %}{{ ' and ' if loop.revindex == 2 else ', ' }}{% endif %}
+  {%- endfor -%}
+{%- endmacro %}
+{% set plain_names = others|map(attribute='name')|join(', ') %}
+{% block title %}Messages with {{ plain_names }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="/messages">Messages</a> › {{ other.name }}</div>
+<div class="crumbs"><a href="/messages">Messages</a> › {{ plain_names }}</div>
 <div class="heading-row">
-  <h1>Conversation with {{ author_link(other) }}</h1>
+  <h1>{{ 'Conversation' if conv else 'New conversation' }} with {{ names(others) }}</h1>
   {% if items %}
-  <form method="post" action="/messages/{{ other.username }}/delete">
+  <form method="post" action="{{ path }}/delete">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button class="link danger" title="Removes it from your messages only; {{ other.username }} keeps their copy">Delete conversation</button>
+    <button class="link danger" title="Removes it from your messages only; the others keep their copy">Delete conversation</button>
   </form>
   {% endif %}
 </div>
+{% if others|length > 1 %}<p class="meta">{{ others|length + 1 }} people: you, {{ names(others) }}.</p>{% endif %}
 
-{{ pager(page, pages, '/messages/' ~ other.username) }}
+{{ pager(page, pages, path) }}
 {% for m in items %}
 <article class="post message{% if m.sender_id == user.id %} mine{% endif %}" id="m{{ m.id }}">
   <aside class="post-author">
@@ -22,31 +29,40 @@
   </aside>
   <div class="post-body">
     <div class="post-meta"><a href="#m{{ m.id }}"><time title="{{ m.created_at|iso }}">{{ m.created_at|timeago }}</time></a>
-      {% if m.sender_id == user.id %} · {{ 'read' if m.read else 'not read yet' }}{% endif %}</div>
+      {%- if m.updated_at and not m.deleted %} · <span title="{{ m.updated_at|iso }}">edited</span>{% endif %}
+      {%- if m.sender_id == user.id and read.get(m.id) is not none %} · {{ ('read' if others|length == 1 else 'read by everyone') if read[m.id] else 'not read yet' }}{% endif %}</div>
+    {% if m.deleted %}
+    <p class="meta"><em>{{ m.sender.name }} deleted this message.</em></p>
+    {% else %}
     <div class="content">{{ m.content_html|local_links }}</div>
-    {{ post_extras(m) }}
+    {% endif %}
   </div>
 </article>
 {% else %}
-<p class="empty">No messages with {{ other.name }} yet.</p>
+<p class="empty">No messages with {{ plain_names }} yet.</p>
 {% endfor %}
-{{ pager(page, pages, '/messages/' ~ other.username) }}
+{{ pager(page, pages, path) }}
 
 {% if block %}
 <p class="empty">{{ block }}</p>
 {% else %}
 <section class="card" id="compose">
-  <h2>Send a message to {{ other.name }}</h2>
+  <h2>{{ 'Write to' if others|length > 1 else 'Send a message to' }} {{ plain_names }}</h2>
   {{ draft_notice(draft, draft_loaded, draft_next) }}
-  <form method="post" action="/messages/{{ other.username }}">
+  <form method="post" action="{{ '/messages/new' if to else path }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if to %}<input type="hidden" name="to" value="{{ to }}">{% endif %}
     {{ editor(body, fmt, rows=6, required=True, placeholder="Write a private message", id="message-body") }}
     <div class="form-actions">
       <button class="btn">Send</button>
-      {{ draft_button() }}
+      {% if draft_key %}{{ draft_button() }}{% endif %}
     </div>
   </form>
-  {{ draft_discard_form(draft, draft_key, draft_next, csrf) }}
+  {% if draft_key %}{{ draft_discard_form(draft, draft_key, draft_next, csrf) }}{% endif %}
+  {% if remote %}
+  <p class="hint">Messages to people on other servers are delivered to those servers, whose admins can read them too.
+    {%- if others|selectattr('chat_messages')|list %} Lemmy shows messages as one-to-one chats.{% endif %}</p>
+  {% endif %}
 </section>
 {% endif %}
 {% endblock %}

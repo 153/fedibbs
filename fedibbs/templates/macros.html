@@ -128,14 +128,22 @@
 
 {% macro post_extras(item) -%}
   {%- set pv = item.preview if settings.link_previews and item.preview is defined and item.preview and item.preview.shown else none %}
-  {%- if item.attachment_url and not (pv and item.attachment_url == pv.url) %}
-  <div class="attachment">
-    {%- if is_inline_image(item.attachment_type) %}
-    <a href="{{ item.attachment_url }}" target="_blank" rel="noopener nofollow"><img src="{{ item.attachment_url }}"
-       alt="{{ item.attachment_name or 'Attached image' }}" loading="lazy" referrerpolicy="no-referrer"></a>
-    {%- else %}
-    <a class="file" href="{{ item.attachment_url }}" rel="noopener nofollow">{{ item.attachment_name or item.attachment_url }}</a>
-    {%- endif %}
+  {%- set shown = (item.attachments if item.attachments is defined else [])|rejectattr('url', 'equalto', pv.url if pv else none)|list %}
+  {%- set images = shown|selectattr('is_image')|list %}
+  {%- set files = shown|rejectattr('is_image')|list %}
+  {%- if images %}
+  <div class="attachment gallery{% if images|length > 1 %} several{% endif %}">
+    {%- for att in images %}
+    <a href="{{ att.url }}" target="_blank" rel="noopener nofollow"><img src="{{ att.url }}"
+       alt="{{ att.name or 'Attached image' }}" loading="lazy" referrerpolicy="no-referrer"></a>
+    {%- endfor %}
+  </div>
+  {%- endif %}
+  {%- if files %}
+  <div class="attachment files">
+    {%- for att in files %}
+    <a class="file" href="{{ att.url }}" rel="noopener nofollow">{{ att.name or att.url }}</a>
+    {%- endfor %}
   </div>
   {%- endif %}
   {%- if pv %}
@@ -158,13 +166,21 @@
 
 {% macro attachment_field(current=None) -%}
   {%- if settings.uploads_enabled %}
+  {%- set have = current.attachments if current else [] %}
   <div class="attach-field">
-    {%- if current and current.attachment_url %}
-    <p class="meta">Attached: <a href="{{ current.attachment_url }}" target="_blank" rel="noopener">{{ current.attachment_name or 'file' }}</a>
-      <label class="check inline-check"><input type="checkbox" name="remove_attachment" value="true"> Remove it</label></p>
+    {%- if have %}
+    <ul class="attached">
+      {%- for att in have %}
+      <li><a href="{{ att.url }}" target="_blank" rel="noopener">{{ att.name or 'file' }}</a>
+        <label class="check inline-check"><input type="checkbox" name="remove_attachment" value="{{ att.id }}"> Remove</label></li>
+      {%- endfor %}
+    </ul>
     {%- endif %}
-    <label>{{ 'Replace attachment' if current and current.attachment_url else 'Attach a file' }} <span class="meta">(optional; {{ upload_hint() }})</span>
-      <input type="file" name="attachment" accept="{% for e in settings.upload_types %}.{{ e }}{{ ',' if not loop.last }}{% endfor %}"></label>
+    <label>{{ 'Add files' if have else 'Attach files' }} <span class="meta">(optional; up to {{ settings.max_attachments }} per post; {{ upload_hint() }})</span>
+      <input type="file" name="attachment" multiple data-attach data-max="{{ settings.max_attachments - have|length }}"
+        accept="{% for e in settings.upload_types %}.{{ e }}{{ ',' if not loop.last }}{% endfor %}"></label>
+    <ul class="chosen-files" hidden></ul>
+    <p class="hint attach-js-hint" hidden>You can also paste images into the text box, or drop files onto it.</p>
   </div>
   {%- endif %}
 {%- endmacro %}

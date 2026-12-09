@@ -27,6 +27,14 @@ def post(post_id: int) -> str:
     return f"{base()}/p/{post_id}"
 
 
+def message(message_id: int) -> str:
+    return f"{base()}/pm/{message_id}"
+
+
+def conversation(conversation_id: int) -> str:
+    return f"{base()}/pm/c/{conversation_id}"
+
+
 def instance_actor() -> str:
     return f"{base()}/actor"
 

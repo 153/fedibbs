@@ -191,6 +191,63 @@ def poll_voted(db: Session, user: User, thread: Thread, votes: list[tuple[str, s
     worker.wake()
 
 
+# ---- private messages -----------------------------------------------------------
+
+
+def _mention_html(u: User) -> str:
+    from html import escape
+    return (f'<span class="h-card"><a href="{escape(u.url or u.ap_id)}" class="u-url mention">'
+            f'@<span>{escape(u.username)}</span></a></span>')
+
+
+def message_sent(db: Session, msg) -> None:
+    """Deliver a local user's private message to the conversation's members on other servers.
+
+    Most servers (Mastodon and the like) get a direct Note: addressed and mentioned to everyone in the
+    conversation and nobody else, in reply to the message before it. Lemmy and servers like it only
+    take ChatMessage, from one person to one other."""
+    from ..models import Message
+    conv, sender = msg.conversation, msg.sender
+    remote = [u for u in conv.others(sender) if not u.local and u.delivery_inbox]
+    if not remote:
+        return
+    published = msg.created_at.replace(microsecond=0).isoformat() + "Z"
+    source = None
+    if msg.source is not None and msg.source_format is None:
+        source = {"content": msg.source, "mediaType": "text/markdown"}
+
+    for u in [u for u in remote if u.chat_messages]:
+        chat = {"type": "ChatMessage", "id": msg.ap_id, "attributedTo": sender.ap_id, "to": [u.ap_id],
+                "content": msg.content_html, "mediaType": "text/html", "published": published}
+        if source:
+            chat["source"] = source
+        enqueue(db, {"@context": CONTEXT, "type": "Create", "id": f"{msg.ap_id}/create", "actor": sender.ap_id,
+                     "to": [u.ap_id], "object": chat}, sender, [u.inbox or u.delivery_inbox])
+
+    notes_to = [u for u in remote if not u.chat_messages]
+    if notes_to:
+        everyone = [u for u in conv.others(sender) if not u.chat_messages]
+        mentions = " ".join(_mention_html(u) for u in everyone)
+        previous = db.scalar(select(Message.ap_id).where(Message.conversation_id == conv.id, Message.id < msg.id)
+                             .order_by(Message.id.desc()).limit(1))
+        note = {
+            "type": "Note", "id": msg.ap_id, "attributedTo": sender.ap_id,
+            "to": [u.ap_id for u in everyone], "cc": [],
+            "content": f"<p>{mentions}</p>{msg.content_html}" if mentions else msg.content_html,
+            "mediaType": "text/html", "published": published, "sensitive": False,
+            "context": conv.ap_id or urls.conversation(conv.id),
+            "tag": [{"type": "Mention", "href": u.ap_id, "name": f"@{u.handle}"} for u in everyone],
+        }
+        if previous:
+            note["inReplyTo"] = previous
+        if source:
+            note["source"] = source
+        inboxes = list(dict.fromkeys(u.delivery_inbox for u in notes_to))
+        enqueue(db, {"@context": CONTEXT, "type": "Create", "id": f"{msg.ap_id}/create", "actor": sender.ap_id,
+                     "to": note["to"], "cc": [], "object": note}, sender, inboxes)
+    worker.wake()
+
+
 # ---- moderation (local subforums) -------------------------------------------
 
 

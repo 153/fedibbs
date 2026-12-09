@@ -27,6 +27,7 @@ login_days = 0            # log people out after this many days without a visit;
 # An empty list turns attachments off.
 upload_types = ["jpg", "jpeg", "png", "gif", "webp"]
 upload_max_mb = 2         # largest file accepted, in megabytes (attachments and avatars; 0 = no uploads)
+max_attachments = 4       # files per thread or reply (Lemmy shows only the first)
 
 # How many items each list shows per page.
 threads_per_page = 10        # threads in a subforum

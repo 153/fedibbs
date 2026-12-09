@@ -147,4 +147,87 @@
       d.querySelector("summary").focus();
     });
   });
+  // ---- attachments: several files, paste and drop -------------------------------------
+  // The file input keeps working on its own (pick several at once). With scripts on, picking
+  // again adds to the list instead of replacing it, each chosen file can be taken off, and
+  // images pasted into the text box, or files dropped on it, are added too.
+  document.querySelectorAll("input[type=file][data-attach]").forEach(function (input) {
+    var field = input.closest(".attach-field");
+    var form = input.form;
+    var list = field && field.querySelector(".chosen-files");
+    var box = form && form.querySelector("textarea[name=body]");
+    if (!list || typeof DataTransfer === "undefined") return;
+    var max = parseInt(input.dataset.max || "1", 10);
+    var chosen = [];
+    var hint = field.querySelector(".attach-js-hint");
+    if (hint && box) hint.hidden = false;
+
+    function sizeText(n) {
+      return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1024 / 1024).toFixed(1) + " MB";
+    }
+    function sync() {
+      var dt = new DataTransfer();
+      chosen.forEach(function (f) { dt.items.add(f); });
+      input.files = dt.files;
+      list.innerHTML = "";
+      chosen.forEach(function (f, i) {
+        var li = document.createElement("li");
+        var name = document.createElement("span");
+        name.textContent = f.name;
+        var size = document.createElement("span");
+        size.className = "meta";
+        size.textContent = sizeText(f.size);
+        var remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "link";
+        remove.textContent = "Remove";
+        remove.addEventListener("click", function () { chosen.splice(i, 1); sync(); });
+        li.append(name, size, remove);
+        list.appendChild(li);
+      });
+      if (chosen.length > max) {
+        var warn = document.createElement("li");
+        warn.className = "field-error";
+        warn.textContent = "Only " + max + " can be attached here: remove " + (chosen.length - max) + ".";
+        list.appendChild(warn);
+      }
+      list.hidden = chosen.length === 0;
+    }
+    function add(files) {
+      Array.prototype.forEach.call(files, function (f) { chosen.push(f); });
+      sync();
+    }
+
+    input.addEventListener("change", function () {
+      // The browser replaced the input's files with the new pick; keep the earlier ones too.
+      var picked = Array.prototype.slice.call(input.files);
+      add(picked.filter(function (f) { return chosen.indexOf(f) < 0; }));
+    });
+    if (!box) return;
+    box.addEventListener("paste", function (ev) {
+      var files = ev.clipboardData && ev.clipboardData.files;
+      if (!files || !files.length) return;
+      ev.preventDefault();
+      var stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+      add(Array.prototype.map.call(files, function (f, i) {
+        var ext = (f.type.split("/")[1] || "png").replace("jpeg", "jpg");
+        return new File([f], "pasted-" + stamp + (i ? "-" + i : "") + "." + ext, { type: f.type });
+      }));
+    });
+    function hasFiles(ev) {
+      return ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types, "Files") >= 0;
+    }
+    box.addEventListener("dragover", function (ev) {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      box.classList.add("drop-target");
+    });
+    box.addEventListener("dragleave", function () { box.classList.remove("drop-target"); });
+    box.addEventListener("drop", function (ev) {
+      box.classList.remove("drop-target");
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      add(ev.dataTransfer.files);
+    });
+  });
 })();

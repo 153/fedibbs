@@ -38,6 +38,13 @@ fedibbs users can also follow and post in communities hosted on those servers.
   choices, and an optional closing time. Results show after you vote (or with "Show results"); you can
   change or remove your vote on this server's polls until they close.
 - Bare web addresses in posts become links.
+- Attachments: a thread or reply can have several files (4 by default, `max_attachments`). Pick them
+  with the file button, paste images into the text box, or drop files onto it; each chosen file can be
+  taken off before posting, and editing removes or adds files one at a time. Images show as a grid.
+- Private messages: between two people or a group (up to 20), here or on other servers. Write
+  `name@server` to reach someone elsewhere, and separate several names with commas. Each person keeps
+  their own copy: deleting a conversation hides it from you only, until someone writes in it again.
+  For conversations between people on this server, you see when the others have read your messages.
 - Link previews: a card under a post shows the title, description and image of its first outside
   link (not links in quotes, mentions, or YouTube links, which get a player). The server fetches the
   page in the background, through the same guard that keeps federation away from private addresses,
@@ -106,6 +113,15 @@ fedibbs users can also follow and post in communities hosted on those servers.
     replies. Polls from other servers (including Mastodon's `Question`) can be voted on here: the vote
     is sent to the poll's author and can't be changed. Their counts are fetched again when someone
     views the thread, at most every 10 minutes.
+  - Private messages: to Mastodon and most servers as a direct `Note`, addressed and mentioned to
+    everyone in the conversation and nobody else, in reply to the message before it and with a shared
+    `context`, so they thread there. Lemmy (and servers like it, recognised by Lemmy's JSON-LD context
+    or by having sent a `ChatMessage`) only has one-to-one `ChatMessage`s, so its users can't join a
+    group conversation. Incoming messages of either kind land in the conversation they reply to, else
+    the one with that `context`, else the one with exactly those people. Edits (`Update`) and deletes
+    from their sender apply here. Anything addressed to particular people but not the public is never
+    shown as a public post: a direct reply to a thread becomes a private message, and a followers-only
+    reply is dropped.
   - Flag (reports): sent to a remote subforum like Lemmy does; received from Lemmy (about posts in
     our subforums) and Mastodon (about posts here or about local accounts)
   - Announce relay
@@ -198,8 +214,9 @@ as an environment variable (`FEDIBBS_<KEY>`) wins over the file and is locked in
 | `open_signups` | `true` | `false` closes registration |
 | `captcha` | `true` | Sign-up asks for the characters in a distorted image (built in; no outside service) |
 | `login_days` | `0` | Log people out after this many days without a visit; `0` keeps them logged in until they log out |
-| `upload_types` | `["jpg", "jpeg", "png", "gif", "webp"]` | File types allowed as attachments (one per thread or reply). Images are checked and their metadata is removed; other types are download-only. `[]` turns attachments off |
+| `upload_types` | `["jpg", "jpeg", "png", "gif", "webp"]` | File types allowed as attachments. Images are checked and their metadata is removed; other types are download-only. `[]` turns attachments off |
 | `upload_max_mb` | `2` | Largest upload (attachments and avatars), in megabytes; `0` turns uploads off |
+| `max_attachments` | `4` | Files per thread or reply (1-10). Lemmy shows only the first |
 | `threads_per_page` | `10` | Threads per page of a subforum |
 | `posts_per_page` | `10` | Posts per page of a thread (the opening post counts as the first on page 1) |
 | `profile_posts_per_page` | `10` | Posts per page of a user's profile |
@@ -344,7 +361,12 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
 - Polls: Lemmy has none, so Lemmy users see a poll's options as a list and vote here, which needs
   an account here. Counts on other servers update when they fetch the thread again. Options can't be
   edited after posting, and drafts don't keep a poll.
-- Private messages only work between users on the same server (they are not federated yet).
+- Attachments: Lemmy shows only a post's first attachment (as its link or image). Drafts don't keep files.
+- Private messages: local messages can't be edited or deleted after sending. Leaving a group
+  conversation only hides it; people can't be added to one after it starts (except by a remote member
+  writing to more people). Servers that keep their own copies of messages sent there don't hear that
+  you deleted a conversation here. Read receipts aren't federated, so "read" only shows for
+  conversations with people on this server.
 - Signatures are published as a `signature` property (HTML, namespace `https://github.com/153/fedibbs/ns#`)
   on the user's actor, so other fedibbs servers show them. Lemmy, Mastodon and others ignore it.
 - No account deletion or migration (`Move`) yet.

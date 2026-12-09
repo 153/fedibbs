@@ -12,6 +12,7 @@ Trust model (FEP-1b12):
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from datetime import datetime, timedelta, timezone
 
@@ -24,7 +25,9 @@ from ..content import excerpt, sanitize_html
 from ..objectlinks import aliases_from_tags
 from ..db import SessionLocal
 from ..models import (
+    Attachment,
     Like,
+    Message,
     Poll,
     PollOption,
     Post,
@@ -37,7 +40,7 @@ from ..models import (
     User,
     utcnow,
 )
-from . import as_list, id_of, outbound
+from . import PUBLIC_ALIASES, as_list, id_of, outbound
 from .fetch import FetchError, fetch_json, find_actor, get_actor, get_user, host_of, upsert_actor, webfinger
 
 log = logging.getLogger("fedibbs.inbox")
@@ -172,13 +175,17 @@ def _resolve_parent(db: Session, url: str, depth: int, allow_fetch: bool,
 ATTACHMENT_TYPES = ("Image", "Document", "Video", "Audio", "Link")
 
 
-def _attachment(obj: dict) -> tuple[str | None, str | None, str | None]:
-    """(url, media type, name) of the first usable attachment of a remote object."""
+MAX_REMOTE_ATTACHMENTS = 10
+
+
+def _attachments(obj: dict) -> list[tuple[str, str | None, str | None]]:
+    """(url, media type, name) of each usable attachment of a remote object, in order."""
     items = obj.get("attachment")
     if isinstance(items, dict):
         items = [items]
     if not isinstance(items, list):
-        return None, None, None
+        return []
+    found = []
     for att in items:
         if not isinstance(att, dict) or att.get("type") not in ATTACHMENT_TYPES:
             continue
@@ -193,12 +200,17 @@ def _attachment(obj: dict) -> tuple[str | None, str | None, str | None]:
         name = att.get("name") if isinstance(att.get("name"), str) else None
         if media_type is None and att.get("type") == "Image":
             media_type = "image/*"
-        return url, (media_type or "")[:127] or None, (name or "")[:255] or None
-    return None, None, None
+        found.append((url, (media_type or "")[:127] or None, (name or "")[:255] or None))
+        if len(found) == MAX_REMOTE_ATTACHMENTS:
+            break
+    return found
 
 
-def _set_remote_attachment(item, obj: dict) -> None:
-    item.attachment_url, item.attachment_type, item.attachment_name = _attachment(obj)
+def _set_remote_attachments(item, obj: dict) -> None:
+    wanted = _attachments(obj)
+    if [(a.url, a.media_type, a.name) for a in item.attachments] != wanted:
+        item.attachments = [Attachment(position=i, url=url, media_type=media_type, name=name)
+                            for i, (url, media_type, name) in enumerate(wanted)]
 
 
 def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, depth: int = 0,
@@ -265,7 +277,7 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
         thread.object_links = aliases_from_tags(as_list(obj.get("tag")), html)
         _apply_poll(thread, obj, options)
         thread.source = source
-        _set_remote_attachment(thread, obj)
+        _set_remote_attachments(thread, obj)
         thread.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
         thread.updated_at = updated
         # An admin's decision here outlasts what the thread's server says.
@@ -312,7 +324,7 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
     post.content_html = html
     post.object_links = aliases_from_tags(as_list(obj.get("tag")), html)
     post.source = source
-    _set_remote_attachment(post, obj)
+    _set_remote_attachments(post, obj)
     post.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
     post.updated_at = updated
     db.flush()
@@ -721,6 +733,11 @@ def _on_create(db: Session, act: dict, actor: User | Subforum) -> None:
         return
     if _on_vote(db, obj, actor):
         return
+    if _is_private(obj, act):
+        # Never stored as a public post: a direct message, or meant for the author's followers only.
+        if not _to_followers(obj, act, actor):
+            _on_private_message(db, obj, act, actor)
+        return
     # Only accept direct content for our own subforums, or for threads we already have.
     target = _target_group(db, obj, allow_fetch=False)
     local_target = target is not None and target.local
@@ -732,6 +749,82 @@ def _on_create(db: Session, act: dict, actor: User | Subforum) -> None:
             outbound.announce(db, sf, act)
 
 
+# ---- private messages ---------------------------------------------------------------------
+
+
+def _addresses(obj: dict, act: dict) -> list[str]:
+    found = [id_of(a) for a in as_list(obj.get("to")) + as_list(obj.get("cc"))]
+    if not any(found):
+        found = [id_of(a) for a in as_list(act.get("to")) + as_list(act.get("cc"))]
+    return [a for a in found if a]
+
+
+def _is_private(obj: dict, act: dict) -> bool:
+    """A ChatMessage, or an object addressed to someone but not to the public. (Objects with no
+    addressing at all are treated as public, as they always were.)"""
+    if obj.get("type") == "ChatMessage":
+        return True
+    addresses = _addresses(obj, act)
+    return bool(addresses) and not any(a in PUBLIC_ALIASES for a in addresses)
+
+
+def _to_followers(obj: dict, act: dict, actor: User) -> bool:
+    return any(a == f"{actor.ap_id}/followers" or a.endswith("/followers") for a in _addresses(obj, act))
+
+
+_LEADING_MENTION = re.compile(
+    r'^(\s*<p>)\s*(?:<span class="h-card"[^>]*>\s*)?<a [^>]*>@(?:<span>)?[^<]*(?:</span>)?[^<]*</a>'
+    r'(?:\s*</span>)?\s*', re.S)
+
+
+def _strip_leading_mentions(html: str) -> str:
+    """'<p>@alice @bob hi</p>' -> '<p>hi</p>': a direct message starts by naming whom it's to."""
+    for _ in range(MAX_MESSAGE_ADDRESSES):
+        stripped = _LEADING_MENTION.sub(r"\1", html, count=1)
+        if stripped == html:
+            break
+        html = stripped
+    return re.sub(r"^\s*<p>\s*</p>", "", html)
+
+
+MAX_MESSAGE_ADDRESSES = 40
+
+
+def _on_private_message(db: Session, obj: dict, act: dict, actor: User) -> None:
+    if obj.get("type") not in ("Note", "ChatMessage"):
+        return
+    ap_id = obj.get("id")
+    if not isinstance(ap_id, str) or len(ap_id) > 2048 or urls.is_local(ap_id) or host_of(ap_id) != host_of(actor.ap_id):
+        return
+    if obj.get("type") == "ChatMessage":
+        actor.chat_messages = True
+    if db.scalar(select(Message.id).where(Message.ap_id == ap_id)) is not None:
+        return
+    recipients: list[User] = []
+    fetched = 0
+    for address in dict.fromkeys(_addresses(obj, act)[:MAX_MESSAGE_ADDRESSES]):
+        if address == actor.ap_id or address in PUBLIC_ALIASES:
+            continue
+        if urls.is_local(address):
+            u = db.scalar(select(User).where(User.ap_id == address, User.local.is_(True)))
+        else:
+            u = find_actor(db, address)
+            if u is None and fetched < services.MAX_PARTICIPANTS:
+                fetched += 1
+                try:
+                    u = get_actor(db, address)
+                except FetchError:
+                    u = None
+        if isinstance(u, User):
+            recipients.append(u)
+    context = obj.get("context") or obj.get("conversation")
+    context = context if isinstance(context, str) and len(context) <= 2048 else None
+    services.receive_message(
+        db, actor, recipients, _strip_leading_mentions(_object_html(obj)), ap_id=ap_id,
+        published=_parse_time(obj.get("published")) or utcnow(), source=_markdown_source(obj),
+        reply_to=id_of(obj.get("inReplyTo")), context=context)
+
+
 def _on_update(db: Session, act: dict, actor: User | Subforum) -> None:
     obj = _object_from(db, act)
     if obj is None:
@@ -741,6 +834,13 @@ def _on_update(db: Session, act: dict, actor: User | Subforum) -> None:
             get_actor(db, actor.ap_id, refresh=True)
         return
     if id_of(obj.get("attributedTo")) != actor.ap_id:
+        return
+    msg = db.scalar(select(Message).where(Message.ap_id == obj.get("id"))) if isinstance(obj.get("id"), str) else None
+    if msg is not None:
+        if msg.sender_id == actor.id and not msg.deleted:
+            msg.content_html = _strip_leading_mentions(_object_html(obj))
+            msg.source = _markdown_source(obj)
+            msg.updated_at = utcnow()
         return
     existing = _find_content(db, obj.get("id"))
     if existing is None:
@@ -762,6 +862,11 @@ def _on_delete(db: Session, act: dict, actor: User | Subforum) -> None:
     target_id = id_of(act.get("object"))
     if target_id == actor.ap_id and isinstance(actor, User):
         _delete_actor(db, actor)
+        return
+    msg = db.scalar(select(Message).where(Message.ap_id == target_id)) if target_id else None
+    if msg is not None:
+        if isinstance(actor, User) and msg.sender_id == actor.id:
+            msg.deleted, msg.content_html, msg.source = True, "", None
         return
     item = _find_content(db, target_id)
     if item is None or not isinstance(actor, User) or item.author_id != actor.id:

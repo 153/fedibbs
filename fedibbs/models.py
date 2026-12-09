@@ -54,6 +54,8 @@ class User(Base):
     time_format: Mapped[str | None] = mapped_column(String(16))  # "relative" (None) or "absolute"
     # Confirmed 18+ and wants to see subforums marked NSFW (they're hidden behind a notice otherwise).
     show_nsfw: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Remote users on Lemmy and servers like it: private messages to them go as ChatMessage, one to one.
+    chat_messages: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Shown under the user's posts on this server (not federated). Source kept for editing.
     signature_source: Mapped[str | None] = mapped_column(Text)
     signature_format: Mapped[str | None] = mapped_column(String(16))
@@ -264,10 +266,6 @@ class Thread(Base):
     source_format: Mapped[str | None] = mapped_column(String(16))  # "markdown" (None) or "bbcode"
     # Remote content: FEP-e232 object links, as JSON {address linked in content: object id}.
     object_links: Mapped[str | None] = mapped_column(Text)
-    # One attachment: local "/uploads/<id>/<name>", or a remote URL.
-    attachment_url: Mapped[str | None] = mapped_column(String(2048))
-    attachment_type: Mapped[str | None] = mapped_column(String(127))   # media type, if known
-    attachment_name: Mapped[str | None] = mapped_column(String(255))
     locked: Mapped[bool] = mapped_column(Boolean, default=False)
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     # Adult content (federated as `sensitive`). Always set on threads started in an NSFW subforum;
@@ -291,6 +289,9 @@ class Thread(Base):
     subforum: Mapped[Subforum] = relationship()
     author: Mapped[User] = relationship()
     preview: Mapped[LinkPreview | None] = relationship()
+    attachments: Mapped[list["Attachment"]] = relationship(
+        order_by="Attachment.position", cascade="all, delete-orphan", passive_deletes=True, lazy="selectin",
+        primaryjoin="Attachment.thread_id == Thread.id")
 
     @property
     def is_nsfw(self) -> bool:
@@ -314,10 +315,6 @@ class Post(Base):
     source_format: Mapped[str | None] = mapped_column(String(16))  # "markdown" (None) or "bbcode"
     # Remote content: FEP-e232 object links, as JSON {address linked in content: object id}.
     object_links: Mapped[str | None] = mapped_column(Text)
-    # One attachment: local "/uploads/<id>/<name>", or a remote URL.
-    attachment_url: Mapped[str | None] = mapped_column(String(2048))
-    attachment_type: Mapped[str | None] = mapped_column(String(127))   # media type, if known
-    attachment_name: Mapped[str | None] = mapped_column(String(255))
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
     # Waiting for a moderator's approval (word filter, new account): also `deleted` until approved,
     # so everything that hides deleted content hides it too. Not federated until approved.
@@ -330,6 +327,9 @@ class Post(Base):
     author: Mapped[User] = relationship()
     parent: Mapped["Post | None"] = relationship(remote_side=[id])
     preview: Mapped[LinkPreview | None] = relationship()
+    attachments: Mapped[list["Attachment"]] = relationship(
+        order_by="Attachment.position", cascade="all, delete-orphan", passive_deletes=True, lazy="selectin",
+        primaryjoin="Attachment.post_id == Post.id")
 
 
 class Poll(Base):
@@ -379,6 +379,25 @@ class PollVote(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     ap_id: Mapped[str | None] = mapped_column(String(2048))   # the vote's Note id, for federated votes
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Attachment(Base):
+    """A file attached to a thread or a reply: a local upload ("/uploads/<id>/<name>") or a remote URL."""
+
+    __tablename__ = "attachments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    thread_id: Mapped[int | None] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
+    post_id: Mapped[int | None] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    url: Mapped[str] = mapped_column(String(2048))
+    media_type: Mapped[str | None] = mapped_column(String(127))   # if known
+    name: Mapped[str | None] = mapped_column(String(255))
+    upload_id: Mapped[int | None] = mapped_column(ForeignKey("uploads.id", ondelete="SET NULL"))
+
+    @property
+    def is_image(self) -> bool:
+        return (self.media_type or "").startswith("image/")
 
 
 class ThreadRead(Base):
@@ -484,24 +503,67 @@ class Draft(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class Conversation(Base):
+    """Private messages between two or more people, local or remote."""
+
+    __tablename__ = "conversations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # The id other servers use for it (a reply's `context`/`conversation`), when one of them started it.
+    ap_id: Mapped[str | None] = mapped_column(String(2048), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_message_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    members: Mapped[list["ConversationMember"]] = relationship(
+        back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True, lazy="selectin")
+
+    @property
+    def users(self) -> list[User]:
+        return [m.user for m in self.members]
+
+    def others(self, user: User) -> list[User]:
+        return [m.user for m in self.members if m.user_id != user.id]
+
+    def member(self, user: User) -> "ConversationMember | None":
+        return next((m for m in self.members if m.user_id == user.id), None)
+
+
+class ConversationMember(Base):
+    """One person in a conversation. Each keeps their own place: messages up to `last_read_id` are
+    read, and those up to `cleared_id` were deleted from their view (the others keep them)."""
+
+    __tablename__ = "conversation_members"
+    __table_args__ = (UniqueConstraint("conversation_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    last_read_id: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    cleared_id: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+    conversation: Mapped[Conversation] = relationship(back_populates="members")
+    user: Mapped[User] = relationship(lazy="joined")
+
+
 class Message(Base):
-    """A private message between two local users. Each side can hide it from their own view."""
+    """A private message in a conversation."""
 
     __tablename__ = "messages"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
     sender_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    recipient_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # Remote messages: their id. Local ones: urls.message(id), set once the id is known.
+    ap_id: Mapped[str | None] = mapped_column(String(2048), unique=True, index=True)
     content_html: Mapped[str] = mapped_column(Text, default="")
     source: Mapped[str | None] = mapped_column(Text)
     source_format: Mapped[str | None] = mapped_column(String(16))
-    read: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
-    sender_deleted: Mapped[bool] = mapped_column(Boolean, default=False)
-    recipient_deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")   # by its sender
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
 
+    conversation: Mapped[Conversation] = relationship()
     sender: Mapped[User] = relationship(foreign_keys=[sender_id])
-    recipient: Mapped[User] = relationship(foreign_keys=[recipient_id])
 
 
 class SubforumBan(Base):

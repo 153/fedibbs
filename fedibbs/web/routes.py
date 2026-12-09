@@ -103,20 +103,25 @@ def get_post_or_404(db: Session, post_id: int) -> Post:
     return p
 
 
-def _read_attachment(upload: UploadFile | None):
-    """The checked file from a form's attachment field, or None if none was chosen."""
+def _read_attachments(uploads: list[UploadFile] | None) -> list:
+    """The checked files from a form's attachment field (empty entries skipped)."""
     from ..uploads import UploadError, process_upload
-    if upload is None or not upload.filename:
-        return None
-    raw = upload.file.read(settings.upload_max_bytes + 1)
-    try:
-        return process_upload(upload.filename, raw)
-    except UploadError as e:
-        raise ServiceError(str(e)) from None
+    chosen = [u for u in uploads or () if u is not None and u.filename]
+    if len(chosen) > settings.max_attachments:
+        n = settings.max_attachments
+        raise ServiceError(f"A post can have up to {n} attachment{'s' if n != 1 else ''}.")
+    files = []
+    for upload in chosen:
+        raw = upload.file.read(settings.upload_max_bytes + 1)
+        try:
+            files.append(process_upload(upload.filename, raw))
+        except UploadError as e:
+            raise ServiceError(f"{upload.filename}: {e}" if len(chosen) > 1 else str(e)) from None
+    return files
 
 
-def _chose_file(upload: UploadFile | None) -> bool:
-    return upload is not None and bool(upload.filename)
+def _chose_file(uploads: list[UploadFile] | None) -> bool:
+    return any(u is not None and u.filename for u in uploads or ())
 
 
 def _draft_context(db: Session, user: User, key: str, load: bool, discard_to: str) -> dict:
@@ -503,7 +508,7 @@ def new_thread_form(request: Request, handle: str, draft: bool = False, db: Sess
 @router.post("/f/{handle}/new", dependencies=[Depends(verify_csrf)])
 def new_thread(request: Request, handle: str, title: str = Form(""), body: str = Form(""),
                fmt: str = Form("markdown", alias="format"), subscribe: bool = Form(False),
-               action: str = Form("post"), attachment: UploadFile | None = File(None),
+               action: str = Form("post"), attachment: list[UploadFile] = File([]),
                poll_options: str = Form(""), poll_multiple: bool = Form(False), poll_duration: str = Form(""),
                nsfw: bool = Form(False), db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle)
@@ -513,10 +518,10 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
     try:
         if action == "draft":
             services.save_draft(db, user, key, body, fmt, title=title)
-            flash(request, "Draft saved." + (" Attachments aren't saved with drafts; attach the file again "
+            flash(request, "Draft saved." + (" Attachments aren't saved with drafts; attach the files again "
                                              "when you post." if _chose_file(attachment) else ""))
             return redirect(f"{sf_path(sf)}/new?draft=1")
-        thread = services.create_thread(db, user, sf, title, body, fmt, _read_attachment(attachment),
+        thread = services.create_thread(db, user, sf, title, body, fmt, _read_attachments(attachment),
                                         poll=None if poll.empty else poll, nsfw=nsfw)
     except ServiceError as e:
         flash(request, e.message, "error")
@@ -835,19 +840,19 @@ def _last_page_of(db: Session, thread: Thread) -> int:
 @router.post("/t/{thread_id}/reply", dependencies=[Depends(verify_csrf)])
 def reply(request: Request, thread_id: int, body: str = Form(""), parent_id: int | None = Form(None),
           fmt: str = Form("markdown", alias="format"), subscribe: bool = Form(False),
-          action: str = Form("post"), attachment: UploadFile | None = File(None),
+          action: str = Form("post"), attachment: list[UploadFile] = File([]),
           db: Session = Depends(get_db), user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id)
     parent = db.get(Post, parent_id) if parent_id else None
     key = services.draft_key("reply", thread.id)
     if action == "draft":
         if _try(request, services.save_draft, db, user, key, body, fmt):
-            flash(request, "Draft saved." + (" Attachments aren't saved with drafts; attach the file again "
+            flash(request, "Draft saved." + (" Attachments aren't saved with drafts; attach the files again "
                                              "when you post." if _chose_file(attachment) else ""))
             return redirect(f"/t/{thread.id}?page={_last_page_of(db, thread)}&draft=1#reply")
         return redirect(f"/t/{thread.id}?page={_last_page_of(db, thread)}#reply")
     try:
-        post = services.create_reply(db, user, thread, body, parent, fmt, _read_attachment(attachment))
+        post = services.create_reply(db, user, thread, body, parent, fmt, _read_attachments(attachment))
     except ServiceError as e:
         flash(request, e.message, "error")
         # Keep what they wrote: save it as a draft and reopen it.
@@ -892,12 +897,12 @@ def poll_vote(request: Request, thread_id: int, option: list[int] = Form([]), ac
 
 @router.post("/t/{thread_id}/edit", dependencies=[Depends(verify_csrf)])
 def edit_thread(request: Request, thread_id: int, title: str = Form(""), body: str = Form(""),
-                fmt: str = Form("markdown", alias="format"), remove_attachment: bool = Form(False),
-                attachment: UploadFile | None = File(None),
+                fmt: str = Form("markdown", alias="format"), remove_attachment: list[str] = Form([]),
+                attachment: list[UploadFile] = File([]),
                 db: Session = Depends(get_db), user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id)
     if not _try(request, lambda: services.edit_thread(db, user, thread, title, body, fmt,
-                                                      _read_attachment(attachment), remove_attachment)):
+                                                      _read_attachments(attachment), remove_attachment)):
         return redirect(f"/t/{thread.id}/edit")
     return redirect(f"/t/{thread.id}")
 
@@ -996,11 +1001,11 @@ def edit_post_form(request: Request, post_id: int, db: Session = Depends(get_db)
 
 @router.post("/p/{post_id}/edit", dependencies=[Depends(verify_csrf)])
 def edit_post(request: Request, post_id: int, body: str = Form(""), fmt: str = Form("markdown", alias="format"),
-              remove_attachment: bool = Form(False), attachment: UploadFile | None = File(None),
+              remove_attachment: list[str] = Form([]), attachment: list[UploadFile] = File([]),
               db: Session = Depends(get_db), user: User = Depends(require_user)):
     post = get_post_or_404(db, post_id)
     if not _try(request, lambda: services.edit_post(db, user, post, body, fmt,
-                                                    _read_attachment(attachment), remove_attachment)):
+                                                    _read_attachments(attachment), remove_attachment)):
         return redirect(f"/p/{post.id}/edit")
     return redirect(f"/p/{post.id}")
 
@@ -1191,73 +1196,207 @@ def notification_open(notification_id: int, db: Session = Depends(get_db), user:
 
 
 # ---- private messages ------------------------------------------------------------------------
+#
+# A conversation between two people lives at /messages/<handle> (local name, or name@server);
+# a larger one at /messages/c/<id>. /messages/new?to=a,b,c starts one with several people.
+
+
+def _handles(text: str) -> list[str]:
+    parts = [p.strip().lstrip("@") for p in text.replace(",", " ").split()]
+    return list(dict.fromkeys(p for p in parts if p))
+
+
+def _find_person(db: Session, handle: str) -> User:
+    """A user by handle; someone on another server is looked up there if we don't know them yet."""
+    name, domain = _split_handle(handle)
+    try:
+        return get_user_or_404(db, handle)
+    except HTTPException:
+        if domain is None or domain == settings.domain.lower():
+            raise ServiceError(f"There's no user called {handle} here.", 404) from None
+    try:
+        actor = resolve_handle_or_url(db, handle)
+    except FetchError:
+        raise ServiceError(f"Couldn't find {handle}.", 404) from None
+    if not isinstance(actor, User):
+        raise ServiceError(f"{handle} is a forum, not a person.")
+    db.commit()
+    return actor
+
+
+def _handle_of(u: User) -> str:
+    return u.username if u.local else u.handle
+
+
+def _message_view(request: Request, db: Session, user: User, conv, others: list[User], *, page: int,
+                  draft: bool, path: str, key: str | None, to: str = ""):
+    items, total = services.conversation_messages(db, user, conv, 0, 0) if conv else ([], 0)
+    pages = _pages(total, settings.messages_per_page)
+    page = pages if page < 1 else min(page, pages)   # newest messages (the last page) by default
+    if conv is not None:
+        items, _ = services.conversation_messages(db, user, conv, (page - 1) * settings.messages_per_page,
+                                                  settings.messages_per_page)
+        services.mark_conversation_read(db, user, conv)
+    block = None
+    try:
+        services.check_can_message(user, others, db)
+    except ServiceError as e:
+        block = e.message
+    ctx = (_draft_context(db, user, key, draft, f"{path}#compose") if key
+           else {"draft": None, "draft_loaded": False, "draft_key": None, "draft_next": path})
+    body, fmt = "", user.post_format or "markdown"
+    if ctx["draft_loaded"]:
+        body, fmt = ctx["draft"].body, ctx["draft"].format or fmt
+    read = {m.id: services.read_by_all(conv, user, m) for m in items if m.sender_id == user.id} if conv else {}
+    return render(request, "conversation.html", user, conv=conv, others=others, items=items, page=page,
+                  pages=pages, path=path, block=block, fmt=fmt, body=body, read=read, to=to,
+                  remote=any(not u.local for u in others), **ctx)
+
+
+def _send(request: Request, db: Session, user: User, to, body: str, fmt: str, action: str,
+          path: str, key: str | None):
+    if action == "draft" and key:
+        if _try(request, services.save_draft, db, user, key, body, fmt):
+            flash(request, "Draft saved.")
+            return redirect(f"{path}?draft=1#compose")
+        return redirect(f"{path}#compose")
+    try:
+        msg = services.send_message(db, user, to, body, fmt)
+    except ServiceError as e:
+        flash(request, e.message, "error")
+        return redirect(f"{path}#compose")
+    if key:
+        services.delete_draft(db, user, key)
+    return redirect(f"{services.message_path(msg.conversation, user)}#m{msg.id}")
 
 
 @router.get("/messages")
 def messages_page(request: Request, to: str = "", db: Session = Depends(get_db), user: User = Depends(require_user)):
-    if to.strip():
-        return redirect(f"/messages/{to.strip().lstrip('@')}")
+    handles = _handles(to)
+    if handles:
+        try:
+            people = [_find_person(db, h) for h in handles]
+        except ServiceError as e:
+            flash(request, e.message, "error")
+            return redirect("/messages")
+        if len(people) == 1:
+            return redirect(f"/messages/{_handle_of(people[0])}")
+        return redirect("/messages/new?" + urlencode({"to": ", ".join(_handle_of(u) for u in people)}))
     return render(request, "messages.html", user, conversations=services.list_conversations(db, user))
 
 
-def _local_user_or_404(db: Session, handle: str) -> User:
-    other = get_user_or_404(db, handle)
-    if not other.local:
-        raise HTTPException(404, "Private messages only work between users on this server for now.")
-    return other
+def _people_or_redirect(request: Request, db: Session, user: User, to: str):
+    try:
+        people = [u for u in (_find_person(db, h) for h in _handles(to)) if u.id != user.id]
+        services.check_can_message(user, people, db)
+    except ServiceError as e:
+        flash(request, e.message, "error")
+        return None
+    return people
+
+
+@router.get("/messages/new")
+def new_conversation_page(request: Request, to: str = "", db: Session = Depends(get_db),
+                          user: User = Depends(require_user)):
+    people = _people_or_redirect(request, db, user, to)
+    if people is None:
+        return redirect("/messages")
+    if len(people) == 1:
+        return redirect(f"/messages/{_handle_of(people[0])}")
+    existing = services.find_conversation(db, [user, *people])
+    if existing is not None:
+        return redirect(f"/messages/c/{existing.id}")
+    to = ", ".join(_handle_of(u) for u in people)
+    return _message_view(request, db, user, None, people, page=0, draft=False,
+                         path="/messages/new?" + urlencode({"to": to}), key=None, to=to)
+
+
+@router.post("/messages/new", dependencies=[Depends(verify_csrf)])
+def start_conversation(request: Request, to: str = Form(""), body: str = Form(""),
+                       fmt: str = Form("markdown", alias="format"), db: Session = Depends(get_db),
+                       user: User = Depends(require_user)):
+    people = _people_or_redirect(request, db, user, to)
+    if people is None:
+        return redirect("/messages")
+    return _send(request, db, user, people, body, fmt, "send", "/messages/new?" + urlencode({"to": to}), None)
+
+
+def _conversation_or_404(db: Session, user: User, conv_id: int):
+    from ..models import Conversation
+    conv = db.get(Conversation, conv_id)
+    if conv is None or conv.member(user) is None:
+        raise HTTPException(404, "No such conversation.")
+    return conv
+
+
+@router.get("/messages/c/{conv_id}")
+def group_conversation_page(request: Request, conv_id: int, page: int = 0, draft: bool = False,
+                            db: Session = Depends(get_db), user: User = Depends(require_user)):
+    conv = _conversation_or_404(db, user, conv_id)
+    path = services.message_path(conv, user)
+    if path != f"/messages/c/{conv.id}":
+        return redirect(path + (f"?{request.url.query}" if request.url.query else ""))
+    return _message_view(request, db, user, conv, conv.others(user), page=page, draft=draft, path=path,
+                         key=services.draft_key("conversation", conv.id))
+
+
+@router.post("/messages/c/{conv_id}", dependencies=[Depends(verify_csrf)])
+def send_to_conversation(request: Request, conv_id: int, body: str = Form(""),
+                         fmt: str = Form("markdown", alias="format"), action: str = Form("send"),
+                         db: Session = Depends(get_db), user: User = Depends(require_user)):
+    conv = _conversation_or_404(db, user, conv_id)
+    return _send(request, db, user, conv, body, fmt, action, f"/messages/c/{conv.id}",
+                 services.draft_key("conversation", conv.id))
+
+
+@router.post("/messages/c/{conv_id}/delete", dependencies=[Depends(verify_csrf)])
+def delete_group_conversation(request: Request, conv_id: int, db: Session = Depends(get_db),
+                              user: User = Depends(require_user)):
+    conv = _conversation_or_404(db, user, conv_id)
+    services.delete_conversation(db, user, conv)
+    flash(request, "Conversation deleted from your messages.")
+    return redirect("/messages")
 
 
 @router.get("/messages/{handle}")
 def conversation_page(request: Request, handle: str, page: int = 0, draft: bool = False,
                       db: Session = Depends(get_db), user: User = Depends(require_user)):
-    other = _local_user_or_404(db, handle)
+    other = get_user_or_404(db, handle)
     if other.id == user.id:
         return redirect("/messages")
-    _, total = services.conversation(db, user, other, 0, 0)
-    pages = _pages(total, settings.messages_per_page)
-    page = pages if page < 1 else min(page, pages)   # newest messages (the last page) by default
-    items, _ = services.conversation(db, user, other, (page - 1) * settings.messages_per_page, settings.messages_per_page)
-    services.mark_conversation_read(db, user, other)
-    block = None
-    try:
-        services.check_can_message(user, other, db)
-    except ServiceError as e:
-        block = e.message
-    ctx = _draft_context(db, user, services.draft_key("message", other.id), draft,
-                         f"/messages/{other.username}#compose")
-    body, fmt = "", user.post_format or "markdown"
-    if ctx["draft_loaded"]:
-        body, fmt = ctx["draft"].body, ctx["draft"].format or fmt
-    return render(request, "conversation.html", user, other=other, items=items, page=page, pages=pages,
-                  block=block, fmt=fmt, body=body, **ctx)
+    conv = services.find_conversation(db, [user, other])
+    return _message_view(request, db, user, conv, [other], page=page, draft=draft,
+                         path=f"/messages/{_handle_of(other)}", key=services.draft_key("message", other.id))
 
 
 @router.post("/messages/{handle}", dependencies=[Depends(verify_csrf)])
 def send_message(request: Request, handle: str, body: str = Form(""), fmt: str = Form("markdown", alias="format"),
                  action: str = Form("send"), db: Session = Depends(get_db), user: User = Depends(require_user)):
-    other = _local_user_or_404(db, handle)
-    key = services.draft_key("message", other.id)
-    if action == "draft":
-        if _try(request, services.save_draft, db, user, key, body, fmt):
-            flash(request, "Draft saved.")
-            return redirect(f"/messages/{other.username}?draft=1#compose")
-        return redirect(f"/messages/{other.username}#compose")
-    try:
-        msg = services.send_message(db, user, other, body, fmt)
-    except ServiceError as e:
-        flash(request, e.message, "error")
-        return redirect(f"/messages/{other.username}#compose")
-    services.delete_draft(db, user, key)
-    return redirect(f"/messages/{other.username}#m{msg.id}")
+    other = get_user_or_404(db, handle)
+    return _send(request, db, user, other, body, fmt, action, f"/messages/{_handle_of(other)}",
+                 services.draft_key("message", other.id))
 
 
 @router.post("/messages/{handle}/delete", dependencies=[Depends(verify_csrf)])
 def delete_conversation(request: Request, handle: str, db: Session = Depends(get_db),
                         user: User = Depends(require_user)):
-    other = _local_user_or_404(db, handle)
-    services.delete_conversation(db, user, other)
+    other = get_user_or_404(db, handle)
+    conv = services.find_conversation(db, [user, other])
+    if conv is not None:
+        services.delete_conversation(db, user, conv)
     flash(request, f"Conversation with {other.username} deleted from your messages.")
     return redirect("/messages")
+
+
+@router.get("/pm/{message_id}")
+def message_link(request: Request, message_id: int, db: Session = Depends(get_db),
+                 user: User | None = Depends(current_user)):
+    """A local message's id. Only its conversation's members see it, on the conversation page."""
+    from ..models import Message
+    msg = db.get(Message, message_id)
+    if msg is None or user is None or msg.conversation.member(user) is None:
+        raise HTTPException(404, "No such message.")
+    return redirect(f"{services.message_path(msg.conversation, user)}#m{msg.id}")
 
 
 # ---- drafts ------------------------------------------------------------------------------------
@@ -1275,7 +1414,11 @@ def drafts_page(request: Request, db: Session = Depends(get_db), user: User = De
         kind, _, raw_id = d.key.partition(":")
         target = None
         if raw_id.isdigit():
-            target = db.get({"thread": Subforum, "reply": Thread, "message": User}.get(kind, User), int(raw_id))
+            from ..models import Conversation
+            target = db.get({"thread": Subforum, "reply": Thread, "message": User,
+                             "conversation": Conversation}.get(kind, User), int(raw_id))
+            if kind == "conversation" and target is not None and target.member(user) is None:
+                target = None
         if target is None:
             continue
         if kind == "thread":
@@ -1284,8 +1427,11 @@ def drafts_page(request: Request, db: Session = Depends(get_db), user: User = De
             if target.deleted:
                 continue
             label, url = f"Reply in {target.title}", f"/t/{target.id}?page={_last_page_of(db, target)}&draft=1#reply"
+        elif kind == "conversation":
+            names = ", ".join(u.name for u in target.others(user))
+            label, url = f"Message to {names}", f"{services.message_path(target, user)}?draft=1#compose"
         else:
-            label, url = f"Message to {target.name}", f"/messages/{target.username}?draft=1#compose"
+            label, url = f"Message to {target.name}", f"/messages/{_handle_of(target)}?draft=1#compose"
         items.append({"draft": d, "label": label, "url": url})
     return render(request, "drafts.html", user, items=items)
 

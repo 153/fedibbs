@@ -254,33 +254,39 @@ def update_subforum(db: Session, actor: User, sf: Subforum, title: str, descript
 # ---- attachments ----------------------------------------------------------------------
 
 
-def _set_attachment(db: Session, owner: User, item: Thread | Post, file) -> None:
-    """Store an already-checked upload (uploads.CleanFile) and attach it to `item`."""
+def _add_attachments(db: Session, owner: User, item: Thread | Post, files) -> None:
+    """Store already-checked uploads (uploads.CleanFile) and attach them to `item`, after any it has."""
+    from .models import Attachment, Upload
+    files = list(files or ())
+    if not files:
+        return
+    if len(item.attachments) + len(files) > settings.max_attachments:
+        n = settings.max_attachments
+        raise ServiceError(f"A post can have up to {n} attachment{'s' if n != 1 else ''}.")
+    position = max((a.position for a in item.attachments), default=-1) + 1
+    for file in files:
+        upload = Upload(user_id=owner.id, filename=file.filename, media_type=file.media_type,
+                        size=len(file.data), data=file.data)
+        db.add(upload)
+        db.flush()
+        item.attachments.append(Attachment(position=position, url=f"/uploads/{upload.id}/{file.filename}",
+                                           media_type=file.media_type, name=file.filename, upload_id=upload.id))
+        position += 1
+
+
+def _remove_attachments(db: Session, item: Thread | Post, ids) -> None:
+    """Take attachments off `item` (by id); a local upload's file is deleted too."""
     from .models import Upload
-    upload = Upload(user_id=owner.id, filename=file.filename, media_type=file.media_type,
-                    size=len(file.data), data=file.data)
-    db.add(upload)
-    db.flush()
-    item.attachment_url = f"/uploads/{upload.id}/{file.filename}"
-    item.attachment_type = file.media_type
-    item.attachment_name = file.filename
+    ids = {int(i) for i in ids or () if str(i).isdigit()}
+    for att in [a for a in item.attachments if a.id in ids]:
+        if att.upload_id is not None:
+            db.execute(delete(Upload).where(Upload.id == att.upload_id))
+        item.attachments.remove(att)
 
 
-def _remove_attachment(db: Session, item: Thread | Post) -> None:
-    from .models import Upload
-    url = item.attachment_url or ""
-    if item.local and url.startswith("/uploads/"):
-        upload_id = url.split("/")[2]
-        if upload_id.isdigit():
-            db.execute(delete(Upload).where(Upload.id == int(upload_id)))
-    item.attachment_url = item.attachment_type = item.attachment_name = None
-
-
-def _change_attachment(db: Session, actor: User, item: Thread | Post, file, remove: bool) -> None:
-    if file is not None or remove:
-        _remove_attachment(db, item)
-    if file is not None:
-        _set_attachment(db, actor, item, file)
+def _change_attachments(db: Session, actor: User, item: Thread | Post, files, remove_ids) -> None:
+    _remove_attachments(db, item, remove_ids)
+    _add_attachments(db, actor, item, files)
 
 
 # ---- word filters, new-account limits, posting interval, held posts --------------------------
@@ -454,7 +460,7 @@ def _reject_held(db: Session, actor: User, item: Thread | Post, reason: str, own
 
 
 def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str,
-                  fmt: str = "markdown", attachment=None, poll: PollSpec | None = None,
+                  fmt: str = "markdown", attachments=(), poll: PollSpec | None = None,
                   nsfw: bool = False) -> Thread:
     """`nsfw` marks the thread as adult content; threads in an NSFW subforum always are."""
     check_can_post_thread(db, author, sf)
@@ -473,8 +479,7 @@ def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str
     )
     author.post_format = fmt
     db.add(thread)
-    if attachment is not None:
-        _set_attachment(db, author, thread, attachment)
+    _add_attachments(db, author, thread, attachments)
     if poll is not None:
         thread.poll = poll.build(now)
     db.flush()
@@ -491,9 +496,9 @@ def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str
 
 
 def create_reply(db: Session, author: User, thread: Thread, body: str, parent: Post | None = None,
-                 fmt: str = "markdown", attachment=None) -> Post:
+                 fmt: str = "markdown", attachments=()) -> Post:
     check_can_reply(db, author, thread)
-    body = _clean_text(body, MAX_BODY, "Reply", required=attachment is None)
+    body = _clean_text(body, MAX_BODY, "Reply", required=not attachments)
     if parent is not None and parent.thread_id != thread.id:
         raise ServiceError("Parent post is in a different thread.")
     fmt = normalize_format(fmt)
@@ -505,8 +510,7 @@ def create_reply(db: Session, author: User, thread: Thread, body: str, parent: P
     )
     author.post_format = fmt
     db.add(post)
-    if attachment is not None:
-        _set_attachment(db, author, post, attachment)
+    _add_attachments(db, author, post, attachments)
     db.flush()
     post.ap_id = post.url = urls.post(post.id)
     if hold is not None:
@@ -524,7 +528,7 @@ def create_reply(db: Session, author: User, thread: Thread, body: str, parent: P
 
 
 def edit_thread(db: Session, actor: User, thread: Thread, title: str, body: str,
-                fmt: str = "markdown", attachment=None, remove_attachment: bool = False) -> None:
+                fmt: str = "markdown", attachments=(), remove_attachments=()) -> None:
     if thread.author_id != actor.id or not thread.local:
         raise ServiceError("You can only edit your own threads.", 403)
     if thread.deleted and not thread.held:
@@ -536,7 +540,7 @@ def edit_thread(db: Session, actor: User, thread: Thread, title: str, body: str,
     thread.source = body
     thread.source_format = normalize_format(fmt)
     thread.content_html = render(body, thread.source_format, mention_lookup(db))
-    _change_attachment(db, actor, thread, attachment, remove_attachment)
+    _change_attachments(db, actor, thread, attachments, remove_attachments)
     thread.updated_at = utcnow()
     if thread.held:
         db.commit()
@@ -550,18 +554,19 @@ def edit_thread(db: Session, actor: User, thread: Thread, title: str, body: str,
 
 
 def edit_post(db: Session, actor: User, post: Post, body: str, fmt: str = "markdown",
-              attachment=None, remove_attachment: bool = False) -> None:
+              attachments=(), remove_attachments=()) -> None:
     if post.author_id != actor.id or not post.local:
         raise ServiceError("You can only edit your own posts.", 403)
     if post.deleted and not post.held:
         raise ServiceError("Post was deleted.", 404)
-    keeps_file = attachment is not None or (post.attachment_url is not None and not remove_attachment)
+    removing = {int(i) for i in remove_attachments or () if str(i).isdigit()}
+    keeps_file = bool(attachments) or any(a.id not in removing for a in post.attachments)
     body = _clean_text(body, MAX_BODY, "Reply", required=not keeps_file)
     flagged = _screen_edit(db, actor, post.thread.subforum, None, body)
     post.source = body
     post.source_format = normalize_format(fmt)
     post.content_html = render(body, post.source_format, mention_lookup(db))
-    _change_attachment(db, actor, post, attachment, remove_attachment)
+    _change_attachments(db, actor, post, attachments, remove_attachments)
     post.updated_at = utcnow()
     if post.held:
         db.commit()
@@ -1655,102 +1660,226 @@ def post_counts(db: Session, user_ids) -> dict[int, int]:
 
 
 # ---- private messages -----------------------------------------------------------------
+#
+# A conversation has two or more members, local or remote. Each member has a place in it:
+# messages up to `last_read_id` are read, those up to `cleared_id` they deleted from their view.
+# Messages to remote members go out as ActivityPub (see outbound.message_sent).
 
 MAX_MESSAGE = 20_000
+MAX_PARTICIPANTS = 20   # including the sender
 
 
-def check_can_message(sender: User, recipient: User, db: Session | None = None) -> None:
+def message_path(conv, user: User) -> str:
+    """Where `user` reads a conversation: /messages/<handle> for two people, else /messages/c/<id>."""
+    others = conv.others(user)
+    if len(others) == 1:
+        other = others[0]
+        return f"/messages/{other.username if other.local else other.handle}"
+    return f"/messages/c/{conv.id}"
+
+
+def check_can_message(sender: User, recipients, db: Session | None = None) -> None:
+    """Refuse (ServiceError) if `sender` can't start or write in a conversation with `recipients`
+    (one user or several)."""
+    recipients = [recipients] if isinstance(recipients, User) else list(recipients)
     if not sender.local:
         raise ServiceError("Only local users can send messages.", 403)
     if sender.is_suspended:
         raise ServiceError("Your account is suspended.", 403)
     _check_not_silenced(sender)
-    if recipient.id == sender.id:
-        raise ServiceError("You can't send a message to yourself.")
-    if not recipient.local:
-        raise ServiceError("Private messages only work between users on this server for now.")
-    if recipient.is_suspended:
-        raise ServiceError(f"{recipient.username}'s account is suspended.")
-    if db is not None and is_ignoring(db, recipient, sender):
-        raise ServiceError(f"{recipient.username} isn't accepting messages from you.", 403)
+    if not recipients:
+        raise ServiceError("Choose who to send it to.")
+    if len(recipients) + 1 > MAX_PARTICIPANTS:
+        raise ServiceError(f"A conversation can have up to {MAX_PARTICIPANTS} people.")
+    for r in recipients:
+        if r.id == sender.id:
+            if len(recipients) == 1:
+                raise ServiceError("You can't send a message to yourself.")
+            continue
+        if r.is_suspended:
+            raise ServiceError(f"{r.username}'s account is suspended.")
+        if not r.local:
+            if not r.delivery_inbox:
+                raise ServiceError(f"Messages can't be delivered to {r.handle}.")
+            if r.chat_messages and len(recipients) > 1:
+                raise ServiceError(f"{r.handle} is on a server (like Lemmy) where private messages are one to "
+                                   "one: message them on their own.")
+        if db is not None and is_ignoring(db, r, sender):
+            raise ServiceError(f"{r.username} isn't accepting messages from you.", 403)
 
 
-def send_message(db: Session, sender: User, recipient: User, body: str, fmt: str = "markdown"):
+def find_conversation(db: Session, people) -> "Conversation | None":
+    """The conversation whose members are exactly `people` (the most recent, if more than one)."""
+    from .models import Conversation, ConversationMember
+    ids = sorted({u.id for u in people})
+    if not ids:
+        return None
+    candidates = select(ConversationMember.conversation_id).where(ConversationMember.user_id == ids[0])
+    for conv in db.scalars(select(Conversation).where(Conversation.id.in_(candidates))
+                           .order_by(Conversation.last_message_at.desc())):
+        if sorted(m.user_id for m in conv.members) == ids:
+            return conv
+    return None
+
+
+def start_conversation(db: Session, people, ap_id: str | None = None):
+    from .models import Conversation, ConversationMember
+    conv = Conversation(ap_id=ap_id)
+    conv.members = [ConversationMember(user_id=u.id, user=u) for u in {u.id: u for u in people}.values()]
+    db.add(conv)
+    db.flush()
+    return conv
+
+
+def _add_message(db: Session, conv, sender: User, html: str, **fields):
     from .models import Message
+    msg = Message(conversation_id=conv.id, sender_id=sender.id, content_html=html, **fields)
+    db.add(msg)
+    db.flush()
+    if msg.ap_id is None:
+        msg.ap_id = urls.message(msg.id)
+    conv.last_message_at = max(conv.last_message_at or msg.created_at, msg.created_at or utcnow())
+    member = conv.member(sender)
+    if member is not None:
+        member.last_read_id = max(member.last_read_id or 0, msg.id)
+    return msg
 
-    check_can_message(sender, recipient, db)
+
+def send_message(db: Session, sender: User, to, body: str, fmt: str = "markdown"):
+    """Send a message. `to` is a conversation `sender` is in, or the people to send it to (an existing
+    conversation with exactly them is reused)."""
+    from .models import Conversation
+    if isinstance(to, Conversation):
+        conv, recipients = to, to.others(sender)
+        if conv.member(sender) is None:
+            raise ServiceError("You're not in that conversation.", 403)
+    else:
+        recipients = [to] if isinstance(to, User) else list({u.id: u for u in to}.values())
+        conv = None
+    check_can_message(sender, recipients, db)
     body = _clean_text(body, MAX_MESSAGE, "Message")
     if not is_staff(db, sender):
         _check_blocked(body)
     fmt = normalize_format(fmt)
-    msg = Message(sender_id=sender.id, recipient_id=recipient.id, source=body,
-                  source_format=None if fmt == "markdown" else fmt,
-                  content_html=render(body, fmt, mention_lookup(db)))
-    db.add(msg)
+    if conv is None:
+        people = [sender, *recipients]
+        conv = find_conversation(db, people) or start_conversation(db, people)
+    msg = _add_message(db, conv, sender, render(body, fmt, mention_lookup(db)), source=body,
+                       source_format=None if fmt == "markdown" else fmt, created_at=utcnow())
     sender.post_format = fmt
+    db.commit()
+    outbound.message_sent(db, msg)
     db.commit()
     return msg
 
 
-def _conversation_filter(user: User, other: User):
-    from .models import Message
-    return or_(
-        (Message.sender_id == user.id) & (Message.recipient_id == other.id) & Message.sender_deleted.is_(False),
-        (Message.sender_id == other.id) & (Message.recipient_id == user.id) & Message.recipient_deleted.is_(False),
-    )
-
-
 def list_conversations(db: Session, user: User) -> list[dict]:
-    """One entry per person `user` has exchanged messages with, most recent first:
-    {"other": User, "last": Message, "unread": int}."""
+    """`user`'s conversations with something left to show, most recent first:
+    {"conv": Conversation, "others": [User], "last": Message, "unread": int, "path": str}."""
     from sqlalchemy import case
-    from .models import Message
-
-    mine = or_((Message.sender_id == user.id) & Message.sender_deleted.is_(False),
-               (Message.recipient_id == user.id) & Message.recipient_deleted.is_(False))
-    other_id = case((Message.sender_id == user.id, Message.recipient_id), else_=Message.sender_id)
+    from .models import Conversation, ConversationMember, Message
     rows = db.execute(
-        select(other_id.label("other"), func.max(Message.id).label("last_id"),
-               func.sum(case(((Message.recipient_id == user.id) & Message.read.is_(False), 1), else_=0)))
-        .where(mine).group_by(other_id).order_by(func.max(Message.id).desc())
+        select(ConversationMember.conversation_id, func.max(Message.id),
+               func.sum(case(((Message.sender_id != user.id) & (Message.id > ConversationMember.last_read_id)
+                              & Message.deleted.is_(False), 1), else_=0)))
+        .join(Message, (Message.conversation_id == ConversationMember.conversation_id)
+              & (Message.id > ConversationMember.cleared_id))
+        .where(ConversationMember.user_id == user.id)
+        .group_by(ConversationMember.conversation_id).order_by(func.max(Message.id).desc())
     ).all()
     if not rows:
         return []
-    users = {u.id: u for u in db.scalars(select(User).where(User.id.in_([r[0] for r in rows])))}
+    convs = {c.id: c for c in db.scalars(select(Conversation).where(Conversation.id.in_([r[0] for r in rows])))}
     msgs = {m.id: m for m in db.scalars(select(Message).where(Message.id.in_([r[1] for r in rows])))}
-    return [{"other": users[o], "last": msgs[m], "unread": int(n or 0)} for o, m, n in rows if o in users]
+    return [{"conv": convs[c], "others": convs[c].others(user), "last": msgs[m], "unread": int(n or 0),
+             "path": message_path(convs[c], user)} for c, m, n in rows]
 
 
-def conversation(db: Session, user: User, other: User, offset: int, limit: int):
-    """Messages between two users, oldest first, as (page, total)."""
+def conversation_messages(db: Session, user: User, conv, offset: int, limit: int):
+    """The messages `user` can see in `conv`, oldest first, as (page, total)."""
     from .models import Message
-    q = select(Message).where(_conversation_filter(user, other))
+    member = conv.member(user)
+    q = select(Message).where(Message.conversation_id == conv.id, Message.id > (member.cleared_id if member else 0))
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     items = db.scalars(q.order_by(Message.created_at, Message.id).offset(offset).limit(limit)).all()
     return items, total
 
 
-def mark_conversation_read(db: Session, user: User, other: User) -> None:
+def mark_conversation_read(db: Session, user: User, conv) -> None:
     from .models import Message
-    db.execute(update(Message).where(Message.sender_id == other.id, Message.recipient_id == user.id,
-                                     Message.read.is_(False)).values(read=True))
-    db.commit()
+    member = conv.member(user)
+    last = db.scalar(select(func.max(Message.id)).where(Message.conversation_id == conv.id)) or 0
+    if member is not None and member.last_read_id < last:
+        member.last_read_id = last
+        db.commit()
 
 
-def delete_conversation(db: Session, user: User, other: User) -> None:
-    """Hide a conversation from `user`'s view only; the other person keeps their copy."""
+def read_by_all(conv, user: User, msg) -> bool | None:
+    """Whether everyone else has read `msg`; None when some of them are on other servers (we can't know)."""
+    others = [m for m in conv.members if m.user_id != user.id]
+    if any(not m.user.local for m in others):
+        return None
+    return all(m.last_read_id >= msg.id for m in others)
+
+
+def delete_conversation(db: Session, user: User, conv) -> None:
+    """Hide a conversation's messages so far from `user`'s view only; the others keep theirs.
+    New messages bring it back."""
     from .models import Message
-    db.execute(update(Message).where(Message.sender_id == user.id, Message.recipient_id == other.id)
-               .values(sender_deleted=True))
-    db.execute(update(Message).where(Message.sender_id == other.id, Message.recipient_id == user.id)
-               .values(recipient_deleted=True, read=True))
+    member = conv.member(user)
+    if member is None:
+        return
+    last = db.scalar(select(func.max(Message.id)).where(Message.conversation_id == conv.id)) or 0
+    member.cleared_id = member.last_read_id = max(member.last_read_id, last)
     db.commit()
 
 
 def unread_message_count(db: Session, user: User) -> int:
-    from .models import Message
-    return db.scalar(select(func.count()).select_from(Message).where(
-        Message.recipient_id == user.id, Message.read.is_(False), Message.recipient_deleted.is_(False))) or 0
+    from .models import ConversationMember, Message
+    return db.scalar(
+        select(func.count()).select_from(Message)
+        .join(ConversationMember, ConversationMember.conversation_id == Message.conversation_id)
+        .where(ConversationMember.user_id == user.id, Message.sender_id != user.id, Message.deleted.is_(False),
+               Message.id > ConversationMember.last_read_id, Message.id > ConversationMember.cleared_id)) or 0
+
+
+def receive_message(db: Session, sender: User, recipients: list[User], html: str, *, ap_id: str,
+                    published, source: str | None = None, reply_to: str | None = None,
+                    context: str | None = None):
+    """Store a private message from another server. `recipients` are everyone it's addressed to,
+    local and remote. Returns the message, or None if nobody here takes it."""
+    from .models import Conversation, Message
+    local = [u for u in recipients if u.local and u.id != sender.id and not u.is_suspended
+             and not is_ignoring(db, u, sender)]
+    if not local or sender.is_suspended:
+        return None
+    if filters.first_match(settings.blocked_words, html):
+        logging.getLogger("fedibbs").info("Dropped a private message from %s: it contains a filtered word",
+                                          sender.handle)
+        return None
+    people = {u.id: u for u in [sender, *recipients] if not (u.local and u not in local)}
+    conv = None
+    if reply_to:
+        parent = db.scalar(select(Message).where(Message.ap_id == reply_to))
+        if parent is not None and parent.conversation.member(sender) is not None:
+            conv = parent.conversation
+    if conv is None and context:
+        found = db.scalar(select(Conversation).where(Conversation.ap_id == context))
+        if found is not None and found.member(sender) is not None:
+            conv = found
+    if conv is None:
+        conv = find_conversation(db, people.values())
+    if conv is None:
+        taken = context and db.scalar(select(Conversation.id).where(Conversation.ap_id == context))
+        conv = start_conversation(db, people.values(), ap_id=context if context and not taken else None)
+    else:
+        from .models import ConversationMember
+        have = {m.user_id for m in conv.members}
+        for u in people.values():
+            if u.id not in have and len(conv.members) < MAX_PARTICIPANTS:
+                conv.members.append(ConversationMember(user_id=u.id, user=u))
+        db.flush()
+    return _add_message(db, conv, sender, html, ap_id=ap_id, source=source, created_at=published)
 
 
 # ---- drafts ---------------------------------------------------------------------------
@@ -1759,7 +1888,7 @@ MAX_DRAFTS = 100
 
 
 def draft_key(kind: str, target_id: int) -> str:
-    assert kind in ("thread", "reply", "message")
+    assert kind in ("thread", "reply", "message", "conversation")
     return f"{kind}:{target_id}"
 
 

@@ -946,24 +946,25 @@ def test_post_attachments(make_client, monkeypatch):
 
     # Editing: remove the attachment (the file goes too).
     form = c.get(f"/t/{tid}/edit").text
-    assert "Remove it" in form
-    c.post(f"/t/{tid}/edit", data={"title": "Photo", "body": "look", "remove_attachment": "true", "csrf": tok})
+    att_id = re.search(r'name="remove_attachment" value="(\d+)"', form).group(1)
+    c.post(f"/t/{tid}/edit", data={"title": "Photo", "body": "look", "remove_attachment": att_id, "csrf": tok})
     assert m.group(1) not in c.get(f"/t/{tid}").text
     assert c.get(m.group(1)).status_code == 404
     assert "attachment" not in c.get(f"/t/{tid}", headers=AP).json()
 
 
 def test_remote_attachment_parsing():
-    from fedibbs.ap.inbox import _attachment
+    from fedibbs.ap.inbox import _attachments
     mastodon = {"attachment": [{"type": "Document", "mediaType": "image/png", "url": "https://m.example/a.png",
-                                "name": "alt text"}]}
-    assert _attachment(mastodon) == ("https://m.example/a.png", "image/png", "alt text")
+                                "name": "alt text"},
+                               {"type": "Document", "mediaType": "image/jpeg", "url": "https://m.example/b.jpg"}]}
+    assert _attachments(mastodon) == [("https://m.example/a.png", "image/png", "alt text"),
+                                      ("https://m.example/b.jpg", "image/jpeg", None)]
     lemmy_link = {"attachment": [{"type": "Link", "href": "https://news.example/story"}]}
-    assert _attachment(lemmy_link) == ("https://news.example/story", None, None)
-    assert _attachment({"attachment": [{"type": "Image", "url": "javascript:alert(1)"}]}) == (None, None, None)
-    assert _attachment({"attachment": "nonsense"}) == (None, None, None)
-    assert _attachment({"attachment": {"type": "Image", "url": [{"href": "https://x.example/i"}]}}) == \
-        ("https://x.example/i", "image/*", None)
+    assert _attachments(lemmy_link) == [("https://news.example/story", None, None)]
+    assert _attachments({"attachment": [{"type": "Image", "url": "javascript:alert(1)"}]}) == []
+    assert _attachments({"attachment": "nonsense"}) == []
+    assert _attachments({"attachment": {"type": "Image", "url": [{"href": "https://x.example/i"}]}}) ==         [("https://x.example/i", "image/*", None)]
 
 
 def test_youtube_embeds(make_client):
