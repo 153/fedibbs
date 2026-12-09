@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from .. import services, urls
 from ..content import excerpt, sanitize_html
+from ..objectlinks import aliases_from_tags
 from ..db import SessionLocal
 from ..models import (
     Like,
@@ -261,6 +262,7 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
             html = _strip_poll_fallback(html)
         thread.title = (title or excerpt(html, 80) or "(untitled)")[:300]
         thread.content_html = html
+        thread.object_links = aliases_from_tags(as_list(obj.get("tag")), html)
         _apply_poll(thread, obj, options)
         thread.source = source
         _set_remote_attachment(thread, obj)
@@ -305,6 +307,7 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
                     parent_id=parent.id if isinstance(parent, Post) else None, created_at=published)
         db.add(post)
     post.content_html = html
+    post.object_links = aliases_from_tags(as_list(obj.get("tag")), html)
     post.source = source
     _set_remote_attachment(post, obj)
     post.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id

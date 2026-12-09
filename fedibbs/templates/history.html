@@ -11,7 +11,7 @@
   <div class="post-meta"><strong>Current version</strong> · edited <time title="{{ item.updated_at|iso }}">{{ item.updated_at|timeago }}</time>
     · <a href="{{ '/t/%d' % thread.id if is_thread else '/p/%d' % item.id }}">view in thread</a></div>
   {% if is_thread %}<h2>{{ item.title }}</h2>{% endif %}
-  <div class="content">{{ item.content_html|local_links }}</div>
+  <div class="content">{{ item.content_html|local_links(item.object_links) }}</div>
 </div>
 
 {% for r in revisions %}

@@ -212,16 +212,17 @@ def _youtube(html_text: str | None) -> str | None:
     return youtube_embed_url(html_text)
 
 
-def _local_links(html_text: str | None):
-    """Sanitized content, with links to threads and replies we hold pointed at our copy."""
+def _local_links(html_text: str | None, object_links: str | None = None):
+    """Sanitized content, with links to threads and replies we hold pointed at our copy.
+    `object_links` is the item's stored FEP-e232 map, if it has one."""
     from markupsafe import Markup
     from ..db import SessionLocal
-    from ..objectlinks import localize
+    from ..objectlinks import localize, parse_aliases
     html_text = html_text or ""
     if 'href="http' not in html_text:
         return Markup(html_text)
     with SessionLocal() as db:
-        return Markup(localize(db, html_text))
+        return Markup(localize(db, html_text, parse_aliases(object_links)))
 
 
 templates.env.filters["local_links"] = _local_links

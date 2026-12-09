@@ -168,3 +168,64 @@ def test_links_to_known_threads_open_our_copy(make_client):
     assert links == [{"type": "Link", "href": f"{R}/post/k{stamp}", "name": "that one",
                       "mediaType": 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'}]
     assert f"{R}/pretty/k{stamp}#comments" in obj["content"]   # the content itself is unchanged
+
+
+# ---- incoming FEP-e232 object links ---------------------------------------------------------
+
+AS_LD = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
+
+
+def test_aliases_from_tags():
+    import json as _json
+    from fedibbs.objectlinks import aliases_from_tags
+
+    def aliases(tags, content):
+        out = aliases_from_tags(tags, content)
+        return _json.loads(out) if out else {}
+
+    link = '<p>See <a href="https://web.example/@a/1#x" rel="nofollow">the post</a></p>'
+    tag = {"type": "Link", "mediaType": AS_LD, "href": "https://web.example/objects/1", "name": "the post"}
+    assert aliases([tag], link) == {"https://web.example/@a/1": "https://web.example/objects/1"}
+    # The other media type FEP-e232 accepts, and spacing that differs.
+    for media_type in ("application/activity+json", 'application/ld+json;profile="https://www.w3.org/ns/activitystreams"'):
+        assert aliases([{**tag, "mediaType": media_type}], link)
+    # Not object links: other types or media types.
+    assert aliases([{**tag, "mediaType": "text/html"}], link) == {}
+    assert aliases([{**tag, "type": "Mention"}], link) == {}
+    # A quote post: "RE: <address>" names the link by its address.
+    quote = '<p>RE: <a href="https://web.example/@a/1">web.example/@a/1</a></p>'
+    assert aliases([{**tag, "name": "RE: https://web.example/@a/1"}], quote) == {
+        "https://web.example/@a/1": "https://web.example/objects/1"}
+    # Content that already links to the object itself needs no alias; unmatched names give none.
+    assert aliases([tag], '<a href="https://web.example/objects/1">the post</a>') == {}
+    assert aliases([{**tag, "name": "something else"}], link) == {}
+    assert aliases([{**tag, "name": "RE:"}], '<a href="https://web.example/@a/1"><img src="x"></a>') == {}
+    assert aliases_from_tags([tag], "<p>no links</p>") is None
+
+
+def test_incoming_object_links_point_at_our_copy(make_client):
+    from fedibbs.ap import inbox, serialize
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import Thread, User, utcnow
+
+    stamp = next(_names)
+    with SessionLocal() as db:
+        known = _remote_thread(db, f"e{stamp}")
+        sf = db.get(Thread, known).subforum
+        author = User(username=f"quoter{stamp}", domain="forum.example", local=False,
+                      ap_id=f"{R}/u/quoter{stamp}", fetched_at=utcnow())
+        db.add(author)
+        db.flush()
+        content = f'<p>As <a href="https://mirror.example/read/{stamp}">this thread</a> says.</p>'
+        obj = {"type": "Page", "id": f"{R}/post/q{stamp}", "attributedTo": author.ap_id, "audience": sf.ap_id,
+               "to": [sf.ap_id], "name": "Quoting", "content": content,
+               "tag": [{"type": "Link", "mediaType": AS_LD, "href": f"{R}/post/e{stamp}", "name": "this thread"}]}
+        new = inbox.store_object(db, obj, author, None, notify=False)
+        db.commit()
+        assert new.object_links
+        out = serialize.thread_object(new)   # passed on with the canonical id
+        assert {"type": "Link", "mediaType": AS_LD, "href": f"{R}/post/e{stamp}", "name": "this thread"} in out["tag"]
+        new_id = new.id
+
+    page = make_client().get(f"/t/{new_id}").text
+    assert f'href="/t/{known}" ' in page and f'title="https://mirror.example/read/{stamp}"' in page

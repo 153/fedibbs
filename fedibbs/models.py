@@ -258,6 +258,8 @@ class Thread(Base):
     content_html: Mapped[str] = mapped_column(Text, default="")
     source: Mapped[str | None] = mapped_column(Text)
     source_format: Mapped[str | None] = mapped_column(String(16))  # "markdown" (None) or "bbcode"
+    # Remote content: FEP-e232 object links, as JSON {address linked in content: object id}.
+    object_links: Mapped[str | None] = mapped_column(Text)
     # One attachment: local "/uploads/<id>/<name>", or a remote URL.
     attachment_url: Mapped[str | None] = mapped_column(String(2048))
     attachment_type: Mapped[str | None] = mapped_column(String(127))   # media type, if known
@@ -296,6 +298,8 @@ class Post(Base):
     content_html: Mapped[str] = mapped_column(Text, default="")
     source: Mapped[str | None] = mapped_column(Text)
     source_format: Mapped[str | None] = mapped_column(String(16))  # "markdown" (None) or "bbcode"
+    # Remote content: FEP-e232 object links, as JSON {address linked in content: object id}.
+    object_links: Mapped[str | None] = mapped_column(Text)
     # One attachment: local "/uploads/<id>/<name>", or a remote URL.
     attachment_url: Mapped[str | None] = mapped_column(String(2048))
     attachment_type: Mapped[str | None] = mapped_column(String(127))   # media type, if known

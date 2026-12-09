@@ -83,7 +83,7 @@
       {% if not thread.deleted %}<button type="button" class="link copy-link" data-copy-text="{{ thread.ap_id }}" title="Copy this thread's address ({{ thread.ap_id }}), which works in any fediverse search" hidden>copy link</button>{% endif %}
     </div>
     {% if thread.held %}<p class="held-note">Only you and the moderators can see this until a moderator approves it.{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">Review it in the reports queue.</a>{% endif %}</p>{% endif %}
-    <div class="content">{{ thread.content_html|local_links }}</div>
+    <div class="content">{{ thread.content_html|local_links(thread.object_links) }}</div>
     {% if poll %}{{ poll_box(poll, thread, csrf) }}{% endif %}
     {{ post_extras(thread) }}
     {{ signature(thread.author) }}
@@ -139,7 +139,7 @@
     </div>
     {% if p.held %}
       <p class="held-note">Waiting for a moderator's approval: only {{ 'you' if user and p.author_id == user.id else 'its author' }} and the moderators can see it.{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">Review it in the reports queue.</a>{% endif %}</p>
-      <div class="content">{{ p.content_html|local_links }}</div>
+      <div class="content">{{ p.content_html|local_links(p.object_links) }}</div>
       {% if user and p.author_id == user.id %}
       <div class="post-actions">
         {% if p.local %}<a href="/p/{{ p.id }}/edit">Edit</a>{% endif %}
@@ -149,12 +149,12 @@
       </div>
       {% endif %}
     {% elif p.deleted %}
-      <div class="content muted">[deleted]{% if is_mod %}<details><summary>show</summary>{{ p.content_html|local_links }}</details>{% endif %}</div>
+      <div class="content muted">[deleted]{% if is_mod %}<details><summary>show</summary>{{ p.content_html|local_links(p.object_links) }}</details>{% endif %}</div>
     {% else %}
       {% if p.parent and not p.parent.deleted %}
-        <blockquote class="quote"><div class="meta">{{ p.parent.author.name }} wrote:</div>{{ p.parent.content_html|local_links }}</blockquote>
+        <blockquote class="quote"><div class="meta">{{ p.parent.author.name }} wrote:</div>{{ p.parent.content_html|local_links(p.parent.object_links) }}</blockquote>
       {% endif %}
-      <div class="content">{{ p.content_html|local_links }}</div>
+      <div class="content">{{ p.content_html|local_links(p.object_links) }}</div>
       {{ post_extras(p) }}
       {{ signature(p.author) }}
     {% endif %}

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, object_session
 from .. import urls
 from ..config import settings
 from ..content import mentioned_urls
-from ..objectlinks import object_link_tags
+from ..objectlinks import object_link_tags, parse_aliases
 from ..models import Post, Subforum, SubforumModerator, Subscription, Thread, User
 from . import AS_PUBLIC, CONTEXT
 
@@ -106,7 +106,7 @@ def _add_object_links(obj: dict, item: Thread | Post) -> None:
     db = object_session(item)
     if db is None:
         return
-    tags = object_link_tags(db, item.content_html or "")
+    tags = object_link_tags(db, item.content_html or "", parse_aliases(item.object_links))
     if tags:
         obj["tag"] = [*obj.get("tag", []), *tags]
 
