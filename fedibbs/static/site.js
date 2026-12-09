@@ -94,15 +94,42 @@
 
   // ---- copy buttons ------------------------------------------------------------------
   // <button data-copy="id-of-input">: copies that input's value.
-  document.querySelectorAll("button[data-copy]").forEach(function (btn) {
+  // <button data-copy-text="text">: copies the text (e.g. a thread's canonical address).
+  document.querySelectorAll("button[data-copy], button[data-copy-text]").forEach(function (btn) {
     btn.hidden = false;  // only useful with scripts on
+    var label = btn.textContent;
     btn.addEventListener("click", function () {
-      var input = document.getElementById(btn.dataset.copy);
-      if (!input) return;
-      input.select();
-      var done = function () { btn.textContent = "Copied"; };
-      if (navigator.clipboard) navigator.clipboard.writeText(input.value).then(done, function () {});
-      else if (document.execCommand("copy")) done();
+      var text = btn.dataset.copyText, input = null;
+      if (text === undefined) {
+        input = document.getElementById(btn.dataset.copy);
+        if (!input) return;
+        input.select();
+        text = input.value;
+      }
+      var done = function () {
+        btn.textContent = "Copied";
+        if (!input) setTimeout(function () { btn.textContent = label; }, 1500);
+      };
+      // When the clipboard is refused, try the old copy command, then show the text to copy.
+      var fallback = function () {
+        var field = input;
+        if (!field) {
+          field = document.createElement("textarea");
+          field.value = text;
+          field.setAttribute("readonly", "");
+          field.style.position = "fixed";
+          field.style.opacity = "0";
+          document.body.appendChild(field);
+          field.select();
+        }
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+        if (field !== input) field.remove();
+        if (ok) done();
+        else if (!input) window.prompt("Copy this address:", text);
+      };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, fallback);
+      else fallback();
     });
   });
   // ---- dropdown menus ----------------------------------------------------------------

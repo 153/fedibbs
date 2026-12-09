@@ -384,6 +384,9 @@ ul.bookmarks { list-style: none; padding: 0; }
 .bookmark { margin-bottom: .75rem; }
 .bookmark .excerpt { margin: .4rem 0; }
 button.link.on { font-weight: 600; }
+.post-meta .copy-link { font-size: inherit; color: var(--muted); }
+.post-meta .copy-link::before { content: "· "; }
+.post-meta .copy-link:hover { color: var(--accent); }
 details.ignored-post { margin: .5rem 0; }
 details.ignored-post > summary { color: var(--muted); font-size: .9rem; cursor: pointer; padding: .4rem .6rem;
   border: 1px dashed var(--line); border-radius: 6px; }

@@ -29,6 +29,10 @@ def test_local_thread_and_reply_addresses(make_client):
     tid = _thread_id(c.post("/f/resolving/new", data={"title": "Here", "body": "x", "csrf": tok}))
     pid = int(c.post(f"/t/{tid}/reply", data={"body": "r", "csrf": tok}).headers["location"].rsplit("#p", 1)[1])
 
+    page = c.get(f"/t/{tid}").text   # each thread and reply offers its canonical address to copy
+    assert f'data-copy-text="http://testserver/t/{tid}"' in page
+    assert f'data-copy-text="http://testserver/p/{pid}"' in page
+
     anon = make_client()   # local addresses need no login: nothing is fetched
     assert _search(anon, f"http://testserver/t/{tid}").headers["location"] == f"/t/{tid}"
     assert _search(anon, f"http://testserver/t/{tid}?page=2#p{pid}").headers["location"] == f"/t/{tid}"

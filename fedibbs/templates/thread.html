@@ -80,6 +80,7 @@
       <time title="{{ thread.created_at|iso }}">{{ thread.created_at|timeago }}</time>
       {% if thread.updated_at %} · {% if ('t' ~ thread.id) in history_links %}<a href="/t/{{ thread.id }}/history" title="See earlier versions">edited {{ thread.updated_at|timeago }}</a>{% else %}edited {{ thread.updated_at|timeago }}{% endif %}{% endif %}
       {% if not thread.local %} · <a href="{{ thread.url or thread.ap_id }}" rel="nofollow noopener">original</a>{% endif %}
+      {% if not thread.deleted %}<button type="button" class="link copy-link" data-copy-text="{{ thread.ap_id }}" title="Copy this thread's address ({{ thread.ap_id }}), which works in any fediverse search" hidden>copy link</button>{% endif %}
     </div>
     {% if thread.held %}<p class="held-note">Only you and the moderators can see this until a moderator approves it.{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">Review it in the reports queue.</a>{% endif %}</p>{% endif %}
     <div class="content">{{ thread.content_html|local_links }}</div>
@@ -134,6 +135,7 @@
       {% if p.updated_at %} · {% if ('p' ~ p.id) in history_links %}<a href="/p/{{ p.id }}/history" title="See earlier versions">edited</a>{% else %}edited{% endif %}{% endif %}
       {% if p.parent and not p.parent.deleted %} · replying to <a href="/p/{{ p.parent.id }}">{{ p.parent.author.name }}</a>{% endif %}
       {% if not p.local %} · <a href="{{ p.url or p.ap_id }}" rel="nofollow noopener">original</a>{% endif %}
+      {% if not p.deleted %}<button type="button" class="link copy-link" data-copy-text="{{ p.ap_id }}" title="Copy this reply's address ({{ p.ap_id }}), which works in any fediverse search" hidden>copy link</button>{% endif %}
     </div>
     {% if p.held %}
       <p class="held-note">Waiting for a moderator's approval: only {{ 'you' if user and p.author_id == user.id else 'its author' }} and the moderators can see it.{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">Review it in the reports queue.</a>{% endif %}</p>
