@@ -35,6 +35,7 @@ from .models import DirectoryCommunity, KnownInstance, Subforum, User, utcnow
 log = logging.getLogger("fedibbs.discovery")
 
 RECRAWL = timedelta(days=1)
+FIRST_RETRY = timedelta(hours=1)   # after a failure: 1 hour, then 4, 16, 64… up to MAX_BACKOFF
 MAX_BACKOFF = timedelta(days=16)
 PER_INSTANCE = 50          # forums kept per server
 MAX_DESCRIPTION = 500      # characters of plain text
@@ -288,42 +289,76 @@ def _store_listing(db: Session, inst: KnownInstance, items: list[dict]) -> None:
             inst.communities.remove(row)   # delete-orphan deletes the row
 
 
+def _failed(db: Session, inst: KnownInstance, now, error: Exception, step: str) -> None:
+    db.rollback()   # undoes only this step: what earlier steps committed stays
+    inst.failures += 1
+    inst.status, inst.last_error, inst.crawled_at = "error", f"{step}: {error}"[:500], now
+    inst.next_crawl_at = now + min(FIRST_RETRY * 4 ** (inst.failures - 1), MAX_BACKOFF)
+    db.commit()
+    log.info("crawling %s failed (%s): %s", inst.domain, step, error)
+
+
 def crawl(db: Session, inst: KnownInstance) -> None:
-    """Refresh one server's NodeInfo and forum listing. Errors are recorded on the row."""
+    """Refresh one server's NodeInfo and forum listing. Errors are recorded on the row, and the
+    server is tried again in an hour, then less and less often."""
     if is_domain_blocked(db, inst.domain):
         inst.status, inst.last_error, inst.next_crawl_at = "error", "blocked", None
         db.commit()
         return
     now = utcnow()
     inst.crawled_at = now
-    try:
+    try:   # what it is: kept even if its forum listing then fails
         _apply_nodeinfo(inst, _nodeinfo(db, inst))
+        db.commit()
+    except Exception as e:   # FetchError, or a server answering with something unexpected
+        _failed(db, inst, now, e, "NodeInfo")
+        return
+    try:
         listing = LISTINGS.get(inst.software or "")
         if listing is not None:
             _store_listing(db, inst, listing(db, inst))
-    except Exception as e:   # FetchError, or a server answering with something unexpected
-        db.rollback()
-        inst.failures += 1
-        inst.status, inst.last_error, inst.crawled_at = "error", str(e)[:500], now
-        inst.next_crawl_at = now + min(RECRAWL * 2 ** inst.failures, MAX_BACKOFF)
-        db.commit()
-        log.info("crawling %s failed: %s", inst.domain, e)
+    except Exception as e:
+        _failed(db, inst, now, e, "forum list")
         return
     inst.status, inst.last_error, inst.failures, inst.next_crawl_at = "ok", None, 0, now + RECRAWL
     db.commit()
 
 
+_round = threading.Lock()   # one crawling round at a time (the worker's, or an admin's "crawl all")
+
+
 def crawl_due(limit: int = BATCH) -> int:
-    """Seed new servers, then crawl up to `limit` whose turn has come. Returns how many were crawled."""
-    with SessionLocal() as db:
-        seed(db)
-        due = db.scalars(select(KnownInstance).where(
-            KnownInstance.hidden.is_(False), KnownInstance.pending.is_(False),
-            KnownInstance.next_crawl_at.is_not(None), KnownInstance.next_crawl_at <= utcnow())
-            .order_by(KnownInstance.next_crawl_at).limit(limit)).all()
-        for inst in due:
-            crawl(db, inst)
-        return len(due)
+    """Seed new servers, then crawl up to `limit` whose turn has come. Returns how many were crawled
+    (0 if another round is already running)."""
+    if not _round.acquire(blocking=False):
+        return 0
+    try:
+        with SessionLocal() as db:
+            seed(db)
+            due = db.scalars(select(KnownInstance).where(
+                KnownInstance.hidden.is_(False), KnownInstance.pending.is_(False),
+                KnownInstance.next_crawl_at.is_not(None), KnownInstance.next_crawl_at <= utcnow())
+                .order_by(KnownInstance.next_crawl_at).limit(limit)).all()
+            for inst in due:
+                crawl(db, inst)
+            return len(due)
+    finally:
+        _round.release()
+
+
+def crawl_all_now(db: Session) -> int:
+    """An admin's "Crawl all now": look for new servers and recrawl every listed one, in the
+    background, whatever their schedule. Returns how many will be crawled."""
+    seed(db)
+    servers = db.scalars(select(KnownInstance).where(KnownInstance.hidden.is_(False),
+                                                     KnownInstance.pending.is_(False))).all()
+    now = utcnow()
+    for inst in servers:
+        if domain_policy(db, inst.domain) != "block":
+            inst.next_crawl_at = now
+    db.commit()
+    threading.Thread(target=crawl_due, kwargs={"limit": 100_000}, daemon=True, name="fedibbs-crawl-all").start()
+    return len(servers)
 
 
 def crawl_now(instance_id: int) -> None:

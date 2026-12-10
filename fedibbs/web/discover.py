@@ -172,6 +172,11 @@ def admin_discover_action(request: Request, action: str = Form(...), domain: str
         discovery.crawl_now(inst.id)
         flash(request, f"Added {inst.domain}; crawling it now. Reload in a moment.")
         return redirect(back)
+    if action == "crawl_all":
+        n = discovery.crawl_all_now(db)
+        flash(request, f"Crawling {n} server{'' if n == 1 else 's'} in the background, a few seconds each. "
+                       "Reload this page to see how it's going.")
+        return redirect(back)
     if action in ("approve_all", "dismiss_all"):
         waiting = db.scalars(select(KnownInstance).where(KnownInstance.pending.is_(True))).all()
         for inst in waiting:

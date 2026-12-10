@@ -142,7 +142,9 @@ def test_crawl_failure_backs_off_and_dropped_forums_go(network):
         del network.pages[f"https://{network.lemmy}/.well-known/nodeinfo"]
         discovery.crawl(db, inst)
         assert inst.status == "error" and inst.failures == 1 and "404" in inst.last_error
-        assert inst.next_crawl_at - inst.crawled_at >= discovery.RECRAWL * 2
+        assert inst.next_crawl_at - inst.crawled_at == discovery.FIRST_RETRY      # retried in an hour
+        discovery.crawl(db, inst)
+        assert inst.failures == 2 and inst.next_crawl_at - inst.crawled_at == discovery.FIRST_RETRY * 4
 
 
 # ---- the page -----------------------------------------------------------------------------------
@@ -596,3 +598,60 @@ def test_changing_a_threads_nsfw_mark(make_client, monkeypatch):
         client.post(f"/t/{forced}/nsfw", data={"nsfw": "false", "csrf": token})
     with SessionLocal() as db:
         assert db.get(Thread, forced).nsfw is True
+
+
+
+def test_a_failed_forum_list_keeps_what_nodeinfo_said(network):
+    """A fedibbs server crawled before it had /api/directory: we still know what it is, and retry soon."""
+    from fedibbs import discovery
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import KnownInstance
+
+    listing = network.pages.pop(f"https://{network.bbs}/api/directory")
+    with SessionLocal() as db:
+        inst = db.scalar(select(KnownInstance).where(KnownInstance.domain == network.bbs))
+        inst.software = inst.name = None
+        db.commit()
+        discovery.crawl(db, inst)
+        assert inst.status == "error" and inst.last_error.startswith("forum list:")
+        assert inst.software == "fedibbs" and inst.name == "The fedibbs place"
+        assert [c.name for c in inst.communities] == ["retro"]            # last good list kept
+        network.pages[f"https://{network.bbs}/api/directory"] = listing
+        discovery.crawl(db, inst)
+        assert inst.status == "ok" and inst.failures == 0
+
+
+def test_admin_can_crawl_everything_now(network, make_client, monkeypatch):
+    from datetime import timedelta
+    from fedibbs import discovery
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import KnownInstance, utcnow
+
+    started = []
+    monkeypatch.setattr(discovery, "crawl_due", lambda limit=10: started.append(limit))
+    with SessionLocal() as db:
+        inst = db.scalar(select(KnownInstance).where(KnownInstance.domain == network.lemmy))
+        inst.next_crawl_at = utcnow() + timedelta(days=2)
+        db.commit()
+    admin, tok = _make_admin(make_client)
+    assert "Crawl all now" in admin.get("/admin/discover").text
+    admin.post("/admin/discover", data={"action": "crawl_all", "csrf": tok})
+    assert "in the background" in admin.get("/admin/discover").text
+    with SessionLocal() as db:
+        inst = db.scalar(select(KnownInstance).where(KnownInstance.domain == network.lemmy))
+        assert inst.next_crawl_at <= utcnow()
+    for _ in range(50):          # the round runs on its own thread
+        if started:
+            break
+        import time
+        time.sleep(0.02)
+    assert started and started[0] >= 1000
+
+
+def test_only_one_crawling_round_at_a_time(network):
+    from fedibbs import discovery
+    assert discovery._round.acquire(blocking=False)
+    try:
+        assert discovery.crawl_due() == 0
+    finally:
+        discovery._round.release()

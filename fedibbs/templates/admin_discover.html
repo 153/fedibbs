@@ -4,7 +4,13 @@
 {% block content %}
 <div class="heading-row">
   <h1>Network directory</h1>
-  <a class="btn small secondary" href="/discover">Discover page</a>
+  <span class="heading-actions">
+    <form class="inline" method="post" action="/admin/discover">
+      {{ csrf_field(csrf) }}
+      <button class="btn small" name="action" value="crawl_all" title="Look for new servers and recrawl every listed one now">Crawl all now</button>
+    </form>
+    <a class="btn small secondary" href="/discover">Discover page</a>
+  </span>
 </div>
 <p class="meta">Servers listed on <a href="/discover">/discover</a>. They're found in what federates here, or added below, and crawled about once a day
   {%- if not settings.discovery %} (<strong>crawling is off</strong>: turn on “Crawl the network” in <a href="/admin/settings">settings</a>){% endif %}.
@@ -62,7 +68,8 @@
         {% if i.id in blocked %}<span class="tag danger">Blocked</span>{% endif %}
         <div class="meta">{{ i.name or '' }}{% if i.software %} · {{ i.software }} {{ i.version or '' }}{% endif %} · {{ {'admin': 'added by an admin', 'peer': 'listed by ' ~ (i.learned_from or 'another server')}.get(i.source, 'seen in federation') }}</div></td>
       <td class="meta">{{ i.status }}{% if i.crawled_at %}, {{ i.crawled_at|timeago }}{% endif %}
-        {% if i.last_error %}<div class="break">{{ i.last_error }}</div>{% endif %}</td>
+        {% if i.last_error %}<div class="break">{{ i.last_error }}</div>{% endif %}
+        {% if i.status == 'error' and i.next_crawl_at %}<div>next try {{ i.next_crawl_at|timeleft }}</div>{% endif %}</td>
       <td class="num">{{ i.communities|length }}</td>
       <td>
         <form class="inline" method="post" action="/admin/discover">
