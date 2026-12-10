@@ -18,7 +18,7 @@ from ..ap import wants_activitypub
 from ..ap.delivery import worker
 from ..ap.fetch import FetchError, get_actor, resolve_handle_or_url
 from ..ap import inbox as poll_inbox
-from ..ap.inbox import backfill_running, resolve_reference, start_backfill
+from ..ap.inbox import backfill_running, find_held, resolve_reference, start_backfill
 from ..config import settings
 from ..db import get_db
 from ..models import (
@@ -215,11 +215,13 @@ def search(request: Request, q: str = "", f: str = "", by: str = "", sort: str =
     results_sf, hits, total, error = [], [], 0, None
     sf_filter = author = None
     if q and not any(ch.isspace() for ch in q) and ("@" in q or q.startswith(("http://", "https://"))):
-        if user is None and not urls.is_local(q):
+        guest_remote = user is None and not urls.is_local(q)
+        held = find_held(db, q) if guest_remote and q.startswith(("http://", "https://")) else None
+        if guest_remote and held is None:
             error = "Log in to look up remote subforums, users and threads."
         else:
             try:
-                found = resolve_reference(db, q)
+                found = held or resolve_reference(db, q)
                 db.commit()
             except FetchError as e:
                 db.rollback()
@@ -735,6 +737,26 @@ def mod_ban(request: Request, handle: str, target: str = Form(...), reason: str 
 
 
 # ---- threads & posts ----------------------------------------------------------------------
+
+
+@router.get("/t/{thread_id}/remote")
+def thread_on_remote(thread_id: int, db: Session = Depends(get_db), user: User | None = Depends(current_user)):
+    """A thread written here for a remote forum, on that forum's own server."""
+    from ..ap.remote_copy import remote_copy_url
+    thread = get_thread_or_404(db, thread_id)
+    if thread.deleted or (thread.held and not user):
+        raise HTTPException(404, "No such thread.")
+    return RedirectResponse(remote_copy_url(db, thread, thread.subforum), status_code=303)
+
+
+@router.get("/p/{post_id}/remote")
+def post_on_remote(post_id: int, db: Session = Depends(get_db)):
+    """A reply written here in a remote forum's thread, on that forum's own server."""
+    from ..ap.remote_copy import remote_copy_url
+    post = get_post_or_404(db, post_id)
+    if post.deleted or post.thread.deleted:
+        raise HTTPException(404, "No such post.")
+    return RedirectResponse(remote_copy_url(db, post, post.thread.subforum), status_code=303)
 
 
 @router.get("/t/{thread_id}")

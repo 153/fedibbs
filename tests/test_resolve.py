@@ -121,7 +121,7 @@ def test_remote_object_outside_a_subforum(remote):
 
 
 def test_remote_addresses_need_a_login(make_client):
-    r = _search(make_client(), f"{R}/post/1")
+    r = _search(make_client(), f"{R}/post/never-held-here")       # held ones open; this would need a fetch
     assert r.status_code == 200 and "Log in to look up" in r.text
 
 

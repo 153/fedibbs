@@ -275,3 +275,57 @@ def test_remote_forum_with_capitals_opens_and_unknown_ones_are_looked_up(make_cl
     assert r.status_code in (302, 303) and r.headers["location"] == f"/search?q=%21Unseen{n}%40lemmy.example"
     r = reader.get(f"/u/Nobody{n}@lemmy.example", follow_redirects=False)
     assert r.headers["location"] == f"/search?q=%40Nobody{n}%40lemmy.example"
+
+
+def test_threads_written_for_a_remote_forum_link_to_its_server(make_client, remote, monkeypatch):
+    from fedibbs import services
+    from fedibbs.ap import remote_copy
+    remote_copy.clear_cache()
+    thread = services.create_thread(remote.db, remote.reader, remote.group, "Hello there", "Body")
+    reply = services.create_reply(remote.db, remote.reader, thread, "A reply")
+    remote.db.commit()
+    asked = []
+
+    def fake_api(db, url, params=None):
+        asked.append((url, params["q"]))
+        if params["q"] == thread.ap_id:
+            return {"post": {"post": {"id": 555, "ap_id": thread.ap_id}}}
+        if params["q"] == reply.ap_id:
+            return {"comment": {"comment": {"id": 777, "ap_id": reply.ap_id}}}
+        raise remote_copy.FetchError("not found")
+    monkeypatch.setattr(remote_copy, "fetch_api_json", fake_api)
+    c = make_client()
+    page = c.get(f"/t/{thread.id}").text
+    assert f'<a href="/t/{thread.id}/remote" rel="nofollow"' in page and ">on other.example</a>" in page
+    assert f'<a href="/p/{reply.id}/remote" rel="nofollow"' in page
+    r = c.get(f"/t/{thread.id}/remote", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "https://other.example/post/555"
+    assert asked == [("https://other.example/api/v3/resolve_object", thread.ap_id)]
+    c.get(f"/t/{thread.id}/remote", follow_redirects=False)
+    assert len(asked) == 1                                                  # remembered, not asked again
+    r = c.get(f"/p/{reply.id}/remote", follow_redirects=False)
+    assert r.headers["location"] == "https://other.example/comment/777"
+    # Not found there (yet): the forum's own page instead.
+    other = services.create_thread(remote.db, remote.reader, remote.group, "Second", "Body")
+    remote.db.commit()
+    r = c.get(f"/t/{other.id}/remote", follow_redirects=False)
+    assert r.headers["location"] == remote.group.ap_id
+    # Deleted ones get no link, and nothing is looked up for them.
+    services.delete_thread(remote.db, remote.reader, other)
+    remote.db.commit()
+    assert c.get(f"/t/{other.id}/remote", follow_redirects=False).status_code in (404, 410)
+
+
+def test_guests_can_open_addresses_already_held_from_search(make_client, remote):
+    from fedibbs import services
+    thread = services.create_thread(remote.db, remote.reader, remote.group, "Held here", "Body")
+    remote.db.commit()
+    from fedibbs.models import Thread
+    t = remote.db.get(Thread, thread.id)
+    t.url = f"https://other.example/t/held{remote.n}"
+    remote.db.commit()
+    c = make_client()
+    r = c.get("/search", params={"q": t.url}, follow_redirects=False)
+    assert r.status_code in (302, 303) and r.headers["location"] == f"/t/{t.id}"
+    r = c.get("/search", params={"q": f"https://other.example/t/unknown{remote.n}"})
+    assert "Log in to look up" in r.text

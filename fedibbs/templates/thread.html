@@ -89,7 +89,8 @@
       {% if 'op' in new_keys %}<span class="tag new">New</span>{% endif %}
       <time title="{{ thread.created_at|iso }}">{{ thread.created_at|timeago }}</time>
       {% if thread.updated_at %} · {% if ('t' ~ thread.id) in history_links %}<a href="/t/{{ thread.id }}/history" title="See earlier versions">edited {{ thread.updated_at|timeago }}</a>{% else %}edited {{ thread.updated_at|timeago }}{% endif %}{% endif %}
-      {% if not thread.local %} · <a href="{{ thread.url or thread.ap_id }}" rel="nofollow noopener">original</a>{% endif %}
+      {% if not thread.local %} · <a href="{{ thread.url or thread.ap_id }}" rel="nofollow noopener">original</a>
+      {% elif not sf.local and not thread.held and not thread.deleted %} · <a href="/t/{{ thread.id }}/remote" rel="nofollow" title="This thread on {{ sf.domain }}, the forum's server">on {{ sf.domain }}</a>{% endif %}
       {% if not thread.deleted %}<button type="button" class="link copy-link" data-copy-text="{{ thread.ap_id }}" title="Copy this thread's address ({{ thread.ap_id }}), which works in any fediverse search" hidden>copy link</button>{% endif %}
     </div>
     {% if thread.held %}<p class="held-note">Only you and the moderators can see this until a moderator approves it.{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">Review it in the reports queue.</a>{% endif %}</p>{% endif %}
@@ -144,7 +145,8 @@
       <a href="#p{{ p.id }}"><time title="{{ p.created_at|iso }}">{{ p.created_at|timeago }}</time></a>
       {% if p.updated_at %} · {% if ('p' ~ p.id) in history_links %}<a href="/p/{{ p.id }}/history" title="See earlier versions">edited</a>{% else %}edited{% endif %}{% endif %}
       {% if p.parent and not p.parent.deleted %} · replying to <a href="/p/{{ p.parent.id }}">{{ p.parent.author.name }}</a>{% endif %}
-      {% if not p.local %} · <a href="{{ p.url or p.ap_id }}" rel="nofollow noopener">original</a>{% endif %}
+      {% if not p.local %} · <a href="{{ p.url or p.ap_id }}" rel="nofollow noopener">original</a>
+      {% elif not sf.local and not p.held and not p.deleted %} · <a href="/p/{{ p.id }}/remote" rel="nofollow" title="This reply on {{ sf.domain }}, the forum's server">on {{ sf.domain }}</a>{% endif %}
       {% if not p.deleted %}<button type="button" class="link copy-link" data-copy-text="{{ p.ap_id }}" title="Copy this reply's address ({{ p.ap_id }}), which works in any fediverse search" hidden>copy link</button>{% endif %}
     </div>
     {% if p.held %}

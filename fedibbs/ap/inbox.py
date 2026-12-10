@@ -347,6 +347,14 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
 # ---- resolving a pasted address -------------------------------------------------------------
 
 
+def find_held(db: Session, url: str) -> User | Subforum | Thread | Post | None:
+    """What a remote URL points to, if we already hold it (by id or `url`); fetches nothing."""
+    url = url.split("#", 1)[0]
+    return (_find_content(db, url) or find_actor(db, url)
+            or db.scalar(select(Thread).where(Thread.url == url))
+            or db.scalar(select(Post).where(Post.url == url)))
+
+
 def resolve_reference(db: Session, query: str) -> User | Subforum | Thread | Post:
     """What a pasted handle or URL points to: a user, a subforum, a thread or a reply.
 
@@ -363,9 +371,7 @@ def resolve_reference(db: Session, query: str) -> User | Subforum | Thread | Pos
         if found is None:
             raise FetchError("there is nothing at that address here")
         return found
-    found = (_find_content(db, url) or find_actor(db, url)
-             or db.scalar(select(Thread).where(Thread.url == url))
-             or db.scalar(select(Post).where(Post.url == url)))
+    found = find_held(db, url)
     if found is not None:
         return found
     data = fetch_json(db, url)
