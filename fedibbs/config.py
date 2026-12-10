@@ -152,6 +152,10 @@ OPTIONS: list[Option] = [
     Option("peer_approval", "peer_approval", "bool", True, "Approve servers shared by other fedibbs servers",
            "fedibbs servers pass on the servers they know. On: each new one waits in Admin › Network directory "
            "until an admin approves it. Off: they're added and crawled straight away.", group="Site", live=True),
+    Option("guest_page_views", "guest_page_views", "int", 60, "Page views a minute for visitors who aren't logged in",
+           "Counted per network (an IPv4 /24 or IPv6 /64), to slow scrapers; past it they're asked to wait "
+           "a moment. Logged-in members, federation, images and feeds aren't counted. 0 turns it off. "
+           "Behind a reverse proxy this needs proxy_headers.", group="Site", live=True, low=0, high=100000),
     # -- posting --
     Option("upload_types", "upload_types", "extensions", ["jpg", "jpeg", "png", "gif", "webp"],
            "Attachment file types", "Comma-separated extensions, e.g. jpg, png, pdf. Leave empty to turn "

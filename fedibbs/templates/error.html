@@ -2,8 +2,9 @@
 {% block title %}Error · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <section class="narrow card">
-  <h1>Something went wrong</h1>
+  <h1>{{ heading or "Something went wrong" }}</h1>
   <p>{{ message }}</p>
+  {% if guest_limit %}<p>Members aren't limited: <a href="/login">log in</a> or <a href="/register">sign up</a>.</p>{% endif %}
   <p><a href="/">Back to the front page</a></p>
 </section>
 {% endblock %}

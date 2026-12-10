@@ -1,10 +1,11 @@
-"""Counting failed attempts (wrong passwords), in memory.
+"""Counting failed attempts (wrong passwords) and page views, in memory.
 
 fedibbs runs as a single process, so a dict is enough; counts start over when the server restarts.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import math
 import threading
 import time
@@ -102,3 +103,54 @@ def wait_text(seconds: int) -> str:
 def wait_message(seconds: int) -> str:
     minutes = max(1, math.ceil(seconds / 60))
     return f"Too many wrong passwords. Try again in {minutes} minute{'s' if minutes != 1 else ''}."
+
+
+# ---- page views by visitors who aren't logged in ----------------------------------------------
+# Scrapers walk every page of every forum. Logged-out page views are counted per network (an IPv4
+# /24 or IPv6 /64, so rotating addresses within one network doesn't help) and refused with 429
+# past `guest_page_views` a minute. Members, federation, media, feeds and the login pages are
+# never counted.
+
+GUEST_WINDOW = 60
+guest_views = FailureLimiter(limit=60, window=GUEST_WINDOW)
+
+_LIMITED_PREFIXES = ("/f/", "/t/", "/p/", "/u/", "/search", "/discover", "/modlog")
+# Feeds, and ActivityPub collections that share those paths (in case a server leaves out Accept).
+_EXEMPT_SUFFIXES = ("/feed.atom", "/inbox", "/outbox", "/followers", "/moderators", "/featured", "/replies")
+_LOCAL_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
+    "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7"))
+
+
+def guest_page_limited(method: str, path: str, accept: str | None) -> bool:
+    """Whether a logged-out request is one of the page views the guest limit counts."""
+    from .ap import wants_activitypub
+    if method not in ("GET", "HEAD") or wants_activitypub(accept):
+        return False
+    if path.endswith(_EXEMPT_SUFFIXES):
+        return False
+    return path == "/" or path.startswith(_LIMITED_PREFIXES)
+
+
+def guest_network(address: str) -> str | None:
+    """The network an address is counted under, or None for local addresses (the reverse proxy,
+    when proxy_headers is off, or the LAN), which aren't counted."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    if any(ip in net for net in _LOCAL_NETWORKS):
+        return None
+    prefix = 24 if ip.version == 4 else 64
+    return str(ipaddress.ip_network(f"{ip}/{prefix}", strict=False))
+
+
+def guest_view_wait(network: str, limit: int) -> int:
+    """Count a page view from this network. Seconds to wait if it is over the limit (and not
+    counted), else 0."""
+    guest_views.limit = limit
+    wait = guest_views.retry_after((network,))
+    if not wait:
+        guest_views.fail((network,))
+    return wait

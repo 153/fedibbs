@@ -34,6 +34,7 @@ def _reset_login_limits():
     ratelimit.refreshes_user.clear()
     ratelimit.refreshes_guest.clear()
     ratelimit.refreshes_shared.clear()
+    ratelimit.guest_views.clear()
     yield
 
 

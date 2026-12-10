@@ -198,6 +198,10 @@ fedibbs users can also follow and post in communities hosted on those servers.
     users table shows each local account's last address (hover for the one it signed up from). An
     admin can't ban their own address. Behind a reverse proxy, set `proxy_headers` so the real
     addresses are seen.
+  - **Guest page limit** against scrapers: visitors who aren't logged in get a "slow down" page
+    (HTTP 429 with `Retry-After`) past `guest_page_views` page views a minute, counted per network
+    (IPv4 /24, IPv6 /64) so rotating addresses within one network doesn't get around it. Members,
+    federation, images, static files, feeds and the login pages are never counted.
   - Public moderation log at `/modlog`
   - Private moderator notes about any user, local or remote ("warned about spam on 3 May"), on their
     profile. Only admins and moderators see them, and the reports queue shows how many each reported
@@ -265,6 +269,7 @@ as an environment variable (`FEDIBBS_<KEY>`) wins over the file and is locked in
 | `name` | `fedibbs` | Instance name |
 | `open_signups` | `true` | `false` closes registration |
 | `captcha` | `true` | Sign-up asks for the characters in a distorted image (built in; no outside service) |
+| `guest_page_views` | `60` | Page views a minute for visitors who aren't logged in, per IPv4 /24 or IPv6 /64; `0` turns the limit off. Needs `proxy_headers` behind a reverse proxy |
 | `login_days` | `0` | Log people out after this many days without a visit; `0` keeps them logged in until they log out |
 | `upload_types` | `["jpg", "jpeg", "png", "gif", "webp"]` | File types allowed as attachments. Images are checked and their metadata is removed; other types are download-only. `[]` turns attachments off |
 | `upload_max_mb` | `2` | Largest upload (attachments and avatars), in megabytes; `0` turns uploads off |
@@ -298,6 +303,10 @@ proxy_headers = true
 Then run `python -m fedibbs serve`.
 
 Run a **single** server process. The delivery worker and SQLite assume one process.
+
+`proxy_headers = true` matters for the guest page limit too. Without it every request seems to come
+from the proxy's address; fedibbs then can't tell visitors apart, so it logs a warning and leaves
+the limit off. With it, a network that reaches the limit is logged once a minute with its user agent.
 
 nginx refuses request bodies over 1 MB by default, which blocks larger attachments. Set
 `client_max_body_size` a little above `upload_max_mb` (for example `client_max_body_size 3m;`).
@@ -378,7 +387,7 @@ fedibbs/
   content.py        Markdown rendering, HTML sanitizing
   search.py         full-text search index (FTS5), kept up to date by ORM events
   revisions.py      edit history, saved by ORM events
-  ratelimit.py      counting wrong passwords and discover-page fetches
+  ratelimit.py      counting wrong passwords, discover-page fetches and guest page views
   discovery.py      the network directory: finding and crawling other servers
   filters.py        blocked and held word matching
   previews.py       link previews: choosing the link, fetching, image thumbnails
