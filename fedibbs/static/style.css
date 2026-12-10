@@ -96,6 +96,8 @@ header.site { background: var(--panel); border-bottom: 1px solid var(--line); ma
 .search input { width: 100%; max-width: 420px; }
 nav { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 .site-footer { color: var(--muted); font-size: .85rem; padding: 32px 16px; }
+.footer-style { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 8px; }
+.footer-style .theme-pick, .footer-style .accent-pick { margin-left: 0; }
 
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
 @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } .search { display: none; } }

@@ -81,24 +81,28 @@
   {% block content %}{% endblock %}
 </main>
 <footer class="wrap site-footer">
-  <span>{{ settings.domain }}</span> · <a href="/discover">Discover forums</a> · <a href="/modlog">Moderation log</a> · <a href="/help/formatting">Formatting help</a> ·
-  <span>fedibbs {{ version }} · federated via ActivityPub</span>
-  <form class="theme-pick" method="post" action="/theme">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ here }}">
-    <label>Theme
-      <select name="theme">
-        {% for key, name, _ in themes %}<option value="{{ key }}"{% if key == theme %} selected{% endif %}>{{ name }}</option>{% endfor %}
-      </select></label>
-    <noscript><button class="btn small secondary">Use</button></noscript>
-  </form>
-  <form class="accent-pick" method="post" action="/theme">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ here }}">
-    <label title="Accent colour: links, buttons and highlights">Accent
-      <input type="color" name="accent" value="#{{ accent or '2d5fd3' }}"></label>
-    <button class="link accent-reset" name="accent_reset" value="1"{% if not accent %} hidden{% endif %}
-            title="Use the theme's own accent colour">reset</button>
-    <noscript><button class="btn small secondary">Use</button></noscript>
-  </form>
+  <div class="footer-style">
+    <form class="theme-pick" method="post" action="/theme">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ here }}">
+      <label>Theme
+        <select name="theme">
+          {% for key, name, _ in themes %}<option value="{{ key }}"{% if key == theme %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select></label>
+      <noscript><button class="btn small secondary">Use</button></noscript>
+    </form>
+    <form class="accent-pick" method="post" action="/theme">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ here }}">
+      <label title="Accent colour: links, buttons and highlights">Accent
+        <input type="color" name="accent" value="#{{ accent or '2d5fd3' }}"></label>
+      <button class="link accent-reset" name="accent_reset" value="1"{% if not accent %} hidden{% endif %}
+              title="Use the theme's own accent colour">reset</button>
+      <noscript><button class="btn small secondary">Use</button></noscript>
+    </form>
+  </div>
+  <div class="footer-info">
+    <span>{{ settings.domain }}</span> · <a href="/discover">Discover forums</a> · <a href="/modlog">Moderation log</a> · <a href="/help/formatting">Formatting help</a> ·
+    <span>fedibbs {{ version }} · federated via ActivityPub</span>
+  </div>
 </footer>
 </body>
 </html>
