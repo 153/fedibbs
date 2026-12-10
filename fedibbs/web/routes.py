@@ -70,8 +70,9 @@ def _split_handle(handle: str) -> tuple[str, str | None]:
 
 
 def get_subforum_or_404(db: Session, handle: str) -> Subforum:
+    # Names here are lower case; elsewhere they may not be (Lemmy's "Gardening"), so match any case.
     name, domain = _split_handle(handle)
-    q = select(Subforum).where(Subforum.name == name)
+    q = select(Subforum).where(func.lower(Subforum.name) == name)
     q = q.where(Subforum.local.is_(True)) if domain is None or domain == settings.domain.lower() \
         else q.where(Subforum.domain == domain, Subforum.local.is_(False))
     sf = db.scalar(q)
@@ -80,9 +81,41 @@ def get_subforum_or_404(db: Session, handle: str) -> Subforum:
     return sf
 
 
+def _remote_handle(handle: str) -> tuple[str, str] | None:
+    name, domain = _split_handle(handle)
+    return (name, domain) if domain and domain != settings.domain.lower() else None
+
+
+def _look_up_instead(request: Request, handle: str, user: User | None, prefix: str, what: str) -> Response:
+    """For /f/name@server or /u/name@server we haven't fetched yet: look it up through search
+    (which fetches it and comes back here), or ask a guest to log in, as search does."""
+    if user is None:
+        raise HTTPException(404, f"This {what} hasn't been fetched to this server yet. "
+                                 f"Log in to look up {what}s on other servers.")
+    return redirect("/search?" + urlencode({"q": prefix + handle}))
+
+
+def _subforum_or_look_up(request: Request, db: Session, handle: str, user: User | None):
+    try:
+        return get_subforum_or_404(db, handle)
+    except HTTPException:
+        if _remote_handle(handle) is None:
+            raise
+        return _look_up_instead(request, handle, user, "!", "forum")
+
+
+def _user_or_look_up(request: Request, db: Session, handle: str, user: User | None):
+    try:
+        return get_user_or_404(db, handle)
+    except HTTPException:
+        if _remote_handle(handle) is None:
+            raise
+        return _look_up_instead(request, handle, user, "@", "user")
+
+
 def get_user_or_404(db: Session, handle: str) -> User:
     name, domain = _split_handle(handle)
-    q = select(User).where(User.username == name)
+    q = select(User).where(func.lower(User.username) == name)
     q = q.where(User.local.is_(True)) if domain is None or domain == settings.domain.lower() \
         else q.where(User.domain == domain, User.local.is_(False))
     u = db.scalar(q)
@@ -210,7 +243,7 @@ def search(request: Request, q: str = "", f: str = "", by: str = "", sort: str =
                 error = f"No subforum {f} here."
         if by and error is None:
             name, domain = _split_handle(by.strip().lstrip("@"))
-            uq = select(User).where(User.username == name)
+            uq = select(User).where(func.lower(User.username) == name)
             uq = uq.where(User.local.is_(True)) if domain is None or domain == settings.domain.lower()                 else uq.where(User.domain == domain)
             author = db.scalar(uq)
             if author is None:
@@ -393,7 +426,9 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
                   user: User | None = Depends(current_user)):
     if wants_activitypub(request.headers.get("accept")) and "@" not in handle:
         return ap_views.subforum_json(db, handle.lower())
-    sf = get_subforum_or_404(db, handle)
+    sf = _subforum_or_look_up(request, db, handle, user)
+    if isinstance(sf, Response):
+        return sf
     if sf.deleted and not _is_admin(user):
         raise HTTPException(410, "This subforum was deleted.")
     is_mod = services.is_moderator(db, user, sf)
@@ -1108,7 +1143,9 @@ def user_page(request: Request, handle: str, page: int = 1, db: Session = Depend
               user: User | None = Depends(current_user)):
     if wants_activitypub(request.headers.get("accept")) and "@" not in handle:
         return ap_views.user_json(db, handle.lower())
-    profile = get_user_or_404(db, handle)
+    profile = _user_or_look_up(request, db, handle, user)
+    if isinstance(profile, Response):
+        return profile
     page = max(1, page)
     items, total = services.user_activity(db, profile, (page - 1) * settings.profile_posts_per_page,
                                           settings.profile_posts_per_page, hide_nsfw=not show_nsfw(request, user))

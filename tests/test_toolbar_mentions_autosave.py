@@ -252,3 +252,26 @@ def test_remote_forum_links_back_to_its_server_on_discover(make_client, remote):
     assert "/discover/other.example" not in c.get(path).text
     inst.hidden = False
     remote.db.commit()
+
+
+def test_remote_forum_with_capitals_opens_and_unknown_ones_are_looked_up(make_client, remote):
+    from fedibbs.models import Subforum
+    from fedibbs.models import utcnow
+    n = _uid()
+    sf = Subforum(name=f"Gardening{n}", domain="lemmy.example", local=False, fetched_at=utcnow(),
+                  ap_id=f"https://lemmy.example/c/Gardening{n}", inbox=f"https://lemmy.example/c/Gardening{n}/inbox")
+    remote.db.add(sf)
+    remote.db.commit()
+    c = make_client()
+    for handle in (f"Gardening{n}", f"gardening{n}"):      # Lemmy keeps the capital; links and typed ones may not
+        assert c.get(f"/f/{handle}@lemmy.example").status_code == 200
+    # Not fetched yet: guests are told to log in; signed-in readers are sent to look it up.
+    r = c.get(f"/f/Unseen{n}@lemmy.example")
+    assert r.status_code == 404 and "Log in to look up" in r.text
+    assert c.get(f"/f/Unseen{n}").status_code == 404                  # local names are never looked up
+    reader = make_client()
+    register(reader, f"gard{n}")
+    r = reader.get(f"/f/Unseen{n}@lemmy.example", follow_redirects=False)
+    assert r.status_code in (302, 303) and r.headers["location"] == f"/search?q=%21Unseen{n}%40lemmy.example"
+    r = reader.get(f"/u/Nobody{n}@lemmy.example", follow_redirects=False)
+    assert r.headers["location"] == f"/search?q=%40Nobody{n}%40lemmy.example"
