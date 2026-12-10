@@ -420,14 +420,41 @@
     replaceSelection(ta, before + inner + after, before.length, before.length + inner.length);
   }
 
+  function blockGap(ta, start) {
+    // Markdown lists and quotes need a blank line before them, unless they start the post.
+    var before = ta.value.slice(0, start);
+    return before && !/\n\s*\n$/.test(before) ? "\n" : "";
+  }
+
   function linePrefix(ta, prefix, placeholder) {
     // Start each selected line with `prefix` (on a line of its own).
     var start = ta.value.lastIndexOf("\n", ta.selectionStart - 1) + 1;
     ta.setSelectionRange(start, ta.selectionEnd);
     var sel = ta.value.slice(start, ta.selectionEnd) || placeholder;
-    var text = sel.split("\n").map(function (l) { return prefix + l; }).join("\n");
-    replaceSelection(ta, text, prefix.length, text.length);
+    var gap = blockGap(ta, start);
+    var text = gap + sel.split("\n").map(function (l) { return prefix + l; }).join("\n");
+    replaceSelection(ta, text, gap.length + prefix.length, text.length);
   }
+
+  function numberLines(ta, placeholder) {
+    // Number each selected line (on lines of their own): "1. ", "2. ", ...
+    var start = ta.value.lastIndexOf("\n", ta.selectionStart - 1) + 1;
+    ta.setSelectionRange(start, ta.selectionEnd);
+    var sel = ta.value.slice(start, ta.selectionEnd) || placeholder;
+    var gap = blockGap(ta, start);
+    var text = gap + sel.split("\n").map(function (l, i) { return (i + 1) + ". " + l; }).join("\n");
+    replaceSelection(ta, text, gap.length + 3, text.length);
+  }
+
+  function onOwnLine(ta, text) {
+    // `text` as a paragraph of its own: blank lines around it where needed.
+    var before = ta.value.slice(0, ta.selectionStart), after = ta.value.slice(ta.selectionEnd);
+    var lead = !before ? "" : /\n\n$/.test(before) ? "" : /\n$/.test(before) ? "\n" : "\n\n";
+    var tail = /^\n/.test(after) ? "\n" : "\n\n";
+    replaceSelection(ta, lead + text + tail);
+  }
+
+  var YOUTUBE_RE = /^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/|youtu\.be\/)\S+$/i;
 
   function insertAtCursor(ta, text) {
     var before = ta.value.slice(0, ta.selectionStart);
@@ -473,6 +500,22 @@
           return replaceSelection(ta, "[list]\n" + items + "\n[/list]\n");
         }
         return linePrefix(ta, "- ", "first item");
+      case "numbered":
+        if (bb) {
+          var steps = (sel || "first item\nsecond item").split("\n").map(function (l) { return "[*]" + l; }).join("\n");
+          return replaceSelection(ta, "[list=1]\n" + steps + "\n[/list]\n");
+        }
+        return numberLines(ta, "first item");
+      case "video": {
+        var video = askUrl("Address of the YouTube video? (Only a post's first video is shown as a player.)");
+        if (!video) return;
+        if (!/^https?:\/\//i.test(video)) video = "https://" + video;
+        if (!YOUTUBE_RE.test(video)) {
+          window.alert("That doesn't look like a YouTube address (youtube.com/… or youtu.be/…).");
+          return;
+        }
+        return onOwnLine(ta, video);
+      }
     }
   }
 
