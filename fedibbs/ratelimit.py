@@ -66,6 +66,38 @@ address_failures = FailureLimiter(limit=20, window=WINDOW)
 discover_fetches_anon = FailureLimiter(limit=10, window=60 * 60)
 discover_fetches_user = FailureLimiter(limit=60, window=60 * 60)
 
+# Refreshing a remote forum (refetching it and its recent threads). Each person can do it once
+# per window for each forum (per address when logged out), and each forum is refetched at most
+# once a minute however many people press the button.
+REFRESH_USER_WINDOW = 5 * 60
+REFRESH_GUEST_WINDOW = 15 * 60
+REFRESH_SHARED_WINDOW = 60
+refreshes_user = FailureLimiter(limit=1, window=REFRESH_USER_WINDOW)
+refreshes_guest = FailureLimiter(limit=1, window=REFRESH_GUEST_WINDOW)
+refreshes_shared = FailureLimiter(limit=1, window=REFRESH_SHARED_WINDOW)
+
+
+def _refresh_keys(subforum_id: int, user_id: int | None, address: str):
+    own = (refreshes_user, ("u", user_id, subforum_id)) if user_id else (refreshes_guest, ("a", address, subforum_id))
+    return [own, (refreshes_shared, (subforum_id,))]
+
+
+def refresh_wait(subforum_id: int, user_id: int | None, address: str) -> int:
+    """Seconds before this person may refresh this remote forum again; 0 if they may now."""
+    return max(limiter.retry_after(key) for limiter, key in _refresh_keys(subforum_id, user_id, address))
+
+
+def note_refresh(subforum_id: int, user_id: int | None, address: str) -> None:
+    for limiter, key in _refresh_keys(subforum_id, user_id, address):
+        limiter.fail(key)
+
+
+def wait_text(seconds: int) -> str:
+    if seconds < 60:
+        return f"{seconds} second{'s' if seconds != 1 else ''}"
+    minutes = math.ceil(seconds / 60)
+    return f"{minutes} minute{'s' if minutes != 1 else ''}"
+
 
 def wait_message(seconds: int) -> str:
     minutes = max(1, math.ceil(seconds / 60))

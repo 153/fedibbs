@@ -31,6 +31,9 @@ def _reset_login_limits():
     ratelimit.address_failures.clear()
     ratelimit.discover_fetches_anon.clear()
     ratelimit.discover_fetches_user.clear()
+    ratelimit.refreshes_user.clear()
+    ratelimit.refreshes_guest.clear()
+    ratelimit.refreshes_shared.clear()
     yield
 
 

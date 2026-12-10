@@ -422,7 +422,8 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
                   last_replies=services.last_replies(db, threads),
                   unread=_unread_map(db, user, threads),
                   mods=mods, followers=followers, is_mod=is_mod, hidden_nsfw=hidden_nsfw,
-                  banned=bool(user and services.is_banned(db, user, sf)))
+                  banned=bool(user and services.is_banned(db, user, sf)),
+                  refresh_wait=_refresh_wait(request, user, sf))
 
 
 # ---- Atom feeds ------------------------------------------------------------------------------
@@ -495,11 +496,23 @@ def unsubscribe(request: Request, handle: str, db: Session = Depends(get_db), us
     return redirect(sf_path(sf))
 
 
+def _refresh_wait(request: Request, user: User | None, sf: Subforum) -> int:
+    from ..ratelimit import refresh_wait
+    return 0 if sf.local else refresh_wait(sf.id, user.id if user else None, _client_address(request))
+
+
 @router.post("/f/{handle}/refresh", dependencies=[Depends(verify_csrf)])
 def refresh_remote(request: Request, handle: str, db: Session = Depends(get_db),
-                   user: User = Depends(require_user)):
+                   user: User | None = Depends(current_user)):
+    from ..ratelimit import note_refresh, refresh_wait, wait_text
     sf = get_subforum_or_404(db, handle)
-    if not sf.local:
+    if not sf.local and not sf.deleted:
+        address = _client_address(request)
+        wait = refresh_wait(sf.id, user.id if user else None, address)
+        if wait:
+            flash(request, f"This forum was refreshed recently. Try again in {wait_text(wait)}.", "error")
+            return redirect(sf_path(sf))
+        note_refresh(sf.id, user.id if user else None, address)
         try:
             get_actor(db, sf.ap_id, refresh=True)
             db.commit()

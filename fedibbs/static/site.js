@@ -819,4 +819,14 @@
       }, { rootMargin: "400px 0px" }).observe(bar);
     }
   });
+  // ---- buttons on a cooldown ---------------------------------------------------------
+  // <button disabled data-ready-in="SECONDS">: enabled again once the wait is over.
+  document.querySelectorAll("button[data-ready-in]").forEach(function (btn) {
+    var secs = parseInt(btn.dataset.readyIn, 10);
+    if (!(secs > 0)) return;
+    setTimeout(function () {
+      btn.disabled = false;
+      btn.removeAttribute("title");
+    }, secs * 1000 + 500);
+  });
 })();

@@ -6,7 +6,7 @@ import sqlite3
 
 from conftest import register
 from test_migrations import use_db  # noqa: F401  (fixture)
-from test_polls import _uid
+from test_polls import _uid, remote  # noqa: F401  (remote is a fixture)
 
 AP = {"Accept": "application/activity+json"}
 
@@ -131,3 +131,43 @@ def test_migration_0024_round_trip(use_db):  # noqa: F811
     with sqlite3.connect(path) as con:
         assert con.execute("SELECT username FROM users").fetchall() == [("kept",)]
         assert not con.execute("SELECT name FROM sqlite_master WHERE name='ip_bans'").fetchall()
+
+
+def test_refreshing_a_remote_forum_has_a_cooldown(make_client, remote, monkeypatch):
+    """Refresh sits by the heading's buttons; pressing it starts a cooldown (per person, and a short
+    shared one per forum), during which the button is disabled."""
+    import fedibbs.web.routes as routes
+    from fedibbs import ratelimit
+    fetched = []
+    monkeypatch.setattr(routes, "get_actor", lambda db, ap_id, refresh=False: fetched.append(ap_id))
+    monkeypatch.setattr(routes, "start_backfill", lambda sf_id: fetched.append(sf_id))
+    path = f"/f/{remote.group.name}@other.example"
+
+    def csrf(c):
+        return re.search(r'name="csrf" value="([^"]+)"', c.get(path).text).group(1)
+
+    def button(c):
+        page = c.get(path).text
+        head = page[page.index('class="heading-row"'):page.index("</div>", page.index('class="heading-row"'))]
+        return re.search(r'<button class="btn secondary"[^>]*>Refresh</button>', head).group(0)
+
+    guest = make_client()
+    assert "disabled" not in button(guest)
+    assert "Fetch recent threads" not in guest.get(path).text
+    r = guest.post(f"{path}/refresh", data={"csrf": csrf(guest)})
+    assert r.status_code == 303 and len(fetched) == 2
+    assert "disabled" in button(guest) and 'data-ready-in="' in button(guest)
+    r = guest.post(f"{path}/refresh", data={"csrf": csrf(guest)}, follow_redirects=True)
+    assert "refreshed recently" in r.text and len(fetched) == 2
+
+    # Someone else waits only for the shared minute, then has their own cooldown.
+    member = make_client()
+    register(member, f"refresher{remote.n}")
+    assert "disabled" in button(member)
+    ratelimit.refreshes_shared.clear()
+    assert "disabled" not in button(member)
+    member.post(f"{path}/refresh", data={"csrf": csrf(member)})
+    assert len(fetched) == 4 and "disabled" in button(member)
+    assert ratelimit.REFRESH_USER_WINDOW - 5 < ratelimit.refresh_wait(
+        remote.group.id, remote.db.query(routes.User).filter_by(username=f"refresher{remote.n}").one().id, "x") \
+        <= ratelimit.REFRESH_USER_WINDOW

@@ -26,6 +26,17 @@
     <div class="heading-row">
       <h1>{{ sf.title or sf.name }}</h1>
       <span>
+      {% if not sf.local and not sf.deleted %}
+      <form class="inline" method="post" action="{{ sf_path(sf) }}/refresh">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {%- if refresh_wait %}
+        <button class="btn secondary" disabled data-ready-in="{{ refresh_wait }}"
+                title="Refreshed recently: you can refresh again in {{ refresh_wait_text(refresh_wait) }}">Refresh</button>
+        {%- else %}
+        <button class="btn secondary" title="Fetch this forum's recent threads from {{ sf.domain }}">Refresh</button>
+        {%- endif %}
+      </form>
+      {% endif %}
       {% if user and threads %}
       <form class="inline" method="post" action="{{ sf_path(sf) }}/mark-read">
         <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -70,12 +81,6 @@
           <form method="post" action="{{ sf_path(sf) }}/subscribe">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <button class="btn">{{ 'Subscribe' if sf.local else 'Follow' }}</button>
-          </form>
-        {% endif %}
-        {% if not sf.local %}
-          <form method="post" action="{{ sf_path(sf) }}/refresh">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <button class="link">Fetch recent threads</button>
           </form>
         {% endif %}
       {% endif %}
