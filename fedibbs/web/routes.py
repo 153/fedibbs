@@ -497,18 +497,21 @@ def unsubscribe(request: Request, handle: str, db: Session = Depends(get_db), us
 
 
 def _refresh_wait(request: Request, user: User | None, sf: Subforum) -> int:
+    """Seconds before this reader may refresh this remote forum again. Site admins never wait."""
     from ..ratelimit import refresh_wait
-    return 0 if sf.local else refresh_wait(sf.id, user.id if user else None, _client_address(request))
+    if sf.local or (user and user.is_admin):
+        return 0
+    return refresh_wait(sf.id, user.id if user else None, _client_address(request))
 
 
 @router.post("/f/{handle}/refresh", dependencies=[Depends(verify_csrf)])
 def refresh_remote(request: Request, handle: str, db: Session = Depends(get_db),
                    user: User | None = Depends(current_user)):
-    from ..ratelimit import note_refresh, refresh_wait, wait_text
+    from ..ratelimit import note_refresh, wait_text
     sf = get_subforum_or_404(db, handle)
     if not sf.local and not sf.deleted:
         address = _client_address(request)
-        wait = refresh_wait(sf.id, user.id if user else None, address)
+        wait = _refresh_wait(request, user, sf)
         if wait:
             flash(request, f"This forum was refreshed recently. Try again in {wait_text(wait)}.", "error")
             return redirect(sf_path(sf))

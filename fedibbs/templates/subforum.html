@@ -26,6 +26,12 @@
     <div class="heading-row">
       <h1>{{ sf.title or sf.name }}</h1>
       <span>
+      {% if user and threads %}
+      <form class="inline" method="post" action="{{ sf_path(sf) }}/mark-read">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="link" title="Count every thread here as read">Mark all read</button>
+      </form>
+      {% endif %}
       {% if not sf.local and not sf.deleted %}
       <form class="inline" method="post" action="{{ sf_path(sf) }}/refresh">
         <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -35,12 +41,6 @@
         {%- else %}
         <button class="btn secondary" title="Fetch this forum's recent threads from {{ sf.domain }}">Refresh</button>
         {%- endif %}
-      </form>
-      {% endif %}
-      {% if user and threads %}
-      <form class="inline" method="post" action="{{ sf_path(sf) }}/mark-read">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="link" title="Count every thread here as read">Mark all read</button>
       </form>
       {% endif %}
       {% if user and not banned and not sf.deleted %}<a class="btn" href="{{ sf_path(sf) }}/new">New thread</a>{% endif %}

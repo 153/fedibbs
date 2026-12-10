@@ -171,3 +171,25 @@ def test_refreshing_a_remote_forum_has_a_cooldown(make_client, remote, monkeypat
     assert ratelimit.REFRESH_USER_WINDOW - 5 < ratelimit.refresh_wait(
         remote.group.id, remote.db.query(routes.User).filter_by(username=f"refresher{remote.n}").one().id, "x") \
         <= ratelimit.REFRESH_USER_WINDOW
+
+
+def test_site_admins_can_always_refresh(make_client, remote, monkeypatch):
+    import fedibbs.web.routes as routes
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import User
+    fetched = []
+    monkeypatch.setattr(routes, "get_actor", lambda db, ap_id, refresh=False: fetched.append(ap_id))
+    monkeypatch.setattr(routes, "start_backfill", lambda sf_id: fetched.append(sf_id))
+    path = f"/f/{remote.group.name}@other.example"
+    admin = make_client()
+    register(admin, f"refreshadmin{remote.n}")
+    with SessionLocal() as db:
+        db.query(User).filter_by(username=f"refreshadmin{remote.n}").one().is_admin = True
+        db.commit()
+    for _ in range(3):
+        page = admin.get(path).text
+        tok = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
+        head = page[page.index('class="heading-row"'):page.index("</div>", page.index('class="heading-row"'))]
+        assert "disabled" not in re.search(r'<button class="btn secondary"[^>]*>Refresh</button>', head).group(0)
+        assert admin.post(f"{path}/refresh", data={"csrf": tok}).status_code == 303
+    assert len(fetched) == 6
