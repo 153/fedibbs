@@ -424,7 +424,8 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
                   mods=mods, followers=followers, is_mod=is_mod, hidden_nsfw=hidden_nsfw,
                   banned=bool(user and services.is_banned(db, user, sf)),
                   refresh_wait=_refresh_wait(request, user, sf),
-                  fetching=not sf.local and backfill_running(sf.id))
+                  fetching=not sf.local and backfill_running(sf.id),
+                  listed_server=None if sf.local else _listed_server(db, sf.domain, user))
 
 
 # ---- Atom feeds ------------------------------------------------------------------------------
@@ -495,6 +496,11 @@ def unsubscribe(request: Request, handle: str, db: Session = Depends(get_db), us
     services.unsubscribe(db, user, sf)
     flash(request, "Unsubscribed.")
     return redirect(sf_path(sf))
+
+
+def _listed_server(db: Session, domain: str, user: User | None):
+    from .discover import listed_server
+    return listed_server(db, domain, user)
 
 
 def _refresh_wait(request: Request, user: User | None, sf: Subforum) -> int:

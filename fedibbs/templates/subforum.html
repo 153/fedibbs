@@ -70,6 +70,7 @@
     <div class="box">
       <div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>
       <p class="meta"><a class="feed-link" href="{{ sf_path(sf) }}/feed.atom">Atom feed</a> of new threads</p>
+      {% if listed_server %}<p class="meta"><a href="/discover/{{ listed_server.domain }}">More forums on {{ listed_server.name or listed_server.domain }}</a></p>{% endif %}
       {% if sf.description %}<div class="desc">{{ sf.description|safe }}</div>{% endif %}
       <p class="meta">{{ followers }} subscriber{{ '' if followers == 1 else 's' }}{% if not sf.local %} on this server{% endif %}</p>
       {% if not sf.local %}<p class="meta">Hosted on <a href="{{ sf.url or sf.ap_id }}" rel="nofollow noopener">{{ sf.domain }}</a></p>{% endif %}

@@ -76,12 +76,21 @@ def discover_page(request: Request, q: str = "", software: str = "", db: Session
                   filters=SOFTWARE_FILTERS, copies=_local_copies(db, shown), single=None)
 
 
+def listed_server(db: Session, domain: str | None, user: User | None) -> KnownInstance | None:
+    """The directory's entry for `domain`, if this reader can see its page (/discover/<domain>)."""
+    inst = db.scalar(select(KnownInstance).where(KnownInstance.domain == (domain or "").lower()))
+    is_admin = bool(user and user.is_admin)
+    if inst is None or ((inst.hidden or inst.pending) and not is_admin) or domain_policy(db, inst.domain) == "block":
+        return None
+    return inst
+
+
 @router.get("/discover/{domain}")
 def discover_server(request: Request, domain: str, q: str = "", db: Session = Depends(get_db),
                     user: User | None = Depends(current_user)):
-    inst = db.scalar(select(KnownInstance).where(KnownInstance.domain == domain.lower()))
+    inst = listed_server(db, domain, user)
     is_admin = bool(user and user.is_admin)
-    if inst is None or ((inst.hidden or inst.pending) and not is_admin) or domain_policy(db, inst.domain) == "block":
+    if inst is None:
         raise HTTPException(404, "This server isn't in the directory.")
     communities = discovery.visible_communities(inst, show_nsfw(request, user), include_hidden=is_admin, q=q)
     kind = inst.software if inst.software in KNOWN_SOFTWARE else "other"

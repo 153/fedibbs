@@ -227,3 +227,28 @@ def test_refresh_progress_is_shown_until_done(make_client, remote, monkeypatch):
     assert c.get(f"{path}/refresh-status").json() == {"running": False}
     assert 'data-refresh-status=' not in c.get(path).text
     assert calls == [remote.group.id]
+
+
+def test_remote_forum_links_back_to_its_server_on_discover(make_client, remote):
+    from fedibbs.models import KnownInstance
+    path = f"/f/{remote.group.name}@other.example"
+    c = make_client()
+    inst = remote.db.query(KnownInstance).filter_by(domain="other.example").one_or_none()
+    if inst is None:
+        inst = KnownInstance(domain="other.example")
+        remote.db.add(inst)
+    inst.name, inst.hidden, inst.pending = "Other Forums", True, False
+    remote.db.commit()
+    assert "/discover/other.example" not in c.get(path).text          # hidden from the directory: no dead link
+    inst.hidden = False
+    remote.db.commit()
+    page = c.get(path).text
+    side = page[page.index('<aside class="secondary">'):]
+    assert '<a href="/discover/other.example">More forums on Other Forums</a>' in side
+    assert side.index("Atom feed") < side.index("More forums on")
+    assert c.get("/discover/other.example").status_code == 200
+    inst.hidden = True
+    remote.db.commit()
+    assert "/discover/other.example" not in c.get(path).text
+    inst.hidden = False
+    remote.db.commit()
