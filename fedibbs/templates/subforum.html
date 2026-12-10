@@ -47,6 +47,10 @@
       </span>
     </div>
     {% if banned %}<div class="flash error">You are banned from this subforum.</div>{% endif %}
+    {% if fetching %}
+    <div class="flash info fetching" role="status" data-refresh-status="{{ sf_path(sf) }}/refresh-status">
+      Fetching recent threads from {{ sf.domain }}… <a href="{{ sf_path(sf) }}">Reload</a> in a moment to see them.</div>
+    {% endif %}
     {% if threads %}
       <ul class="threads" data-page-items="threads">{% for t in threads %}{{ thread_row(t, last=last_replies.get(t.id), unread=unread.get(t.id)) }}{% endfor %}</ul>
       {{ pager(page, pages, sf_path(sf)) }}

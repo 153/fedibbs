@@ -746,7 +746,8 @@
   // scroll near it, unless you untick "automatically" (remembered in this browser). The
   // address and the page links follow along, so reloading or sharing keeps your place.
   var AUTO_KEY = "fedibbs.autoload";
-  document.querySelectorAll("[data-page-items]").forEach(function (list) {
+  function setUpLoadMore(root) {
+  root.querySelectorAll("[data-page-items]").forEach(function (list) {
     var kind = list.dataset.pageItems;
     function nextLink(doc) {
       var links = doc.querySelectorAll(".pager a[rel=next]");
@@ -819,6 +820,8 @@
       }, { rootMargin: "400px 0px" }).observe(bar);
     }
   });
+  }
+  setUpLoadMore(document);
   // ---- buttons on a cooldown ---------------------------------------------------------
   // <button disabled data-ready-in="SECONDS">: enabled again once the wait is over.
   document.querySelectorAll("button[data-ready-in]").forEach(function (btn) {
@@ -829,4 +832,41 @@
       btn.removeAttribute("title");
     }, secs * 1000 + 500);
   });
+  // ---- a remote forum's threads being fetched ---------------------------------------
+  // The notice asks the server every few seconds whether the fetch is done; then it goes away
+  // and the thread list (with its page links) is replaced by the new one, without a reload.
+  var fetching = document.querySelector("[data-refresh-status]");
+  if (fetching && window.fetch) {
+    var statusUrl = fetching.dataset.refreshStatus, tries = 0, POLL_MS = 2500, MAX_TRIES = 72;   // 3 minutes
+    var link = fetching.querySelector("a");
+    if (link) link.remove();
+    fetching.lastChild.textContent = fetching.lastChild.textContent.replace(/\s*in a moment to see them\.\s*$/, "");
+    var check = function () {
+      tries += 1;
+      fetch(statusUrl, { credentials: "same-origin", cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (s) {
+          if (s.running) {
+            if (tries < MAX_TRIES) setTimeout(check, POLL_MS);
+            else fetching.textContent = "This is taking a while. Reload the page later to see new threads.";
+            return;
+          }
+          return fetch(location.href, { credentials: "same-origin", cache: "no-store" })
+            .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
+            .then(function (html) {
+              var fresh = new DOMParser().parseFromString(html, "text/html").querySelector("section.primary");
+              var here = document.querySelector("section.primary");
+              if (!fresh || !here) { location.reload(); return; }
+              var notice = fresh.querySelector("[data-refresh-status]");
+              if (notice) notice.remove();
+              var added = document.importNode(fresh, true);
+              here.replaceWith(added);
+              setUpCopyButtons(added);
+              setUpLoadMore(added);
+            });
+        })
+        .catch(function () { if (tries < MAX_TRIES) setTimeout(check, POLL_MS * 2); });
+    };
+    setTimeout(check, POLL_MS);
+  }
 })();

@@ -193,3 +193,37 @@ def test_site_admins_can_always_refresh(make_client, remote, monkeypatch):
         assert "disabled" not in re.search(r'<button class="btn secondary"[^>]*>Refresh</button>', head).group(0)
         assert admin.post(f"{path}/refresh", data={"csrf": tok}).status_code == 303
     assert len(fetched) == 6
+
+
+def test_refresh_progress_is_shown_until_done(make_client, remote, monkeypatch):
+    import threading
+    import time
+    import fedibbs.ap.inbox as inbox
+    import fedibbs.web.routes as routes
+    release, calls = threading.Event(), []
+
+    def slow_backfill(sf_id, limit=20):
+        calls.append(sf_id)
+        release.wait(10)
+        return 0
+    monkeypatch.setattr(inbox, "backfill", slow_backfill)
+    monkeypatch.setattr(routes, "get_actor", lambda db, ap_id, refresh=False: None)
+    path = f"/f/{remote.group.name}@other.example"
+    c = make_client()
+    tok = re.search(r'name="csrf" value="([^"]+)"', c.get(path).text).group(1)
+    assert 'data-refresh-status=' not in c.get(path).text
+    assert c.get(f"{path}/refresh-status").json() == {"running": False}
+
+    c.post(f"{path}/refresh", data={"csrf": tok})
+    page = c.get(path).text
+    assert f'data-refresh-status="{path}/refresh-status"' in page and "Fetching recent threads from other.example" in page
+    assert c.get(f"{path}/refresh-status").json() == {"running": True}
+    inbox.start_backfill(remote.group.id)          # a second start while one runs does nothing
+    release.set()
+    for _ in range(50):
+        if not c.get(f"{path}/refresh-status").json()["running"]:
+            break
+        time.sleep(0.05)
+    assert c.get(f"{path}/refresh-status").json() == {"running": False}
+    assert 'data-refresh-status=' not in c.get(path).text
+    assert calls == [remote.group.id]

@@ -122,8 +122,7 @@ def open_community(request: Request, community_id: int = Form(...), db: Session 
         db.rollback()
         flash(request, f"Couldn't reach {c.instance.domain}: {e}", "error")
         return redirect(f"/discover/{c.instance.domain}")
-    start_backfill(sf.id)
-    flash(request, "Fetching recent threads from its server…")
+    start_backfill(sf.id)       # the forum's page shows that it's running, and updates when it's done
     return redirect(sf_path(sf))
 
 

@@ -1146,5 +1146,30 @@ def backfill(subforum_id: int, limit: int = 20) -> int:
     return stored
 
 
+_backfilling: set[int] = set()
+_backfilling_lock = threading.Lock()
+
+
+def backfill_running(subforum_id: int) -> bool:
+    """Whether recent threads are being fetched for this remote forum right now."""
+    with _backfilling_lock:
+        return subforum_id in _backfilling
+
+
 def start_backfill(subforum_id: int) -> None:
-    threading.Thread(target=backfill, args=(subforum_id,), daemon=True, name="fedibbs-backfill").start()
+    """Fetch a remote forum's recent threads in the background (once at a time per forum)."""
+    with _backfilling_lock:
+        if subforum_id in _backfilling:
+            return
+        _backfilling.add(subforum_id)
+
+    def run():
+        try:
+            backfill(subforum_id)
+        except Exception:
+            log.exception("backfill of subforum %s failed", subforum_id)
+        finally:
+            with _backfilling_lock:
+                _backfilling.discard(subforum_id)
+
+    threading.Thread(target=run, daemon=True, name="fedibbs-backfill").start()

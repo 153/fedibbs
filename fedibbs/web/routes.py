@@ -18,7 +18,7 @@ from ..ap import wants_activitypub
 from ..ap.delivery import worker
 from ..ap.fetch import FetchError, get_actor, resolve_handle_or_url
 from ..ap import inbox as poll_inbox
-from ..ap.inbox import resolve_reference, start_backfill
+from ..ap.inbox import backfill_running, resolve_reference, start_backfill
 from ..config import settings
 from ..db import get_db
 from ..models import (
@@ -423,7 +423,8 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
                   unread=_unread_map(db, user, threads),
                   mods=mods, followers=followers, is_mod=is_mod, hidden_nsfw=hidden_nsfw,
                   banned=bool(user and services.is_banned(db, user, sf)),
-                  refresh_wait=_refresh_wait(request, user, sf))
+                  refresh_wait=_refresh_wait(request, user, sf),
+                  fetching=not sf.local and backfill_running(sf.id))
 
 
 # ---- Atom feeds ------------------------------------------------------------------------------
@@ -521,9 +522,16 @@ def refresh_remote(request: Request, handle: str, db: Session = Depends(get_db),
             db.commit()
         except FetchError as e:
             flash(request, f"Refresh failed: {e}", "error")
-        start_backfill(sf.id)
-        flash(request, "Fetching recent threads from the remote instance…")
+        start_backfill(sf.id)       # the page shows that it's running, and updates when it's done
     return redirect(sf_path(sf))
+
+
+@router.get("/f/{handle}/refresh-status")
+def refresh_status(handle: str, db: Session = Depends(get_db)):
+    """Whether this remote forum's recent threads are still being fetched (the page asks until done)."""
+    sf = get_subforum_or_404(db, handle)
+    running = not sf.local and backfill_running(sf.id)
+    return JSONResponse({"running": running}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/f/{handle}/new")
