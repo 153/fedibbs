@@ -167,6 +167,7 @@ def index(request: Request, db: Session = Depends(get_db), user: User | None = D
     ).all()
     return render(request, "index.html", user, groups=groups, local=local, remote=remote, counts=counts,
                   subscribed_ids=subscribed_ids, recent=recent, unread=_unread_map(db, user, recent),
+                  last_replies=services.last_replies(db, recent),
                   unread_sf=services.subforums_with_unread(db, user, [sf.id for sf in (*local, *remote)]))
 
 

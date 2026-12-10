@@ -92,3 +92,44 @@ def test_old_threads_count_as_read(make_client):
         t = db.get(Thread, int(thread.split("/")[-1]))
         t.created_at = t.last_activity_at = utcnow() - timedelta(days=45)
     assert _row(carol.get("/f/urold").text, "Ancient").strip() == "read"
+
+
+def test_pins_only_count_in_their_own_subforum(make_client):
+    """Lists across subforums (Recent activity, Unread) go by activity alone and don't mark pins."""
+    from test_polls import _uid
+    n = _uid()
+    c = make_client()
+    tok = register(c, f"pinner{n}")
+    c.post("/new-subforum", data={"name": f"pinsf{n}", "title": "Pins", "csrf": tok})
+    old = c.post(f"/f/pinsf{n}/new", data={"title": f"Older pinned {n}", "body": "a", "csrf": tok})
+    c.post(f"/f/pinsf{n}/new", data={"title": f"Newer plain {n}", "body": "b", "csrf": tok})
+    tid = re.match(r"/t/(\d+)", old.headers["location"]).group(1)
+    assert c.post(f"/t/{tid}/pin", data={"csrf": tok}).status_code == 303
+
+    home = c.get("/").text
+    recent = home[home.index("Recent activity"):]
+    assert recent.index(f"Newer plain {n}") < recent.index(f"Older pinned {n}")
+    assert "pinned" not in _row(recent, f"Older pinned {n}")
+    assert "pinned" not in _row(c.get("/unread").text, f"Older pinned {n}")
+    forum = c.get(f"/f/pinsf{n}").text
+    assert "pinned" in _row(forum, f"Older pinned {n}")
+    assert forum.index(f"Older pinned {n}") < forum.index(f"Newer plain {n}")
+
+
+def test_recent_activity_shows_the_latest_post(make_client):
+    from test_polls import _uid
+    n = _uid()
+    starter, replier = make_client(), make_client()
+    tok, rtok = register(starter, f"starter{n}"), register(replier, f"replier{n}")
+    starter.post("/new-subforum", data={"name": f"recentsf{n}", "title": "Recent", "csrf": tok})
+    r = starter.post(f"/f/recentsf{n}/new", data={"title": f"Talked about {n}", "body": "a", "csrf": tok})
+    tid = re.match(r"/t/(\d+)", r.headers["location"]).group(1)
+    starter.post(f"/f/recentsf{n}/new", data={"title": f"Quiet {n}", "body": "b", "csrf": tok})
+    replier.post(f"/t/{tid}/reply", data={"body": "a reply", "csrf": rtok})
+
+    recent = starter.get("/").text
+    recent = recent[recent.index("Recent activity"):]
+    talked = recent[recent.index(f"Talked about {n}"):recent.index("</li>", recent.index(f"Talked about {n}"))]
+    assert "last post by" in talked and f"replier{n}" in talked and 'href="/p/' in talked
+    quiet = recent[recent.index(f"Quiet {n}"):recent.index("</li>", recent.index(f"Quiet {n}"))]
+    assert "last post by" not in quiet and f"starter{n}" in quiet

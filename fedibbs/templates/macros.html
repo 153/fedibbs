@@ -16,19 +16,30 @@
   <a class="sf" href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a>{% if not sf.local %}<span class="domain">@{{ sf.domain }}</span>{% endif %}
 {%- endmacro %}
 
-{% macro thread_row(t, show_sf=False, last=None, unread=None) -%}
-  {#- unread: True/False for a logged-in reader, None when there's no read state to show #}
-  <li class="thread-row{% if t.pinned %} pinned{% endif %}{% if unread %} unread{% elif unread is not none %} read{% endif %}">
+{% macro thread_row(t, show_sf=False, last=None, unread=None, latest=False) -%}
+  {#- unread: True/False for a logged-in reader, None when there's no read state to show.
+      A pin only means something in its own subforum, so lists across subforums (show_sf) ignore it.
+      latest: the meta line gives the newest reply (`last`) instead of when the thread was started. #}
+  {%- set pinned = t.pinned and not show_sf %}
+  <li class="thread-row{% if pinned %} pinned{% endif %}{% if unread %} unread{% elif unread is not none %} read{% endif %}">
     <div class="main">
+      {%- if pinned %}<svg class="thread-icon pin" viewBox="0 0 24 24" role="img" aria-label="Pinned"><title>Pinned</title><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg>{% endif %}
+      {%- if t.locked %}<svg class="thread-icon lock" viewBox="0 0 24 24" role="img" aria-label="Locked"><title>Locked</title><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{% endif %}
       <a class="title" href="/t/{{ t.id }}">{{ t.title }}</a>
       {% if unread %}<a class="new-link" href="/t/{{ t.id }}/unread" title="Go to the first unread post">New</a>{% endif %}
-      {% if t.pinned %}<span class="tag">Pinned</span>{% endif %}
+      {% if pinned %}<span class="tag">Pinned</span>{% endif %}
       {% if t.locked %}<span class="tag muted">Locked</span>{% endif %}
       {% if t.nsfw and not t.subforum.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
       <div class="meta">
+        {%- if latest and last %}
+        last post by {{ author_link(last.author) }}
+        {% if show_sf %} in {{ sf_link(t.subforum) }}{% endif %}
+        · <a href="/p/{{ last.id }}" title="Go to the last post"><time title="{{ last.created_at|iso }}">{{ last.created_at|timeago }}</time></a>
+        {%- else %}
         by {{ author_link(t.author) }}
         {% if show_sf %} in {{ sf_link(t.subforum) }}{% endif %}
         · <time title="{{ t.created_at|iso }}">{{ t.created_at|timeago }}</time>
+        {%- endif %}
       </div>
     </div>
     <div class="stats">

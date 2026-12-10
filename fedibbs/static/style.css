@@ -172,6 +172,9 @@ ul.threads { list-style: none; padding: 0; margin: 0; background: var(--panel); 
 .thread-row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .thread-row:last-child { border-bottom: 0; }
 .thread-row.pinned { background: color-mix(in srgb, var(--tag) 50%, var(--panel)); }
+.thread-icon { width: 16px; height: 16px; margin-right: 5px; vertical-align: -2px; fill: none; stroke: var(--muted);
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.thread-icon.pin { stroke: var(--accent); fill: var(--accent); }
 .thread-row .title { font-weight: 600; }
 .thread-row .stats { text-align: right; min-width: 110px; }
 .thread-row .count { font-weight: 700; }

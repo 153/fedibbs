@@ -57,7 +57,7 @@
   <aside class="secondary">
     <h2>Recent activity</h2>
     {% if recent %}
-      <ul class="threads compact">{% for t in recent %}{{ thread_row(t, show_sf=True, unread=unread.get(t.id)) }}{% endfor %}</ul>
+      <ul class="threads compact">{% for t in recent %}{{ thread_row(t, show_sf=True, last=last_replies.get(t.id), unread=unread.get(t.id), latest=True) }}{% endfor %}</ul>
     {% else %}
       <p class="empty">Nothing yet.</p>
     {% endif %}
