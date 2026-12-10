@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import secrets
 from datetime import timedelta
 
@@ -337,12 +338,93 @@ def _screen_new(db: Session, author: User, sf: Subforum, title: str | None, body
     word = filters.first_match(settings.held_words, title, body)
     if word:
         return f"Contains “{word}”."
+    left = slow_mode_left(db, author, sf)
+    if left:
+        raise ServiceError(f"Slow mode is on here: one post every {_duration_text(sf.slow_mode_seconds)} per "
+                           f"person. Wait {_duration_text(left)} and try again.", 429)
+    why = _new_member_check(db, author, body)
+    if why:
+        return why
     limit = settings.new_account_held_posts
     if limit and author.local:
         done = _approved_post_count(db, author)
         if done < limit:
             return f"New account: their first {limit} post{'s are' if limit != 1 else ' is'} checked by a moderator."
     return None
+
+
+_LINK_RE = re.compile(r"https?://|\bwww\.", re.I)
+BURST_WINDOW = timedelta(minutes=10)
+
+
+def _duration_text(seconds: int) -> str:
+    if seconds < 60:
+        return f"{seconds} second{'s' if seconds != 1 else ''}"
+    if seconds < 3600 and seconds % 60:
+        return f"{seconds // 60}:{seconds % 60:02d} minutes"
+    if seconds < 3600:
+        n = seconds // 60
+        return f"{n} minute{'s' if n != 1 else ''}"
+    n = round(seconds / 3600, 1)
+    return f"{n:g} hour{'s' if n != 1 else ''}"
+
+
+def _last_posted_in(db: Session, user: User, sf: Subforum):
+    times = [db.scalar(select(func.max(Thread.created_at)).where(Thread.author_id == user.id,
+                                                                  Thread.subforum_id == sf.id)),
+             db.scalar(select(func.max(Post.created_at)).join(Thread, Post.thread_id == Thread.id)
+                       .where(Post.author_id == user.id, Thread.subforum_id == sf.id))]
+    return max((t for t in times if t is not None), default=None)
+
+
+def slow_mode_left(db: Session, user: User, sf: Subforum) -> int:
+    """Seconds `user` must still wait before posting in `sf` under slow mode (0 if they can post)."""
+    wait = sf.slow_mode_seconds or 0
+    if not wait or is_moderator(db, user, sf) or (user.local and user.is_admin):
+        return 0
+    last = _last_posted_in(db, user, sf)
+    if last is None:
+        return 0
+    return max(0, wait - int((utcnow() - last).total_seconds()))
+
+
+def is_new_member(db: Session, user: User) -> bool:
+    return bool(user.local and settings.new_member_posts
+                and _approved_post_count(db, user) < settings.new_member_posts)
+
+
+def _new_member_check(db: Session, author: User, body: str) -> str | None:
+    """Why a new member's post should wait for approval: too many links, or posting very quickly."""
+    if not is_new_member(db, author):
+        return None
+    links = len(_LINK_RE.findall(body or ""))
+    if settings.new_member_max_links and links > settings.new_member_max_links:
+        return f"New member, {links} links in one post (more than {settings.new_member_max_links})."
+    if settings.new_member_burst:
+        since = utcnow() - BURST_WINDOW
+        recent = (db.scalar(select(func.count()).select_from(Thread).where(Thread.author_id == author.id,
+                                                                           Thread.created_at >= since)) or 0) + \
+                 (db.scalar(select(func.count()).select_from(Post).where(Post.author_id == author.id,
+                                                                         Post.created_at >= since)) or 0)
+        if recent >= settings.new_member_burst:
+            return f"New member posting quickly: {recent + 1} posts in 10 minutes."
+    return None
+
+
+def set_slow_mode(db: Session, actor: User, sf: Subforum, seconds: int) -> None:
+    require_moderator(db, actor, sf)
+    if seconds not in SLOW_MODE_CHOICES:
+        raise ServiceError("Pick one of the slow mode settings.")
+    if seconds == (sf.slow_mode_seconds or 0):
+        return
+    sf.slow_mode_seconds = seconds
+    modlog(db, "slow_mode", sf.ap_id, actor, sf,
+           f"One post every {_duration_text(seconds)} per person." if seconds else "Turned off.")
+    db.commit()
+
+
+SLOW_MODE_CHOICES = {0: "Off", 30: "30 seconds", 60: "1 minute", 120: "2 minutes", 300: "5 minutes",
+                     900: "15 minutes", 1800: "30 minutes", 3600: "1 hour"}
 
 
 def _screen_edit(db: Session, actor: User, sf: Subforum, title: str | None, body: str) -> str | None:
@@ -364,6 +446,8 @@ def screen_remote(db: Session, author: User, sf: Subforum, title: str | None, ht
         word = filters.first_match([*settings.blocked_words, *settings.held_words], title, html_to_text(html))
         if word:
             return f"Contains “{word}”."
+        if slow_mode_left(db, author, sf):
+            return f"Slow mode: posted again within {_duration_text(sf.slow_mode_seconds)}."
     return None
 
 
@@ -1382,6 +1466,8 @@ def create_password_reset(db: Session, user: User, created_by: User | None) -> t
     """Make a one-time link that lets `user` set a new password, cancelling any earlier unused ones.
     Returns (link, row). The link's token isn't stored, so it can only be shown now.
     `created_by` is the admin making it, or None from the command line."""
+    if user.deleted_at is not None:
+        raise ServiceError("That account was deleted.")
     if created_by is not None:
         require_admin(created_by)
     if not user.local or not user.password_hash:
@@ -1430,6 +1516,8 @@ def set_suspended(db: Session, admin: User, target: User, suspended: bool, reaso
     require_admin(admin)
     if target.id == admin.id:
         raise ServiceError("You cannot suspend yourself.")
+    if target.deleted_at is not None:
+        raise ServiceError("That account was deleted.")
     until = until_from(duration) if suspended else None
     target.suspended, target.suspended_until = suspended, until
     modlog(db, "suspend" if suspended else "unsuspend", target.ap_id, admin, None, _with_until(reason, until))
@@ -1456,6 +1544,8 @@ def set_admin(db: Session, admin: User, target: User, is_admin: bool) -> None:
         raise ServiceError("Only local users can be admins.")
     if target.id == admin.id and not is_admin:
         raise ServiceError("You cannot remove your own admin role.")
+    if target.deleted_at is not None and is_admin:
+        raise ServiceError("That account was deleted.")
     target.is_admin = is_admin
     modlog(db, "add_admin" if is_admin else "remove_admin", target.ap_id, admin)
     db.commit()
@@ -1744,6 +1834,144 @@ def post_counts(db: Session, user_ids) -> dict[int, int]:
     for uid, n in db.execute(select(both.c.uid, func.sum(both.c.n)).group_by(both.c.uid)).all():
         totals[uid] = int(n or 0)
     return totals
+
+
+# ---- deleting an account ----------------------------------------------------------------------
+
+
+def delete_account(db: Session, user: User, password: str, confirm: str, remove_content: bool) -> None:
+    """A local user deletes their own account. Everything personal goes: profile, avatar, signature,
+    password, addresses, drafts, bookmarks, follows and notifications. With
+    `remove_content` their threads, replies and private messages are deleted too; otherwise they stay,
+    under their name. Other servers are sent `Delete` of the account (with `removeData` saying which).
+    The name stays taken, as other servers remember it."""
+    from .models import (Avatar, Bookmark, Draft, Message, Notification, PasswordReset,
+                         SubforumModerator, SubforumRead, Subscription, ThreadRead, ThreadSubscription, Upload,
+                         UserIgnore)
+    if not user.local or user.deleted_at is not None:
+        raise ServiceError("That account can't be deleted here.", 403)
+    if not verify_password(password or "", user.password_hash):
+        raise ServiceError("That's not your password.", 403)
+    if (confirm or "").strip().lower() != user.username:
+        raise ServiceError(f"Type your username, {user.username}, to confirm.")
+    if user.is_admin:
+        others = db.scalar(select(func.count()).select_from(User).where(
+            User.local.is_(True), User.is_admin.is_(True), User.id != user.id, User.deleted_at.is_(None))) or 0
+        if not others:
+            raise ServiceError("You're this server's only admin: make someone else an admin first.")
+
+    # Leave remote subforums properly.
+    for sub in db.scalars(select(Subscription).where(Subscription.user_id == user.id)).all():
+        if not sub.subforum.local:
+            outbound.unfollow(db, user, sub.subforum, sub.follow_ap_id)
+    if remove_content:
+        db.execute(update(Thread).where(Thread.author_id == user.id).values(deleted=True))
+        db.execute(update(Post).where(Post.author_id == user.id).values(deleted=True))
+        db.execute(update(Message).where(Message.sender_id == user.id)
+                   .values(deleted=True, content_html="", source=None))
+        db.execute(delete(Upload).where(Upload.user_id == user.id))
+    for model, column in ((Subscription, Subscription.user_id), (ThreadSubscription, ThreadSubscription.user_id),
+                          (Draft, Draft.user_id), (Bookmark, Bookmark.user_id), (Notification, Notification.user_id),
+                          (PasswordReset, PasswordReset.user_id), (SubforumModerator, SubforumModerator.user_id),
+                          (ThreadRead, ThreadRead.user_id), (SubforumRead, SubforumRead.user_id),
+                          (UserIgnore, UserIgnore.user_id), (UserIgnore, UserIgnore.ignored_id),
+                          (Avatar, Avatar.user_id)):
+        db.execute(delete(model).where(column == user.id))
+    user.display_name = user.bio = user.avatar_url = None
+    user.signature_source = user.signature_format = user.signature_html = None
+    user.password_hash = None
+    user.registration_ip = user.last_ip = None
+    user.is_admin = False
+    user.session_version = (user.session_version or 0) + 1     # logs out every session
+    user.suspended, user.suspended_until = True, None
+    user.deleted_at = utcnow()
+    modlog(db, "account_deleted", user.ap_id, user, reason="with their posts" if remove_content else None)
+    db.commit()
+    outbound.account_deleted(db, user, remove_content)
+    db.commit()
+
+
+# ---- bans by network address ---------------------------------------------------------------
+
+
+def _network(text: str):
+    import ipaddress
+    try:
+        return ipaddress.ip_network((text or "").strip(), strict=False)
+    except ValueError:
+        raise ServiceError("That isn't an IP address or range (like 203.0.113.7 or 203.0.113.0/24).") from None
+
+
+def ip_ban_for(db: Session, address: str | None):
+    """The ban covering `address` that's still in force, if there is one."""
+    import ipaddress
+    from .models import IPBan
+    try:
+        ip = ipaddress.ip_address((address or "").strip())
+    except ValueError:
+        return None
+    for ban in db.scalars(select(IPBan)):
+        if not ban.active:
+            continue
+        try:
+            if ip in ipaddress.ip_network(ban.network, strict=False):
+                return ban
+        except (ValueError, TypeError):
+            continue
+    return None
+
+
+def ban_ip(db: Session, admin: User, network: str, reason: str = "", duration: str = "",
+           own_address: str | None = None):
+    import ipaddress
+    from .models import IPBan
+    if not (admin.local and admin.is_admin):
+        raise ServiceError("Admins only.", 403)
+    net = _network(network)
+    if net.num_addresses > (2 ** 16 if net.version == 4 else 2 ** 80):
+        raise ServiceError("That range is too wide (at most /16 for IPv4 and /48 for IPv6).")
+    try:
+        if own_address and ipaddress.ip_address(own_address) in net:
+            raise ServiceError("That would ban your own address.")
+    except ValueError:
+        pass
+    reason = _clean_text(reason, 255, "Reason", required=False)
+    ban = db.scalar(select(IPBan).where(IPBan.network == str(net)))
+    if ban is None:
+        ban = IPBan(network=str(net))
+        db.add(ban)
+    ban.reason, ban.created_by_id, ban.created_at, ban.expires_at = reason or None, admin.id, utcnow(), until_from(duration)
+    modlog(db, "ip_ban", str(net), admin, reason=" ".join(filter(None, [reason, _until_text(ban.expires_at)])))
+    db.commit()
+    return ban
+
+
+def unban_ip(db: Session, admin: User, ban_id: int) -> None:
+    from .models import IPBan
+    if not (admin.local and admin.is_admin):
+        raise ServiceError("Admins only.", 403)
+    ban = db.get(IPBan, ban_id)
+    if ban is not None:
+        modlog(db, "ip_unban", ban.network, admin)
+        db.delete(ban)
+        db.commit()
+
+
+def ip_bans(db: Session):
+    from .models import IPBan
+    return db.scalars(select(IPBan).order_by(IPBan.created_at.desc())).all()
+
+
+def note_address(db: Session, user: User, address: str | None, registering: bool = False) -> None:
+    """Remember the address a local user signed up from or last used."""
+    if not address or address == "unknown" or not user.local:
+        return
+    address = address[:45]
+    if registering and not user.registration_ip:
+        user.registration_ip = address
+    if user.last_ip != address:
+        user.last_ip = address
+        db.commit()
 
 
 # ---- private messages -----------------------------------------------------------------

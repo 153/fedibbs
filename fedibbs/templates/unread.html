@@ -14,7 +14,7 @@
 <p class="hint">Threads with posts you haven't read, in this server's subforums and the ones you follow
   on other servers. Posts older than 30 days count as read.</p>
 {% if threads %}
-  <ul class="threads">{% for t in threads %}{{ thread_row(t, show_sf=True, last=last_replies.get(t.id), unread=True) }}{% endfor %}</ul>
+  <ul class="threads" data-page-items="threads">{% for t in threads %}{{ thread_row(t, show_sf=True, last=last_replies.get(t.id), unread=True) }}{% endfor %}</ul>
   {{ pager(page, pages, '/unread') }}
 {% else %}
   <p class="empty">You're all caught up.</p>

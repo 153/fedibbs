@@ -1,0 +1,133 @@
+"""The editor's helpers: smilies (and how other servers see them), @mention suggestions and automatic
+drafts. Also migration 0024 (spam defences and account deletion)."""
+
+import re
+import sqlite3
+
+from conftest import register
+from test_migrations import use_db  # noqa: F401  (fixture)
+from test_polls import _uid
+
+AP = {"Accept": "application/activity+json"}
+
+
+def test_smilies_render_and_federate(make_client):
+    from fedibbs.content import excerpt, html_to_text, render
+    html = render("Hi :) and :lol: at 10:30 `:)` https://x.example/:P <3", "markdown")
+    assert html.count('class="smilie"') == 3
+    assert 'alt=":)"' in html and 'alt=":lol:"' in html and 'alt="&lt;3"' in html
+    assert "10:30" in html and "<code>:)</code>" in html and "x.example/:P" in html
+    assert html_to_text(html).startswith("Hi :) and :lol:")
+    assert ":)" in excerpt(html)
+    assert 'class="smilie"' in render("[b]yay[/b] ;)", "bbcode")
+
+    n = _uid()
+    c = make_client()
+    tok = register(c, f"smiler{n}")
+    c.post("/new-subforum", data={"name": f"smilef{n}", "title": "Smiles", "csrf": tok})
+    r = c.post(f"/f/smilef{n}/new", data={"title": "Happy", "body": "so happy :D", "csrf": tok})
+    tid = re.match(r"/t/(\d+)", r.headers["location"]).group(1)
+    page = c.get(f"/t/{tid}").text
+    assert '/static/smilies/grin.png' in page
+    # Toolbar with the smilie chooser.
+    assert 'class="editor-tools"' in page and 'data-tool="smilies"' in page and 'data-insert=":)"' in page
+    # Other servers get Mastodon-style custom emoji.
+    obj = c.get(f"/t/{tid}", headers=AP).json()
+    assert ":grin:" in obj["content"] and "<img" not in obj["content"]
+    tag = [t for t in obj["tag"] if t["type"] == "Emoji"]
+    assert tag and tag[0]["name"] == ":grin:" and tag[0]["icon"]["url"].endswith("/static/smilies/grin.png")
+    emoji = c.get("/emojis/grin", headers=AP)
+    assert emoji.status_code == 200 and emoji.json()["type"] == "Emoji"
+    assert c.get("/emojis/nope", headers=AP).status_code == 404
+
+
+def test_mention_suggestions(make_client):
+    n = _uid()
+    c, other = make_client(), make_client()
+    tok = register(c, f"mentioner{n}")
+    register(other, f"mentionee{n}")
+    register(make_client(), f"mentionable{n}")
+    assert make_client().get("/api/mentions?q=ment").status_code in (302, 303, 401)
+    got = c.get("/api/mentions?q=mentiona").json()
+    handles = [g["handle"] for g in got]
+    assert f"mentionable{n}" in handles and f"mentioner{n}" not in handles      # never yourself
+    assert len(got) <= 8
+    # People already in the thread come first.
+    c.post("/new-subforum", data={"name": f"mentionf{n}", "title": "Mentions", "csrf": tok})
+    otok = re.search(r'name="csrf" value="([^"]+)"', other.get("/").text).group(1)
+    r = c.post(f"/f/mentionf{n}/new", data={"title": "Who", "body": "hi", "csrf": tok})
+    tid = re.match(r"/t/(\d+)", r.headers["location"]).group(1)
+    other.post(f"/t/{tid}/reply", data={"body": "me!", "csrf": otok})
+    got = c.get(f"/api/mentions?q=mention&thread={tid}").json()
+    assert got[0]["handle"] == f"mentionee{n}"
+    # % and _ are taken literally, not as wildcards.
+    assert c.get("/api/mentions?q=%25").json() == []
+
+
+def test_autosave(make_client):
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import Draft, User
+    n = _uid()
+    c = make_client()
+    tok = register(c, f"saver{n}")
+    body = "x" * 60
+    r = c.post("/drafts/autosave", data={"key": "thread:0", "body": body, "title": "T", "format": "markdown",
+                                         "csrf": tok})
+    assert r.status_code == 200 and r.json()["time"].endswith("UTC")
+    assert c.post("/drafts/autosave", data={"key": "../etc", "body": body, "csrf": tok}).status_code == 400
+    assert c.post("/drafts/autosave", data={"key": "thread:0", "body": body}).status_code == 403   # no csrf
+    with SessionLocal() as db:
+        uid = db.query(User).filter_by(username=f"saver{n}").one().id
+        assert db.query(Draft).filter_by(user_id=uid).one().body == body
+    c.post("/new-subforum", data={"name": f"savef{n}", "title": "Saving", "csrf": tok})
+    assert 'data-draft-key="thread:' in c.get(f"/f/savef{n}/new").text
+
+
+def test_scrolling_through_threads_is_opt_in(make_client):
+    n = _uid()
+    c = make_client()
+    tok = register(c, f"scroller{n}")
+    c.post("/new-subforum", data={"name": f"scrollf{n}", "title": "Scrolling", "csrf": tok})
+    r = c.post(f"/f/scrollf{n}/new", data={"title": "Long", "body": "first", "csrf": tok})
+    tid = re.match(r"/t/(\d+)", r.headers["location"]).group(1)
+    assert 'data-page-items="threads"' in c.get(f"/f/scrollf{n}").text      # lists of threads: always
+    assert 'data-page-items="posts"' not in c.get(f"/t/{tid}").text          # threads: pages by default
+    assert 'data-page-items="posts"' not in make_client().get(f"/t/{tid}").text
+    c.post("/settings/display", data={"scroll_threads": "true", "csrf": tok})
+    assert 'data-page-items="posts"' in c.get(f"/t/{tid}").text
+    c.post("/settings/display", data={"csrf": tok})
+    assert 'data-page-items="posts"' not in c.get(f"/t/{tid}").text
+
+
+def test_migration_0024_round_trip(use_db):  # noqa: F811
+    from alembic import command
+    import fedibbs.db as dbmod
+    path = use_db()
+    cfg = dbmod.alembic_config()
+    with dbmod.engine.connect() as conn:
+        cfg.attributes["connection"] = conn
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        command.upgrade(cfg, "0023")
+        conn.commit()
+    with sqlite3.connect(path) as con:
+        con.execute("INSERT INTO users (id, username, domain, local, ap_id, is_admin, is_suspended, created_at) "
+                    "VALUES (1, 'kept', 'example.test', 1, 'https://example.test/u/kept', 0, 0, '2026-12-01')")
+    with dbmod.engine.connect() as conn:
+        cfg.attributes["connection"] = conn
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        command.upgrade(cfg, "0024")
+        conn.commit()
+    with sqlite3.connect(path) as con:
+        assert con.execute("SELECT username, registration_ip, last_ip, deleted_at, scroll_threads FROM users"
+                           ).fetchall() == [("kept", None, None, None, 0)]
+        assert con.execute("SELECT count(*) FROM ip_bans").fetchone() == (0,)
+        cols = [r[1] for r in con.execute("PRAGMA table_info(subforums)")]
+        assert "slow_mode_seconds" in cols
+    with dbmod.engine.connect() as conn:
+        cfg.attributes["connection"] = conn
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        command.downgrade(cfg, "0023")
+        conn.commit()
+    with sqlite3.connect(path) as con:
+        assert con.execute("SELECT username FROM users").fetchall() == [("kept",)]
+        assert not con.execute("SELECT name FROM sqlite_master WHERE name='ip_bans'").fetchall()

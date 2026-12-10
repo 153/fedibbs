@@ -29,7 +29,7 @@
   {% endif %}
   <h2>Posts{% if total %} <span class="meta">({{ total }})</span>{% endif %}</h2>
   {% if hits %}
-  <ol class="search-hits">
+  <ol class="search-hits" data-page-items="hits">
     {% for h in hits %}
     <li class="search-hit">
       <a class="title{% if unread.get(h.thread.id) %} unread{% endif %}" href="{{ '/t/' ~ h.thread.id if h.kind == 't' else '/p/' ~ h.item.id }}">{{ h.thread.title }}</a>

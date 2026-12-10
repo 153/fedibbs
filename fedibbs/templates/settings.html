@@ -45,9 +45,31 @@
       </label>
       {% endfor %}
     </fieldset>
+    <fieldset class="plain accent-choices">
+      <legend>Accent colour</legend>
+      <p class="hint">For links, buttons and highlights. It's made lighter or darker where needed, so links stay readable on every theme.</p>
+      <div class="accent-row">
+        <label class="accent-choice" title="The theme's own">
+          <input type="radio" name="accent" value=""{% if not accent %} checked{% endif %}>
+          <span class="chip theme-own" aria-hidden="true"></span><span class="sr-only">The theme's own</span></label>
+        {% set preset_keys = accent_presets|map('first')|list %}
+        {% for hex6, name in accent_presets %}
+        <label class="accent-choice" title="{{ name }}">
+          <input type="radio" name="accent" value="{{ hex6 }}"{% if accent == hex6 %} checked{% endif %}>
+          <span class="chip c{{ hex6 }}" aria-hidden="true"></span><span class="sr-only">{{ name }}</span></label>
+        {% endfor %}
+        <label class="accent-choice custom" title="Any colour">
+          <input type="radio" name="accent" value="custom"{% if accent and accent not in preset_keys %} checked{% endif %}>
+          <span>Other:</span>
+          <input type="color" name="accent_custom" value="#{{ accent or '2d5fd3' }}" aria-label="Any colour"></label>
+      </div>
+    </fieldset>
     <label class="check"><input type="checkbox" name="show_nsfw" value="true"{% if user.show_nsfw %} checked{% endif %}>
       I'm 18 or older and want to see NSFW content</label>
     <p class="hint">Off: subforums marked NSFW are left out of the discover page, recent activity and search, and open behind a notice.</p>
+    <label class="check"><input type="checkbox" name="scroll_threads" value="true"{% if user.scroll_threads %} checked{% endif %}>
+      In threads, load the next page of replies as I scroll</label>
+    <p class="hint">Off: threads are read a page at a time. Lists of threads load more as you scroll either way.</p>
     <button class="btn small">Save</button>
   </form>
 </section>
@@ -101,5 +123,24 @@
     <label>Bio (Markdown, replaces current) <textarea name="bio" rows="5"></textarea></label>
     <button class="btn">Save</button>
   </form>
+</section>
+<section class="narrow card danger-zone" id="delete-account">
+  <h2>Delete your account</h2>
+  <p>This can't be undone. Your profile, picture, signature, password, drafts, bookmarks, follows and notifications
+    are deleted, you're logged out everywhere, and other servers are told the account is gone. Your name stays
+    taken, because other servers remember it.</p>
+  <details>
+    <summary class="link danger">Delete my account…</summary>
+    <form method="post" action="/settings/delete">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="text" name="username" value="{{ user.username }}" autocomplete="username" hidden>
+      <label class="check"><input type="checkbox" name="remove_content" value="true"> Also delete my threads,
+        replies and private messages (otherwise they stay, under my name)</label>
+      <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+      <label>Type your username, <strong>{{ user.username }}</strong>, to confirm
+        <input name="confirm" required autocomplete="off" spellcheck="false"></label>
+      <button class="btn danger">Delete my account</button>
+    </form>
+  </details>
 </section>
 {% endblock %}

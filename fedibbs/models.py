@@ -53,8 +53,11 @@ class User(Base):
     post_format: Mapped[str | None] = mapped_column(String(16))  # last format used: markdown/bbcode
     time_format: Mapped[str | None] = mapped_column(String(16))  # "relative" (None) or "absolute"
     theme: Mapped[str | None] = mapped_column(String(16))  # a key from themes.THEMES; None: the site's default
+    accent: Mapped[str | None] = mapped_column(String(6))  # six hex digits; None: the theme's own accent
     # Confirmed 18+ and wants to see subforums marked NSFW (they're hidden behind a notice otherwise).
     show_nsfw: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Keep loading a thread's replies as you scroll, instead of its page links. Off by default.
+    scroll_threads: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Remote users on Lemmy and servers like it: private messages to them go as ChatMessage, one to one.
     chat_messages: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Shown under the user's posts on this server (not federated). Source kept for editing.
@@ -75,6 +78,12 @@ class User(Base):
     silenced: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     silenced_until: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Local users: the network address they signed up from, and the one they last used (for IP bans).
+    registration_ip: Mapped[str | None] = mapped_column(String(45))
+    last_ip: Mapped[str | None] = mapped_column(String(45), index=True)
+    # Local users who deleted their account. The row stays (its name and address can't be reused:
+    # other servers remember them), emptied of everything personal.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Remote users: when their account was made on their own server (the actor's `published`).
     published_at: Mapped[datetime | None] = mapped_column(DateTime)
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -109,6 +118,25 @@ class User(Base):
     def delivery_inbox(self) -> str | None:
         return self.shared_inbox or self.inbox
 
+
+
+class IPBan(Base):
+    """A network address, or a range of them, that can't sign up, log in or post (reading still works)."""
+
+    __tablename__ = "ip_bans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    network: Mapped[str] = mapped_column(String(64), unique=True)   # "203.0.113.7/32", "2001:db8::/48"
+    reason: Mapped[str | None] = mapped_column(String(255))
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    created_by: Mapped["User | None"] = relationship()
+
+    @property
+    def active(self) -> bool:
+        return self.expires_at is None or self.expires_at > utcnow()
 
 
 class PasswordReset(Base):
@@ -196,6 +224,8 @@ class Subforum(Base):
     public_key_pem: Mapped[str | None] = mapped_column(Text)
     private_key_pem: Mapped[str | None] = mapped_column(Text)
     posting_restricted_to_mods: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Slow mode: each person (moderators aside) can post here once per this many seconds. 0: off.
+    slow_mode_seconds: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Adult content (federated as the Group's `sensitive`).
     nsfw: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Deleted by an admin (local subforums): hidden with all its threads, closed to posting, and

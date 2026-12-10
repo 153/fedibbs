@@ -854,8 +854,12 @@ def _on_update(db: Session, act: dict, actor: User | Subforum) -> None:
         outbound.announce(db, _subforum_of(item), act)
 
 
-def _delete_actor(db: Session, user: User) -> None:
+def _delete_actor(db: Session, user: User, remove_data: bool = True) -> None:
+    """A remote account was deleted. Its posts go too, unless its server said `removeData: false`
+    (Lemmy, when the person chose to keep them)."""
     user.is_suspended = True
+    if not remove_data:
+        return
     db.execute(update(Thread).where(Thread.author_id == user.id).values(deleted=True))
     db.execute(update(Post).where(Post.author_id == user.id).values(deleted=True))
     db.execute(update(Report).where(Report.kind == "held", Report.status == "open", Report.target_user_id == user.id)
@@ -865,7 +869,7 @@ def _delete_actor(db: Session, user: User) -> None:
 def _on_delete(db: Session, act: dict, actor: User | Subforum) -> None:
     target_id = id_of(act.get("object"))
     if target_id == actor.ap_id and isinstance(actor, User):
-        _delete_actor(db, actor)
+        _delete_actor(db, actor, remove_data=act.get("removeData") is not False)
         return
     msg = db.scalar(select(Message).where(Message.ap_id == target_id)) if target_id else None
     if msg is not None:

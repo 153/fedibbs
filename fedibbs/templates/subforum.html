@@ -37,7 +37,7 @@
     </div>
     {% if banned %}<div class="flash error">You are banned from this subforum.</div>{% endif %}
     {% if threads %}
-      <ul class="threads">{% for t in threads %}{{ thread_row(t, last=last_replies.get(t.id), unread=unread.get(t.id)) }}{% endfor %}</ul>
+      <ul class="threads" data-page-items="threads">{% for t in threads %}{{ thread_row(t, last=last_replies.get(t.id), unread=unread.get(t.id)) }}{% endfor %}</ul>
       {{ pager(page, pages, sf_path(sf)) }}
     {% elif not hidden_nsfw %}
       <p class="empty">No threads yet.{% if not sf.local %} Follow this subforum to receive new threads from {{ sf.domain }}.{% endif %}</p>
@@ -59,6 +59,7 @@
       <p class="meta">{{ followers }} subscriber{{ '' if followers == 1 else 's' }}{% if not sf.local %} on this server{% endif %}</p>
       {% if not sf.local %}<p class="meta">Hosted on <a href="{{ sf.url or sf.ap_id }}" rel="nofollow noopener">{{ sf.domain }}</a></p>{% endif %}
       {% if sf.posting_restricted_to_mods %}<p class="meta">Only moderators can start threads.</p>{% endif %}
+      {% if sf.local and sf.slow_mode_seconds %}<p class="notice slow-mode">Slow mode: one post every {{ duration_text(sf.slow_mode_seconds) }} per person.</p>{% endif %}
       {% if user %}
         {% if sub %}
           <form method="post" action="{{ sf_path(sf) }}/unsubscribe">

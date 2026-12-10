@@ -75,6 +75,7 @@
 {% endif %}
 {{ pager(page, pages, '/t/' ~ thread.id) }}
 
+<div class="posts"{% if user and user.scroll_threads %} data-page-items="posts"{% endif %}>
 {% if page == 1 %}
 <article class="post op" id="op">
   <aside class="post-author">
@@ -199,6 +200,7 @@
 </article>
 {% if p.author_id in ignored %}</details>{% endif %}
 {% endfor %}
+</div>
 
 {{ pager(page, pages, '/t/' ~ thread.id) }}
 
@@ -206,6 +208,9 @@
 <section class="card" id="reply">
   {% set reply_to = request.query_params.get('reply_to') %}
   <h2>{% if reply_to %}Reply to post #{{ reply_to }}{% else %}Reply{% endif %}</h2>
+  {%- if thread.subforum.local and thread.subforum.slow_mode_seconds %}
+  <p class="notice slow-mode">Slow mode: one post every {{ duration_text(thread.subforum.slow_mode_seconds) }} per person.</p>
+  {%- endif %}
   {{ draft_notice(draft, draft_loaded, draft_next) }}
   <form method="post" action="/t/{{ thread.id }}/reply" data-quote-url="/t/{{ thread.id }}/quote" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -216,7 +221,7 @@
       Notify me of new replies to this thread</label>
     <div class="form-actions">
       <button class="btn">Post reply</button>
-      {{ draft_button() }}
+      {{ draft_button(draft_key, draft and not draft_loaded) }}
       {% if reply_to %}<a href="/t/{{ thread.id }}?page={{ page }}#reply">Reply to the thread instead</a>{% endif %}
     </div>
   </form>

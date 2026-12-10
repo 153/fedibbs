@@ -16,7 +16,13 @@ from .. import urls
 from ..models import Post, Subforum, Subscription, Thread, User
 from . import AS_PUBLIC, CONTEXT
 from .delivery import enqueue, worker
-from .serialize import post_object, thread_object
+from .serialize import add_custom_emoji, post_object, thread_object
+
+
+def html_to_emoji_text(html: str) -> str:
+    """Lemmy has no custom emoji: smilies go as their :name: text."""
+    from ..smilies import as_custom_emoji
+    return as_custom_emoji(html)[0] if "smilie" in (html or "") else html
 
 
 def follower_inboxes(db: Session, sf: Subforum) -> list[str]:
@@ -191,6 +197,26 @@ def poll_voted(db: Session, user: User, thread: Thread, votes: list[tuple[str, s
     worker.wake()
 
 
+# ---- deleted accounts --------------------------------------------------------------
+
+
+def account_deleted(db: Session, user: User, remove_data: bool) -> None:
+    """Tell every server we know that a local account is gone. `removeData` (Lemmy's) says whether
+    its posts should go too; Mastodon removes them either way."""
+    act = {"@context": CONTEXT, "type": "Delete", "id": urls.activity("delete"), "actor": user.ap_id,
+           "object": user.ap_id, "to": [AS_PUBLIC], "removeData": remove_data}
+    inboxes = set()
+    for shared, own in db.execute(select(User.shared_inbox, User.inbox).where(User.local.is_(False))):
+        if shared or own:
+            inboxes.add(shared or own)
+    for shared, own in db.execute(select(Subforum.shared_inbox, Subforum.inbox).where(Subforum.local.is_(False))):
+        if shared or own:
+            inboxes.add(shared or own)
+    if inboxes:
+        enqueue(db, act, user, sorted(inboxes))
+        worker.wake()
+
+
 # ---- private messages -----------------------------------------------------------
 
 
@@ -218,7 +244,7 @@ def message_sent(db: Session, msg) -> None:
 
     for u in [u for u in remote if u.chat_messages]:
         chat = {"type": "ChatMessage", "id": msg.ap_id, "attributedTo": sender.ap_id, "to": [u.ap_id],
-                "content": msg.content_html, "mediaType": "text/html", "published": published}
+                "content": html_to_emoji_text(msg.content_html), "mediaType": "text/html", "published": published}
         if source:
             chat["source"] = source
         enqueue(db, {"@context": CONTEXT, "type": "Create", "id": f"{msg.ap_id}/create", "actor": sender.ap_id,
@@ -238,6 +264,7 @@ def message_sent(db: Session, msg) -> None:
             "context": conv.ap_id or urls.conversation(conv.id),
             "tag": [{"type": "Mention", "href": u.ap_id, "name": f"@{u.handle}"} for u in everyone],
         }
+        add_custom_emoji(note)
         if previous:
             note["inReplyTo"] = previous
         if source:

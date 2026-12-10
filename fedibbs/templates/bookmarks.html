@@ -4,7 +4,7 @@
 {% block content %}
 <div class="heading-row"><h1>Bookmarks</h1></div>
 {% if items %}
-<ul class="bookmarks">
+<ul class="bookmarks" data-page-items="bookmarks">
   {% for b in items %}
   {% set item = b.item %}
   <li class="card bookmark">

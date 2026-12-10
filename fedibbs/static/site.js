@@ -65,8 +65,11 @@
   var replyForm = document.querySelector("form[data-quote-url]");
   var replyBox = replyForm && replyForm.querySelector("textarea[name=body]");
   if (replyBox) {
-    document.querySelectorAll("a.quote-link[data-quote]").forEach(function (a) {
-      a.addEventListener("click", function (ev) {
+    // One listener for the whole page, so posts added by "load more" work too.
+    document.addEventListener("click", function (ev) {
+      var a = ev.target.closest && ev.target.closest("a.quote-link[data-quote]");
+      if (!a) return;
+      (function () {
         ev.preventDefault();
         var url = replyForm.dataset.quoteUrl + "?" + new URLSearchParams({
           which: a.dataset.quote, format: selectedFormat(replyForm)
@@ -81,7 +84,7 @@
           replyBox.focus();
           replyBox.setSelectionRange(replyBox.value.length, replyBox.value.length);
         }).catch(function () { window.location = a.href; });
-      });
+      })();
     });
   }
 
@@ -95,7 +98,10 @@
   // ---- copy buttons ------------------------------------------------------------------
   // <button data-copy="id-of-input">: copies that input's value.
   // <button data-copy-text="text">: copies the text (e.g. a thread's canonical address).
-  document.querySelectorAll("button[data-copy], button[data-copy-text]").forEach(function (btn) {
+  function setUpCopyButtons(root) {
+  root.querySelectorAll("button[data-copy], button[data-copy-text]").forEach(function (btn) {
+    if (btn.dataset.copyReady) return;
+    btn.dataset.copyReady = "1";
     btn.hidden = false;  // only useful with scripts on
     var label = btn.textContent;
     btn.addEventListener("click", function () {
@@ -132,6 +138,8 @@
       else fallback();
     });
   });
+  }
+  setUpCopyButtons(document);
   // ---- long quotes -------------------------------------------------------------------
   // A reply's quote of its parent is shown whole without scripts. With them, a quote much
   // taller than CLAMP_EM is cut to that height (faded at the bottom) with a button to open
@@ -280,9 +288,14 @@
     });
   }
 
-  function saveTheme(form, theme) {
-    var body = new URLSearchParams(new FormData(form));
-    body.set("theme", theme);
+  // Post just `fields` (plus the form's csrf and back) to /theme in the background.
+  function saveTheme(form, fields) {
+    var body = new URLSearchParams();
+    ["csrf", "back"].forEach(function (k) {
+      var el = form.querySelector('[name="' + k + '"]');
+      if (el) body.set(k, el.value);
+    });
+    Object.keys(fields).forEach(function (k) { body.set(k, fields[k]); });
     fetch(form.action, {
       method: "POST", credentials: "same-origin", body: body,
       headers: { "X-Requested-With": "fetch" }
@@ -290,12 +303,13 @@
       if (!r.ok) return Promise.reject(r.status);
     }).catch(function () {
       // Couldn't save in the background: do it the plain way.
-      var f = form.cloneNode(true);
-      f.querySelectorAll('[name="theme"]').forEach(function (el) { el.remove(); });
-      var input = document.createElement("input");
-      input.type = "hidden"; input.name = "theme"; input.value = theme;
-      f.appendChild(input);
-      f.hidden = true;
+      var f = document.createElement("form");
+      f.method = "post"; f.action = form.action; f.hidden = true;
+      body.forEach(function (value, key) {
+        var input = document.createElement("input");
+        input.type = "hidden"; input.name = key; input.value = value;
+        f.appendChild(input);
+      });
       document.body.appendChild(f);
       f.submit();
     });
@@ -306,13 +320,13 @@
       ev.preventDefault();
       var theme = looksDark(root.dataset.theme) ? "light" : "dark";
       showTheme(theme);
-      saveTheme(form, theme);
+      saveTheme(form, { theme: theme });
     });
   });
   document.querySelectorAll(".theme-pick select").forEach(function (select) {
     select.addEventListener("change", function () {
       showTheme(select.value);
-      saveTheme(select.form, select.value);
+      saveTheme(select.form, { theme: select.value });
     });
   });
   document.querySelectorAll('.theme-choices input[name="theme"]').forEach(function (radio) {
@@ -320,7 +334,428 @@
       if (radio.checked) showTheme(radio.value || root.dataset.defaultTheme || "auto");
     });
   });
+
+  // Accent colour: the server makes a stylesheet for each colour, adjusted to every theme.
+  function showAccent(hex) {   // "3d7cff", or "" for the theme's own
+    var link = document.getElementById("accent-css");
+    if (!hex) { if (link) link.remove(); return; }
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "stylesheet"; link.id = "accent-css";
+      document.head.appendChild(link);
+    }
+    link.href = "/accent/" + hex + ".css";
+  }
+  function hexOf(input) { return input.value.replace("#", "").toLowerCase(); }
+
+  document.querySelectorAll(".accent-pick").forEach(function (form) {
+    var input = form.querySelector('input[type="color"]');
+    var reset = form.querySelector(".accent-reset");
+    var timer = null;
+    input.addEventListener("input", function () {   // while dragging: preview, a little behind
+      clearTimeout(timer);
+      timer = setTimeout(function () { showAccent(hexOf(input)); }, 60);
+    });
+    input.addEventListener("change", function () {
+      showAccent(hexOf(input));
+      reset.hidden = false;
+      saveTheme(form, { accent: hexOf(input) });
+    });
+    form.addEventListener("submit", function (ev) {   // only the reset button submits it
+      ev.preventDefault();
+      showAccent("");
+      reset.hidden = true;
+      saveTheme(form, { accent_reset: "1" });
+    });
+  });
+
+  var accentChoices = document.querySelector(".accent-choices");
+  if (accentChoices) {
+    var custom = accentChoices.querySelector('input[name="accent_custom"]');
+    var previewChoice = function () {
+      var picked = accentChoices.querySelector('input[name="accent"]:checked');
+      if (!picked) return;
+      showAccent(picked.value === "custom" ? hexOf(custom) : picked.value);
+    };
+    accentChoices.addEventListener("change", previewChoice);
+    custom.addEventListener("input", function () {
+      accentChoices.querySelector('input[name="accent"][value="custom"]').checked = true;
+      previewChoice();
+    });
+  }
+
   if (systemDark && systemDark.addEventListener) {
     systemDark.addEventListener("change", function () { showTheme(root.dataset.theme); });
   }
+  // ---- editor toolbar ----------------------------------------------------------------
+  // Buttons that insert Markdown or BBCode (whichever the form's toggle says) around the
+  // selection, and a picker for smilies and emoji. Without scripts the toolbar stays hidden.
+  var EMOJI = ("😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 😝 🤗 🤭 🤫 🤔 🤐 🤨 😐 😑 " +
+    "😶 😏 😒 🙄 😬 😌 😔 😪 😴 😷 🤒 🤕 🤢 🥵 🥶 🥴 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳 🥺 " +
+    "😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 💀 💩 🤡 👻 👽 🤖 😺 😸 😹 😻 😼 " +
+    "👍 👎 👌 ✌️ 🤞 🤟 🤘 👈 👉 👆 👇 ☝️ 👋 🤙 💪 🙏 👏 🙌 🤝 ✍️ 👀 🧠 " +
+    "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💯 💢 💥 💫 💤 💬 " +
+    "🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦆 🦉 🐝 🦋 🐌 🐢 🐍 🐙 🐬 🐳 🦀 " +
+    "🌹 🌻 🌲 🌵 🍀 🍁 🌍 🌙 ⭐ 🌟 ☀️ ⛅ 🌧️ ⛄ 🔥 🌈 💧 🌊 " +
+    "🍎 🍌 🍉 🍇 🍓 🍒 🍑 🥑 🌶️ 🥕 🍞 🧀 🍔 🍟 🍕 🌮 🍜 🍣 🍰 🎂 🍪 🍩 🍫 🍿 ☕ 🍵 🍺 🍷 🍸 " +
+    "⚽ 🏀 🎾 🎮 🎲 🎯 🎸 🎹 🎧 🎬 🎨 📚 📷 💻 📱 💡 🔧 🔨 ⚙️ 🔒 🔑 📌 📎 ✏️ 📝 📅 ⏰ 💰 🎁 🎉 🎈 🏆 🚀 ✈️ 🚗 🏠 " +
+    "✅ ❌ ❓ ❗ ⚠️ 🚫 ♻️ ➕ ➖ ✔️ 🔴 🟢 🔵 ⬆️ ⬇️ ➡️ ⬅️ 🆗 🆕 🔝").split(" ");
+
+  function replaceSelection(ta, text, selStart, selEnd) {
+    // Through execCommand where it works, so Undo can take it back; otherwise directly.
+    ta.focus();
+    var start = ta.selectionStart;
+    var ok = false;
+    try { ok = document.execCommand("insertText", false, text); } catch (e) { ok = false; }
+    if (!ok || ta.value.substr(start, text.length) !== text) {
+      ta.setRangeText(text, start, ta.selectionEnd, "end");
+    }
+    if (selStart !== undefined) ta.setSelectionRange(start + selStart, start + selEnd);
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function wrap(ta, before, after, placeholder) {
+    var sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    var inner = sel || placeholder;
+    replaceSelection(ta, before + inner + after, before.length, before.length + inner.length);
+  }
+
+  function linePrefix(ta, prefix, placeholder) {
+    // Start each selected line with `prefix` (on a line of its own).
+    var start = ta.value.lastIndexOf("\n", ta.selectionStart - 1) + 1;
+    ta.setSelectionRange(start, ta.selectionEnd);
+    var sel = ta.value.slice(start, ta.selectionEnd) || placeholder;
+    var text = sel.split("\n").map(function (l) { return prefix + l; }).join("\n");
+    replaceSelection(ta, text, prefix.length, text.length);
+  }
+
+  function insertAtCursor(ta, text) {
+    var before = ta.value.slice(0, ta.selectionStart);
+    var pad = before && !/\s$/.test(before) ? " " : "";
+    replaceSelection(ta, pad + text + " ");
+  }
+
+  function askUrl(label) {
+    var url = window.prompt(label, "https://");
+    if (!url || url === "https://") return null;
+    return url.trim();
+  }
+
+  function runTool(ta, tool) {
+    var bb = selectedFormat(ta.form) === "bbcode";
+    var sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    var multi = sel.indexOf("\n") >= 0;
+    switch (tool) {
+      case "bold": return bb ? wrap(ta, "[b]", "[/b]", "bold text") : wrap(ta, "**", "**", "bold text");
+      case "italic": return bb ? wrap(ta, "[i]", "[/i]", "italic text") : wrap(ta, "*", "*", "italic text");
+      case "underline": return bb ? wrap(ta, "[u]", "[/u]", "underlined text") : null;
+      case "strike": return bb ? wrap(ta, "[s]", "[/s]", "struck text") : wrap(ta, "~~", "~~", "struck text");
+      case "link": {
+        var url = askUrl("Link to which address?");
+        if (!url) return;
+        return bb ? wrap(ta, "[url=" + url + "]", "[/url]", "link text") : wrap(ta, "[", "](" + url + ")", "link text");
+      }
+      case "image": {
+        var src = askUrl("Address of the picture?");
+        if (!src) return;
+        return bb ? wrap(ta, "[img]", "[/img]", src) : wrap(ta, "![", "](" + src + ")", "description");
+      }
+      case "quote": return bb ? wrap(ta, "[quote]\n", "\n[/quote]\n", "quoted text") : linePrefix(ta, "> ", "quoted text");
+      case "code":
+        if (bb) return wrap(ta, "[code]", "[/code]", "code");
+        return multi ? wrap(ta, "```\n", "\n```\n", "code") : wrap(ta, "`", "`", "code");
+      case "spoiler":
+        if (bb) return wrap(ta, "[spoiler]", "[/spoiler]", "hidden text");
+        return multi ? wrap(ta, "::: spoiler\n", "\n:::\n", "hidden text") : wrap(ta, "||", "||", "hidden text");
+      case "list":
+        if (bb) {
+          var items = (sel || "first item\nsecond item").split("\n").map(function (l) { return "[*]" + l; }).join("\n");
+          return replaceSelection(ta, "[list]\n" + items + "\n[/list]\n");
+        }
+        return linePrefix(ta, "- ", "first item");
+    }
+  }
+
+  document.querySelectorAll(".editor").forEach(function (ed) {
+    var bar = ed.querySelector(".editor-tools");
+    var ta = ed.querySelector("textarea");
+    var panel = ed.querySelector(".smilie-panel");
+    if (!bar || !ta || !ta.form) return;
+    bar.hidden = false;
+
+    function syncFormat() {
+      var bb = selectedFormat(ta.form) === "bbcode";
+      bar.querySelectorAll('[data-only="bbcode"]').forEach(function (b) { b.hidden = !bb; });
+    }
+    ta.form.querySelectorAll('input[name="format"]').forEach(function (r) { r.addEventListener("change", syncFormat); });
+    syncFormat();
+
+    bar.addEventListener("mousedown", function (ev) {
+      if (ev.target.closest("button")) ev.preventDefault();   // keep the textarea's selection
+    });
+    bar.addEventListener("click", function (ev) {
+      var b = ev.target.closest("button[data-tool]");
+      if (!b) return;
+      if (b.dataset.tool === "smilies") {
+        panel.hidden = !panel.hidden;
+        b.setAttribute("aria-expanded", String(!panel.hidden));
+        return;
+      }
+      runTool(ta, b.dataset.tool);
+    });
+    ta.addEventListener("keydown", function (ev) {
+      if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey) return;
+      var tool = { b: "bold", i: "italic", k: "link" }[ev.key.toLowerCase()];
+      if (tool) {
+        ev.preventDefault();
+        runTool(ta, tool);
+      }
+    });
+
+    if (!panel) return;
+    var emojiPane = panel.querySelector('[data-pane="emoji"]');
+    EMOJI.forEach(function (e) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.dataset.insert = e;
+      b.textContent = e;
+      emojiPane.appendChild(b);
+    });
+    panel.addEventListener("mousedown", function (ev) {
+      if (ev.target.closest("button")) ev.preventDefault();
+    });
+    panel.addEventListener("click", function (ev) {
+      var tab = ev.target.closest("[data-tab]");
+      if (tab) {
+        panel.querySelectorAll("[data-tab]").forEach(function (t) {
+          t.setAttribute("aria-selected", String(t === tab));
+        });
+        panel.querySelectorAll("[data-pane]").forEach(function (p) { p.hidden = p.dataset.pane !== tab.dataset.tab; });
+        return;
+      }
+      var b = ev.target.closest("[data-insert]");
+      if (b) insertAtCursor(ta, b.dataset.insert);
+    });
+    document.addEventListener("click", function (ev) {
+      if (!panel.hidden && !panel.contains(ev.target) && !ev.target.closest('[data-tool="smilies"]')) {
+        panel.hidden = true;
+        bar.querySelector('[data-tool="smilies"]').setAttribute("aria-expanded", "false");
+      }
+    });
+  });
+
+  // ---- @mention suggestions ----------------------------------------------------------
+  // Typing @ and a few letters lists matching people (those in this thread first); arrow
+  // keys and Enter or Tab pick one, Escape closes the list.
+  document.querySelectorAll("textarea[name=body]").forEach(function (ta) {
+    if (!ta.form || !document.body.dataset.signedIn) return;
+    var list = document.createElement("ul");
+    list.className = "mention-list";
+    list.setAttribute("role", "listbox");
+    list.hidden = true;
+    ta.parentNode.insertBefore(list, ta.nextSibling);
+    var thread = ((ta.form.getAttribute("action") || "").match(/\/t\/(\d+)\//) || [])[1] || "";
+    var items = [], active = 0, timer = null, seq = 0, started = -1;
+
+    function close() { list.hidden = true; items = []; started = -1; }
+
+    function show(found) {
+      list.innerHTML = "";
+      items = found;
+      active = 0;
+      found.forEach(function (u, i) {
+        var li = document.createElement("li");
+        li.setAttribute("role", "option");
+        li.dataset.index = i;
+        var name = document.createElement("strong");
+        name.textContent = u.name;
+        var handle = document.createElement("span");
+        handle.className = "meta";
+        handle.textContent = "@" + u.handle;
+        li.append(name, " ", handle);
+        list.appendChild(li);
+      });
+      list.hidden = found.length === 0;
+      highlight();
+    }
+
+    function highlight() {
+      Array.prototype.forEach.call(list.children, function (li, i) {
+        li.classList.toggle("active", i === active);
+        li.setAttribute("aria-selected", String(i === active));
+      });
+    }
+
+    function pick(i) {
+      var u = items[i];
+      if (!u || started < 0) return close();
+      ta.focus();
+      ta.setSelectionRange(started, ta.selectionStart);
+      replaceSelection(ta, "@" + u.handle + " ");
+      close();
+    }
+
+    function lookup() {
+      var upto = ta.value.slice(0, ta.selectionStart);
+      var m = upto.match(/(^|[\s(>])@([A-Za-z0-9_.\-]*(?:@[A-Za-z0-9.\-]*)?)$/);
+      if (!m || m[2].length < 1) return close();
+      started = ta.selectionStart - m[2].length - 1;
+      var mine = ++seq;
+      fetch("/api/mentions?" + new URLSearchParams({ q: m[2], thread: thread }), { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (found) { if (mine === seq) show(found); })
+        .catch(close);
+    }
+
+    ta.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(lookup, 150);
+    });
+    ta.addEventListener("keydown", function (ev) {
+      if (list.hidden) return;
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        active = (active + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+        highlight();
+      } else if (ev.key === "Enter" || ev.key === "Tab") {
+        ev.preventDefault();
+        pick(active);
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        close();
+      }
+    });
+    ta.addEventListener("blur", function () { setTimeout(close, 150); });
+    list.addEventListener("mousedown", function (ev) {
+      var li = ev.target.closest("li");
+      if (!li) return;
+      ev.preventDefault();
+      pick(parseInt(li.dataset.index, 10));
+    });
+  });
+
+  // ---- automatic drafts --------------------------------------------------------------
+  // Once a post is longer than a few words, it's saved as a draft a few seconds after you
+  // stop typing (the "Save draft" button does the same by hand). Not while an older draft is
+  // waiting to be loaded, so it is never overwritten without asking.
+  var AUTOSAVE_MIN = 50, AUTOSAVE_DELAY = 3000;
+  document.querySelectorAll("button[data-draft-key]").forEach(function (btn) {
+    var form = btn.form;
+    var ta = form && form.querySelector("textarea[name=body]");
+    var csrf = form && form.querySelector('input[name="csrf"]');
+    if (!ta || !csrf) return;
+    var status = document.createElement("span");
+    status.className = "autosave-status meta";
+    status.setAttribute("aria-live", "polite");
+    btn.insertAdjacentElement("afterend", status);
+    if (btn.hasAttribute("data-draft-pending")) {
+      status.textContent = "Not saving automatically while an older draft is waiting: load or discard it.";
+      return;
+    }
+    var title = form.querySelector('input[name="title"]');
+    var timer = null, lastSaved = ta.value + "\u0000" + (title ? title.value : ""), busy = false;
+
+    function save() {
+      var now = ta.value + "\u0000" + (title ? title.value : "");
+      if (busy || now === lastSaved || ta.value.trim().length < AUTOSAVE_MIN) return;
+      busy = true;
+      var body = new URLSearchParams({ csrf: csrf.value, key: btn.dataset.draftKey, body: ta.value,
+                                       format: selectedFormat(form) });
+      if (title) body.set("title", title.value);
+      fetch("/drafts/autosave", { method: "POST", credentials: "same-origin", body: body })
+        .then(function (r) { return r.ok ? r.json() : r.json().then(function (j) { return Promise.reject(j); }); })
+        .then(function (j) {
+          lastSaved = now;
+          status.textContent = "Draft saved at " + j.time + ".";
+        })
+        .catch(function (j) { status.textContent = (j && j.error) || "Couldn't save the draft."; })
+        .then(function () { busy = false; });
+    }
+    function soon() {
+      clearTimeout(timer);
+      timer = setTimeout(save, AUTOSAVE_DELAY);
+    }
+    ta.addEventListener("input", soon);
+    if (title) title.addEventListener("input", soon);
+    form.addEventListener("submit", function () { clearTimeout(timer); });
+  });
+  // ---- more of a list as you reach its end -------------------------------------------
+  // A list split into pages ([data-page-items]) gets a "Load more" button after it, which
+  // brings in the next page's items without leaving this one. It presses itself when you
+  // scroll near it, unless you untick "automatically" (remembered in this browser). The
+  // address and the page links follow along, so reloading or sharing keeps your place.
+  var AUTO_KEY = "fedibbs.autoload";
+  document.querySelectorAll("[data-page-items]").forEach(function (list) {
+    var kind = list.dataset.pageItems;
+    function nextLink(doc) {
+      var links = doc.querySelectorAll(".pager a[rel=next]");
+      return links.length ? links[links.length - 1].href : null;
+    }
+    var next = nextLink(document);
+    if (!next || !window.fetch || !window.DOMParser) return;
+
+    var bar = document.createElement("div");
+    bar.className = "load-more";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn secondary";
+    btn.textContent = "Load more";
+    var auto = document.createElement("label");
+    auto.className = "check inline-check meta";
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = localStorage.getItem(AUTO_KEY) !== "off";
+    box.addEventListener("change", function () { localStorage.setItem(AUTO_KEY, box.checked ? "on" : "off"); });
+    auto.append(box, " automatically");
+    bar.append(btn, auto);
+    list.insertAdjacentElement("afterend", bar);
+
+    var loading = false, loads = 0;
+    function load() {
+      if (loading || !next) return;
+      loading = true;
+      btn.disabled = true;
+      btn.textContent = "Loading…";
+      var url = next;
+      fetch(url, { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
+        .then(function (text) {
+          var doc = new DOMParser().parseFromString(text, "text/html");
+          var more = doc.querySelector('[data-page-items="' + kind + '"]');
+          if (!more) throw new Error("no list");
+          var added = [];
+          Array.prototype.slice.call(more.children).forEach(function (child) {
+            var node = document.importNode(child, true);
+            list.appendChild(node);
+            added.push(node);
+          });
+          // The page links now describe the page just added.
+          var fresh = doc.querySelectorAll(".pager");
+          document.querySelectorAll(".pager").forEach(function (old, i) {
+            var repl = fresh[Math.min(i, fresh.length - 1)];
+            if (repl) old.replaceWith(document.importNode(repl, true));
+          });
+          next = nextLink(doc);
+          loads += 1;
+          history.replaceState(history.state, "", url.split("#")[0]);
+          added.forEach(function (node) { setUpCopyButtons(node); });
+          clampQuotes();
+          document.dispatchEvent(new CustomEvent("fedibbs:added", { detail: added }));
+        })
+        .catch(function () { window.location = url; })
+        .then(function () {
+          loading = false;
+          btn.disabled = false;
+          btn.textContent = "Load more";
+          if (!next) bar.remove();
+        });
+    }
+    btn.addEventListener("click", load);
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        // Stop pressing itself after a while, so the page's footer can still be reached.
+        if (entries[0].isIntersecting && box.checked && loads < 10) load();
+      }, { rootMargin: "400px 0px" }).observe(bar);
+    }
+  });
 })();

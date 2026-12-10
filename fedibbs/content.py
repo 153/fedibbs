@@ -31,7 +31,7 @@ ALLOWED_TAGS = {
 }
 ALLOWED_ATTRS = {
     "a": {"href", "title", "class"},
-    "img": {"src", "alt", "title"},
+    "img": {"src", "alt", "title", "class"},
     "span": {"class"},
     "code": {"class"},
     "th": {"align"},
@@ -75,6 +75,8 @@ def render(source: str, fmt: str | None = DEFAULT_FORMAT, mention_lookup: Mentio
     else:
         out = render_markdown(source)
     out = autolink(out)
+    from .smilies import add_smilies
+    out = add_smilies(out)
     return link_mentions(out, mention_lookup) if mention_lookup else out
 
 
@@ -392,8 +394,12 @@ _TAG_RE = re.compile(r"<[^>]+>")
 _BREAK_RE = re.compile(r"<br\s*/?>|</(p|li|h[1-6]|pre|blockquote|tr|details|summary)>", re.I)
 
 
+_SMILIE_ALT_RE = re.compile(r'<img class="smilie"[^>]*?\balt="([^"]*)"[^>]*>')
+
+
 def html_to_text(html_text: str) -> str:
     """Rough plain text of rendered HTML, keeping line and paragraph breaks."""
+    html_text = _SMILIE_ALT_RE.sub(r"\1", html_text or "")
     text = _BREAK_RE.sub(lambda m: "\n\n" if m.group(1) and m.group(1).lower() == "p" else "\n", html_text or "")
     text = html.unescape(_TAG_RE.sub("", text))
     text = re.sub(r"[ \t]+\n", "\n", text)
@@ -426,7 +432,7 @@ def first_line(text: str | None, limit: int = 100, is_html: bool = False) -> str
 
 
 def excerpt(html_text: str, length: int = 160) -> str:
-    text = html.unescape(_TAG_RE.sub(" ", html_text or ""))
+    text = html.unescape(_TAG_RE.sub(" ", _SMILIE_ALT_RE.sub(r"\1", html_text or "")))
     text = " ".join(text.split())
     return text if len(text) <= length else text[: length - 1] + "…"
 

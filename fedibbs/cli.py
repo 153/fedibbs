@@ -19,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     newmig = sub.add_parser("new-migration", help="(developers) write a migration for changes to models.py")
     newmig.add_argument("message", help='what it changes, e.g. "add password resets"')
     newmig.add_argument("--empty", action="store_true", help="don't compare with the models; write an empty one")
+    sub.add_parser("make-smilies", help="(developers) redraw the smilie pictures in fedibbs/static/smilies")
     reset = sub.add_parser("reset-link", help="make a one-time link that lets a local user set a new password")
     reset.add_argument("username")
     admin = sub.add_parser("make-admin", help="grant admin to a local user")
@@ -51,6 +52,12 @@ def main(argv: list[str] | None = None) -> int:
         print("Done. Restart the server.")
         return 0
 
+    if args.cmd == "make-smilies":
+        from pathlib import Path
+        from .smilies import draw_all
+        folder = Path(__file__).parent / "static" / "smilies"
+        print(f"Wrote {len(draw_all(folder))} pictures to {folder}")
+        return 0
     if args.cmd == "new-migration":
         return _new_migration(args.message, autogenerate=not args.empty)
 

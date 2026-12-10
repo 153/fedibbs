@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import math
+import re
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -39,7 +40,7 @@ from ..models import (
 )
 from ..security import verify_password
 from ..services import ServiceError
-from .deps import (THEME_COOKIE, current_user, flash, log_in, render, require_user, sf_path, show_nsfw, user_path,
+from .deps import (ACCENT_COOKIE, THEME_COOKIE, current_user, flash, log_in, render, require_user, sf_path, show_nsfw, user_path,
                    verify_csrf)
 
 router = APIRouter()
@@ -280,6 +281,7 @@ def register(request: Request, username: str = Form(...), password: str = Form(.
     if wants_nsfw:
         new.show_nsfw = True
         db.commit()
+    services.note_address(db, new, _client_address(request), registering=True)
     log_in(request, new)
     flash(request, f"Welcome, {new.username}!" + (" You are the instance admin." if new.is_admin else ""))
     return redirect("/")
@@ -317,6 +319,7 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     if u.is_suspended:
         flash(request, "This account is suspended.", "error")
         return render(request, "auth.html", None, mode="login", status_code=403)
+    services.note_address(db, u, address)
     log_in(request, u)
     safe_next = next if next.startswith("/") and not next.startswith("//") and "\\" not in next else "/"
     return redirect(safe_next)
@@ -566,6 +569,7 @@ def mod_panel(request: Request, handle: str, db: Session = Depends(get_db), user
     open_here = db.scalar(select(func.count()).select_from(Report)
                           .where(Report.subforum_id == sf.id, Report.status == "open"))
     return render(request, "mod_panel.html", user, sf=sf, mods=mods, bans=bans, log=log, open_reports_here=open_here,
+                  slow_choices=services.SLOW_MODE_CHOICES,
                   durations=services.DURATIONS)
 
 
@@ -617,6 +621,16 @@ def mod_settings(request: Request, handle: str, title: str = Form(...), descript
     if _try(request, services.update_subforum, db, user, sf, title, description, restricted, nsfw):
         flash(request, "Settings saved.")
     return redirect(f"{sf_path(sf)}/mod")
+
+
+@router.post("/f/{handle}/mod/slow-mode", dependencies=[Depends(verify_csrf)])
+def mod_slow_mode(request: Request, handle: str, seconds: int = Form(0), db: Session = Depends(get_db),
+                  user: User = Depends(require_user)):
+    sf = get_subforum_or_404(db, handle)
+    if _try(request, services.set_slow_mode, db, user, sf, seconds):
+        flash(request, f"Slow mode: {services.SLOW_MODE_CHOICES.get(seconds, 'off').lower()}." if seconds
+              else "Slow mode is off.")
+    return redirect(f"{sf_path(sf)}/mod#slow-mode")
 
 
 @router.post("/f/{handle}/mod/moderators", dependencies=[Depends(verify_csrf)])
@@ -1168,23 +1182,43 @@ def change_password(request: Request, current: str = Form(""), new: str = Form("
 
 @router.post("/settings/display", dependencies=[Depends(verify_csrf)])
 def save_display_settings(request: Request, time_format: str = Form("relative"), wants_nsfw: bool = Form(False, alias="show_nsfw"),
-                          theme: str = Form(""), db: Session = Depends(get_db), user: User = Depends(require_user)):
+                          theme: str = Form(""), accent: str = Form(""), accent_custom: str = Form(""),
+                          scroll_threads: bool = Form(False),
+                          db: Session = Depends(get_db), user: User = Depends(require_user)):
     user.time_format = "absolute" if time_format == "absolute" else None
     user.show_nsfw = wants_nsfw
+    user.scroll_threads = scroll_threads
     user.theme = themes.valid(theme)   # "" (or anything else): the site's default
+    user.accent = themes.valid_accent(accent_custom if accent == "custom" else accent)   # "": the theme's own
     db.commit()
     flash(request, "Display settings saved.")
     return redirect("/settings")
 
 
+@router.get("/accent/{hex6}.css")
+def accent_stylesheet(hex6: str):
+    """The stylesheet that gives a page a reader's own accent colour, adjusted for each theme."""
+    if themes.valid_accent(hex6) != hex6:
+        raise HTTPException(404, "No such colour.")
+    return Response(themes.accent_css(hex6), media_type="text/css",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
+
 @router.post("/theme", dependencies=[Depends(verify_csrf)])
-def pick_theme(request: Request, theme: str = Form(""), back: str = Form("/"), db: Session = Depends(get_db),
-               user: User | None = Depends(current_user)):
-    """The theme switch in the footer and the light/dark button in the header. Saved on the account
-    when logged in, in a cookie otherwise. Scripts call it in the background (no redirect wanted)."""
-    chosen = themes.valid(theme)
-    if chosen is None:
+def pick_theme(request: Request, theme: str = Form(""), accent: str | None = Form(None), accent_reset: bool = Form(False),
+               back: str = Form("/"), db: Session = Depends(get_db), user: User | None = Depends(current_user)):
+    """The theme and accent switches in the footer and the light/dark button in the header. Saved on
+    the account when logged in, in cookies otherwise. Scripts call it in the background (no redirect
+    wanted). Leaving out `theme` or `accent` keeps it (an empty field counts as left out);
+    `accent_reset` goes back to the theme's own accent."""
+    if accent_reset:
+        accent = ""
+    chosen = themes.valid(theme) if theme else None
+    if theme and chosen is None:
         raise HTTPException(400, "No such theme.")
+    colour = themes.valid_accent(accent) if accent else None
+    if accent and colour is None:
+        raise HTTPException(400, "Colours look like #3d7cff.")
     if not back.startswith("/") or back.startswith("//") or "\\" in back:
         back = "/"
     if request.headers.get("x-requested-with") == "fetch":
@@ -1192,12 +1226,34 @@ def pick_theme(request: Request, theme: str = Form(""), back: str = Form("/"), d
     else:
         response = redirect(back)
     if user is not None:
-        user.theme = chosen
+        if chosen:
+            user.theme = chosen
+        if accent is not None:
+            user.accent = colour
         db.commit()
-    else:
-        response.set_cookie(THEME_COOKIE, chosen, max_age=400 * 86400, httponly=True, samesite="lax",
-                            secure=settings.secure_cookies)
+        return response
+    keep = {"max_age": 400 * 86400, "httponly": True, "samesite": "lax", "secure": settings.secure_cookies}
+    if chosen:
+        response.set_cookie(THEME_COOKIE, chosen, **keep)
+    if colour:
+        response.set_cookie(ACCENT_COOKIE, colour, **keep)
+    elif accent is not None:
+        response.delete_cookie(ACCENT_COOKIE, httponly=True, samesite="lax", secure=settings.secure_cookies)
     return response
+
+
+@router.post("/settings/delete", dependencies=[Depends(verify_csrf)])
+def delete_account(request: Request, password: str = Form(""), confirm: str = Form(""),
+                   remove_content: bool = Form(False), db: Session = Depends(get_db),
+                   user: User = Depends(require_user)):
+    try:
+        services.delete_account(db, user, password, confirm, remove_content)
+    except ServiceError as e:
+        flash(request, e.message, "error")
+        return redirect("/settings#delete-account")
+    request.session.clear()
+    flash(request, "Your account has been deleted. Goodbye!")
+    return redirect("/")
 
 
 @router.post("/settings/avatar", dependencies=[Depends(verify_csrf)])
@@ -1328,6 +1384,42 @@ def _send(request: Request, db: Session, user: User, to, body: str, fmt: str, ac
     if key:
         services.delete_draft(db, user, key)
     return redirect(f"{services.message_path(msg.conversation, user)}#m{msg.id}")
+
+
+_MENTION_NAME_RE = re.compile(r"[a-z0-9_.\-]{1,64}")
+_MENTION_DOMAIN_RE = re.compile(r"[a-z0-9.\-]{1,255}")
+
+
+@router.get("/api/mentions")
+def mention_suggestions(q: str = "", thread: str = "", db: Session = Depends(get_db),
+                        user: User = Depends(require_user)):
+    """People whose name starts with `q`, for @mention suggestions: people in the thread first,
+    then this server's users, then people elsewhere we know of."""
+    name, _, domain = q.strip().lstrip("@").partition("@")
+    name, domain = name.lower()[:64], domain.lower()[:255]
+    if not _MENTION_NAME_RE.fullmatch(name) or (domain and not _MENTION_DOMAIN_RE.fullmatch(domain)):
+        return JSONResponse([])
+    like = name.replace("_", "\\_") + "%"
+    base = select(User).where(User.username.ilike(like, escape="\\"), User.suspended.is_(False),
+                              User.id != user.id)
+    if domain:
+        base = base.where(User.domain.ilike(domain + "%"))
+    found: dict[int, User] = {}
+    if thread.isdigit():
+        t = db.get(Thread, int(thread))
+        if t is not None:
+            ids = select(Post.author_id).where(Post.thread_id == t.id)
+            for u in db.scalars(base.where(or_(User.id == t.author_id, User.id.in_(ids))).limit(8)):
+                found[u.id] = u
+    for local in (True, False):
+        if len(found) >= 8:
+            break
+        for u in db.scalars(base.where(User.local.is_(local)).order_by(func.length(User.username), User.username)
+                            .limit(8)):
+            found.setdefault(u.id, u)
+    people = list(found.values())[:8]
+    return JSONResponse([{"handle": _handle_of(u), "name": u.name} for u in people],
+                        headers={"Cache-Control": "private, max-age=30"})
 
 
 @router.get("/messages")
@@ -1494,6 +1586,23 @@ def drafts_page(request: Request, db: Session = Depends(get_db), user: User = De
             label, url = f"Message to {target.name}", f"/messages/{_handle_of(target)}?draft=1#compose"
         items.append({"draft": d, "label": label, "url": url})
     return render(request, "drafts.html", user, items=items)
+
+
+_DRAFT_KEY_RE = re.compile(r"^(thread|reply|message|conversation):\d{1,12}$")
+
+
+@router.post("/drafts/autosave", dependencies=[Depends(verify_csrf)])
+def autosave_draft(key: str = Form(...), body: str = Form(""), title: str = Form(""),
+                   fmt: str = Form("markdown", alias="format"), db: Session = Depends(get_db),
+                   user: User = Depends(require_user)):
+    """Saves a draft while someone types (site.js); answers JSON."""
+    if not _DRAFT_KEY_RE.match(key):
+        return JSONResponse({"error": "Unknown draft."}, status_code=400)
+    try:
+        draft = services.save_draft(db, user, key, body, fmt, title=title or None)
+    except ServiceError as e:
+        return JSONResponse({"error": e.message}, status_code=e.status)
+    return JSONResponse({"time": draft.updated_at.strftime("%H:%M UTC")})
 
 
 @router.post("/drafts/discard", dependencies=[Depends(verify_csrf)])
@@ -1748,6 +1857,7 @@ def admin_page(request: Request, q: str = "", db: Session = Depends(get_db), use
     directory_waiting = db.scalar(select(func.count()).select_from(KnownInstance)
                                   .where(KnownInstance.pending.is_(True)))
     return render(request, "admin.html", user, users=users, blocks=blocks, q=q, directory_waiting=directory_waiting,
+                  ip_bans=services.ip_bans(db), my_address=_client_address(request),
                   deleted_subforums=services.deleted_subforums(db),
                   delivery_stats=delivery_stats, failed=failed, durations=services.DURATIONS)
 
@@ -1810,6 +1920,20 @@ async def save_admin_settings(request: Request, user: User = Depends(require_use
     flash(request, f"Saved {len(changes)} setting{'' if len(changes) == 1 else 's'} to config.toml: "
                    + ", ".join(changes) + ".")
     return redirect("/admin/settings")
+
+
+@router.post("/admin/ip-bans", dependencies=[Depends(verify_csrf)])
+def admin_ip_bans(request: Request, action: str = Form("ban"), network: str = Form(""), reason: str = Form(""),
+                  duration: str = Form(""), ban_id: int = Form(0), db: Session = Depends(get_db),
+                  user: User = Depends(require_user)):
+    if not user.is_admin:
+        raise HTTPException(403, "Admins only.")
+    if action == "unban":
+        services.unban_ip(db, user, ban_id)
+        flash(request, "Ban lifted.")
+    elif _try(request, services.ban_ip, db, user, network, reason, duration, _client_address(request)):
+        flash(request, f"Banned {network.strip()}.")
+    return redirect("/admin#ip-bans")
 
 
 @router.post("/admin/users/{user_id}", dependencies=[Depends(verify_csrf)])

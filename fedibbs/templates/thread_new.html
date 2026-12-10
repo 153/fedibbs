@@ -38,7 +38,7 @@
       Notify me of replies to this thread</label>
     <div class="form-actions">
       <button class="btn">Post thread</button>
-      {{ draft_button() }}
+      {{ draft_button(draft_key, draft and not draft_loaded) }}
     </div>
   </form>
   {{ draft_discard_form(draft, draft_key, draft_next, csrf) }}

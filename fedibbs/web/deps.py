@@ -63,6 +63,30 @@ async def verify_csrf(request: Request) -> None:
     expected = request.session.get("csrf") or ""
     if not expected or not hmac.compare_digest(str(sent), expected):
         raise HTTPException(403, "Invalid or missing CSRF token. Reload the page and try again.")
+    check_address(request)
+
+
+def client_address(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def check_address(request: Request) -> None:
+    """Every form this site posts (signing up, logging in, posting) is refused from a banned address;
+    logging out still works. Also keeps a logged-in user's last address."""
+    if request.url.path == "/logout":
+        return
+    from ..db import SessionLocal
+    from ..services import ip_ban_for, note_address
+    address = client_address(request)
+    with SessionLocal() as db:
+        ban = ip_ban_for(db, address)
+        if ban is not None:
+            raise HTTPException(403, "Your network address is banned from posting here."
+                                + (f" Reason: {ban.reason}" if ban.reason else ""))
+        uid = request.session.get("uid")
+        user = db.get(User, uid) if uid else None
+        if user is not None:
+            note_address(db, user, address)
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:
@@ -172,6 +196,7 @@ def show_nsfw(request: Request, user: User | None) -> bool:
 
 
 THEME_COOKIE = "theme"
+ACCENT_COOKIE = "accent"
 
 
 def chosen_theme(request: Request, user: User | None) -> str | None:
@@ -179,6 +204,13 @@ def chosen_theme(request: Request, user: User | None) -> str | None:
     if user is not None:
         return themes.valid(user.theme)
     return themes.valid(request.cookies.get(THEME_COOKIE))
+
+
+def accent_for(request: Request, user: User | None) -> str | None:
+    """The reader's own accent colour (six hex digits), or None for the theme's."""
+    if user is not None:
+        return themes.valid_accent(user.accent)
+    return themes.valid_accent(request.cookies.get(ACCENT_COOKIE))
 
 
 def theme_for(request: Request, user: User | None) -> str:
@@ -209,6 +241,8 @@ def render(request: Request, name: str, user: User | None, status_code: int = 20
         themes=themes.THEMES,
         theme_names={key: name for key, name, _ in themes.THEMES},
         dark_themes=themes.DARK,
+        accent=accent_for(request, user),
+        accent_presets=themes.ACCENT_PRESETS,
     )
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
 
@@ -245,6 +279,9 @@ def _youtube(html_text: str | None) -> str | None:
     return youtube_embed_url(html_text)
 
 
+_IMG_TAG_RE = re.compile(r"<img (?![^>]*\bloading=)")
+
+
 def _local_links(html_text: str | None, object_links: str | None = None):
     """Sanitized content, with links to threads and replies we hold pointed at our copy.
     `object_links` is the item's stored FEP-e232 map, if it has one."""
@@ -252,6 +289,9 @@ def _local_links(html_text: str | None, object_links: str | None = None):
     from ..db import SessionLocal
     from ..objectlinks import localize, parse_aliases
     html_text = html_text or ""
+    if "<img " in html_text:
+        # Pictures in posts load only as they're scrolled near.
+        html_text = _IMG_TAG_RE.sub('<img loading="lazy" decoding="async" ', html_text)
     if 'href="http' not in html_text:
         return Markup(html_text)
     with SessionLocal() as db:
@@ -287,4 +327,11 @@ def _format_size(n: int) -> str:
     return format_size(n)
 
 
-templates.env.globals.update(upload_hint=_upload_hint, is_inline_image=_is_inline_image, format_size=_format_size)
+from ..smilies import SMILIES as _SMILIES  # noqa: E402
+
+def _duration_text(seconds: int) -> str:
+    from ..services import _duration_text as text
+    return text(int(seconds or 0))
+
+
+templates.env.globals.update(duration_text=_duration_text, smilie_list=_SMILIES, upload_hint=_upload_hint, is_inline_image=_is_inline_image, format_size=_format_size)

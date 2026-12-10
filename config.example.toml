@@ -53,6 +53,9 @@ blocked_words = []            # posts containing one of these are refused, e.g. 
 held_words = []               # posts containing one of these wait for a moderator's approval
 new_account_held_posts = 0    # hold each new account's first N posts for approval; 0 = off
 post_interval_seconds = 0     # how long someone must wait between posts; 0 = no limit
+new_member_posts = 5          # until this many of their posts are approved, someone counts as a new member
+new_member_max_links = 2      # a new member's post with more links waits for approval; 0 = no limit
+new_member_burst = 5          # a new member's posts beyond this many in 10 minutes wait for approval; 0 = no limit
 
 # Set true when running behind a reverse proxy (Caddy, nginx) that sends X-Forwarded-* headers.
 proxy_headers = false

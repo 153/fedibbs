@@ -55,7 +55,7 @@
     {{ editor(body, fmt, rows=6, required=True, placeholder="Write a private message", id="message-body") }}
     <div class="form-actions">
       <button class="btn">Send</button>
-      {% if draft_key %}{{ draft_button() }}{% endif %}
+      {% if draft_key %}{{ draft_button(draft_key, draft and not draft_loaded) }}{% endif %}
     </div>
   </form>
   {% if draft_key %}{{ draft_discard_form(draft, draft_key, draft_next, csrf) }}{% endif %}

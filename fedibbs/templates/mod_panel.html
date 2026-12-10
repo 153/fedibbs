@@ -20,6 +20,21 @@
     </form>
   </div>
 
+  {% if sf.local %}
+  <div class="card" id="slow-mode">
+    <h2>Slow mode</h2>
+    <p class="meta">For when a crowd turns up: each person can post here only once in the time you choose.
+      Moderators aren't limited. People on other servers who post again too soon have their posts held for you to check.</p>
+    <form method="post" action="{{ sf_path(sf) }}/mod/slow-mode" class="row-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <select name="seconds" aria-label="One post per person every">
+        {% for secs, label in slow_choices.items() %}<option value="{{ secs }}"{% if secs == sf.slow_mode_seconds %} selected{% endif %}>{{ label if not secs else 'One post every ' ~ label }}</option>{% endfor %}
+      </select>
+      <button class="btn">Save</button>
+    </form>
+  </div>
+  {% endif %}
+
   <div class="card">
     <h2>Bans</h2>
     <form method="post" action="{{ sf_path(sf) }}/mod/ban" class="row-form">

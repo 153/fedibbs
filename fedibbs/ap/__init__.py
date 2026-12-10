@@ -12,6 +12,8 @@ CONTEXT = [
         "stickied": "lemmy:stickied",
         "postingRestrictedToMods": "lemmy:postingRestrictedToMods",
         "featured": {"@id": "http://joinmastodon.org/ns#featured", "@type": "@id"},
+        "toot": "http://joinmastodon.org/ns#",
+        "Emoji": "toot:Emoji",
         # fedibbs extensions. `signature`: HTML a user wants shown under their posts.
         "fedibbs": "https://github.com/153/fedibbs/ns#",
         "signature": "fedibbs:signature",

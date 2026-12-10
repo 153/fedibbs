@@ -21,7 +21,9 @@
       <tbody>
       {% for u in users %}
         <tr>
-          <td>{{ author_link(u) }}</td>
+          <td>{{ author_link(u) }}
+            {%- if u.local and u.last_ip %}<br><span class="meta" title="Signed up from {{ u.registration_ip or 'unknown' }}">{{ u.last_ip }}</span>{% endif %}
+            {%- if u.deleted_at %} <span class="tag muted">Deleted</span>{% endif %}</td>
           <td>
             {% if u.is_admin and u.local %}<span class="tag">Admin</span>{% endif %}
             {% if u.is_suspended %}<span class="tag danger" title="{{ 'until ' ~ u.suspended_until.strftime('%Y-%m-%d %H:%M') ~ ' UTC' if u.suspended_until else 'until lifted' }}">Suspended</span>{% endif %}
@@ -105,6 +107,31 @@
     <p class="meta">Servers and forums on the <a href="/discover">discover page</a>: add, feature or hide them.</p>
     {% if directory_waiting %}<p><a href="/admin/discover#waiting"><strong>{{ directory_waiting }} server{{ '' if directory_waiting == 1 else 's' }} waiting for approval</strong></a></p>{% endif %}
     <a class="btn small secondary" href="/admin/discover">Manage the directory</a>
+  </div>
+  <div class="box" id="ip-bans">
+    <h3>Banned addresses</h3>
+    <p class="meta">People at these network addresses can still read, but can't sign up, log in or post.
+      Your address is {{ my_address }}.</p>
+    <form method="post" action="/admin/ip-bans">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input name="network" placeholder="203.0.113.7 or 203.0.113.0/24" required>
+      <input name="reason" placeholder="Reason">
+      <select name="duration" aria-label="How long">{% for key, (label, _) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      <button class="btn small danger">Ban</button>
+    </form>
+    <ul class="plain">
+    {% for b in ip_bans %}
+      <li>{{ b.network }}{% if not b.active %} <span class="tag muted">Ended</span>{% elif b.expires_at %} <span class="meta">until {{ b.expires_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>{% endif %}
+        {%- if b.reason %} <span class="meta">({{ b.reason }})</span>{% endif %}
+        <form class="inline" method="post" action="/admin/ip-bans">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="action" value="unban">
+          <input type="hidden" name="ban_id" value="{{ b.id }}">
+          <button class="link">lift</button>
+        </form>
+      </li>
+    {% else %}<li class="empty">None.</li>{% endfor %}
+    </ul>
   </div>
   <div class="box">
     <h3>Limited servers</h3>

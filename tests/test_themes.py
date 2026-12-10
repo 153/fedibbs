@@ -66,3 +66,51 @@ def test_site_default_theme(make_client, monkeypatch):
         assert "must be one of" in str(e)
     else:
         raise AssertionError("an unknown theme was accepted")
+
+
+ACCENT_RE = re.compile(r'href="/accent/([0-9a-f]{6})\.css"')
+
+
+def accent_of(client, path="/"):
+    m = ACCENT_RE.search(client.get(path).text)
+    return m and m.group(1)
+
+
+def test_accent_colour(make_client):
+    from fedibbs import themes
+    c = make_client()
+    tok = csrf_of(c.get("/").text)
+    assert accent_of(c) is None
+    c.post("/theme", data={"accent": "#D23F8F", "csrf": tok})
+    assert accent_of(c) == "d23f8f"
+    c.post("/theme", data={"theme": "dark", "csrf": tok})            # changing the theme keeps the accent
+    assert accent_of(c) == "d23f8f" and theme_of(c) == "dark"
+    assert c.post("/theme", data={"accent": "red", "csrf": tok}).status_code == 400
+    c.post("/theme", data={"accent_reset": "1", "accent": "#123456", "csrf": tok})
+    assert accent_of(c) is None
+
+    # Logged in: saved on the account, from the footer or from settings (presets and any colour).
+    tok = register(c, "accent_user")
+    c.post("/theme", data={"accent": "2f9a4a", "csrf": tok})
+    assert accent_of(c) == "2f9a4a"
+    c.post("/theme", data={"accent": "", "csrf": tok}, headers={"X-Requested-With": "fetch"})   # empty: kept
+    assert accent_of(c) == "2f9a4a"
+    c.post("/theme", data={"accent_reset": "1", "csrf": tok}, headers={"X-Requested-With": "fetch"})
+    assert accent_of(c) is None
+    c.post("/theme", data={"accent": "2f9a4a", "csrf": tok})
+    assert re.search(r'name="accent" value="2f9a4a" checked', c.get("/settings").text)
+    c.post("/settings/display", data={"accent": "custom", "accent_custom": "#ffd400", "csrf": tok})
+    assert accent_of(c) == "ffd400"
+    assert re.search(r'name="accent" value="custom" checked', c.get("/settings").text)
+    c.post("/settings/display", data={"accent": "", "accent_custom": "#ffd400", "csrf": tok})
+    assert accent_of(c) is None
+
+    # The stylesheet keeps links readable: yellow is darkened on light themes, kept on dark ones.
+    css = c.get("/accent/ffd400.css")
+    assert css.status_code == 200 and css.headers["content-type"].startswith("text/css")
+    light = re.search(r"\[data-theme=light\][^{]*\{\s*--accent: (#[0-9a-f]{6})", css.text).group(1)
+    dark = re.search(r"\[data-theme=dark\][^{]*\{\s*--accent: (#[0-9a-f]{6})", css.text).group(1)
+    assert themes.contrast(light, "#ffffff") >= 4.5 and themes.contrast(dark, "#1d2027") >= 4.5
+    assert dark == "#ffd400" and light != "#ffd400"
+    assert c.get("/accent/FFD400.css").status_code == 404
+    assert c.get("/accent/nope.css").status_code == 404

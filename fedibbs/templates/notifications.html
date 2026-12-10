@@ -12,7 +12,7 @@
   {% endif %}
 </div>
 {% if items %}
-<ul class="notifications">
+<ul class="notifications" data-page-items="notifications">
   {% for n in items %}
   {% set item = n.post or n.thread %}
   <li class="notification{% if not n.read %} unread{% endif %}">

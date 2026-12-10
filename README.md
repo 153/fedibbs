@@ -25,6 +25,13 @@ fedibbs users can also follow and post in communities hosted on those servers.
   has forgotten theirs (Admin › Users › Reset link, or `python -m fedibbs reset-link <username>`)
   and send it to them. A link works once, for 72 hours; making a new one cancels the old one. Only a
   hash of it is stored. Changing a password either way logs the account out on every other device.
+- Deleting your account (Settings › Delete your account, confirmed with your password and your
+  username): your profile, picture, signature, password, drafts, bookmarks, follows and notifications
+  go, you're logged out everywhere, and other servers get a `Delete` of the account. You choose
+  whether your threads, replies and private messages go too or stay under your name; the `Delete`
+  says which with `removeData` (Lemmy honours it; Mastodon removes posts either way). The name stays
+  taken. The only admin can't delete their account until someone else is an admin. When an account
+  on another server is deleted with `removeData: false`, its posts stay here too.
 - Wrong passwords are limited: 5 tries per account and 20 in all per IP address, per 15 minutes
   (counted in memory, so a restart clears them)
 - Subforums, paginated threads, replies with quoting of the parent post, edit and delete
@@ -47,6 +54,21 @@ fedibbs users can also follow and post in communities hosted on those servers.
   choices, and an optional closing time. Results show after you vote (or with "Show results"); you can
   change or remove your vote on this server's polls until they close.
 - Bare web addresses in posts become links.
+- Writing: a toolbar over every text box (bold, italic, underline in BBCode, strikethrough, link,
+  image, quote, code, spoiler, list; Ctrl+B, Ctrl+I and Ctrl+K) that writes Markdown or BBCode to
+  suit the chosen format, and a chooser of smilies and Unicode emoji. Typing `:)`, `:D`, `;)`, `:P`,
+  `:(`, `<3`, `:lol:`, `:roll:` and the like shows a smilie (not in code or links). Other servers get
+  them as Mastodon-style custom emoji (`:grin:` plus an `Emoji` tag), so Mastodon and Misskey show the
+  pictures and others show the text.
+- Typing `@` and a few letters suggests people to mention: those in the thread first, then this
+  server's users, then people elsewhere it knows. Arrows and Enter or Tab pick one.
+- Drafts save themselves every few seconds once what you've written is over 50 characters (they
+  won't overwrite an older draft you haven't loaded).
+- Long lists (a subforum's threads, Unread, profiles, search, notifications, bookmarks) load the
+  next page as you scroll to the end, or with **Load more**; untick "automatically" to load only on
+  request. The page links and address keep up, so reloading keeps your place. Threads themselves are
+  read a page at a time, unless you turn on scrolling through them in Settings. Pictures in posts and
+  avatars load only as they come near the screen. Without scripts the page links work as before.
 - Attachments: a thread or reply can have several files (4 by default, `max_attachments`). Pick them
   with the file button, paste images into the text box, or drop files onto it; each chosen file can be
   taken off before posting, and editing removes or adds files one at a time. Images show as a grid.
@@ -81,6 +103,10 @@ fedibbs users can also follow and post in communities hosted on those servers.
   in the header switches between light and dark; the footer lists them all, and Settings shows a
   preview of each. Saved on the account, or in a cookie for visitors. `default_theme` sets what
   visitors see first. A theme is one block of colour variables in `static/style.css`, listed in `themes.py`.
+- Accent colour: readers can swap their theme's accent (links, buttons, highlights) for one of eight
+  presets or any colour, in Settings or from the footer. The server serves it as a small stylesheet
+  (`/accent/<hex>.css`) that keeps the hue but lightens or darkens it per theme so links keep at least
+  4.5:1 contrast (7:1 on High contrast).
 - Discover page (`/discover`, linked from the front page): forums on other servers, fedibbs servers
   first, then Lemmy, PieFed, Mbin and others. Servers are found in what already federates here (the
   domains of remote users and subforums), in the lists other fedibbs servers share, or added by an
@@ -163,6 +189,14 @@ fedibbs users can also follow and post in communities hosted on those servers.
     other servers, either blocking them (federation stops in both directions) or holding their new
     posts for approval (federation carries on; an approved post from a server held in one of our
     subforums is then announced to its followers); grant admin, inspect and retry failed deliveries
+  - **Slow mode** (a subforum's moderation page), for when a crowd turns up: each person can post
+    there only once every 30 seconds to an hour. Moderators aren't limited; people on other servers
+    who post again too soon have their posts held for approval. A notice says it's on.
+  - **Banned addresses** (Admin page): an IP address or range (up to /16, or /48 for IPv6), until
+    lifted or for a set time. People there can still read, but can't sign up, log in or post. The
+    users table shows each local account's last address (hover for the one it signed up from). An
+    admin can't ban their own address. Behind a reverse proxy, set `proxy_headers` so the real
+    addresses are seen.
   - Public moderation log at `/modlog`
   - Private moderator notes about any user, local or remote ("warned about spam on 3 May"), on their
     profile. Only admins and moderators see them, and the reports queue shows how many each reported
@@ -180,6 +214,9 @@ fedibbs users can also follow and post in communities hosted on those servers.
       to the queue instead.
     - **A new account's first posts**: the first N posts of each new local account are held.
     - **Seconds between posts**: a flood limit.
+    - **New members** (until `new_member_posts` of their posts, 5 by default, are published): a post with more than
+      `new_member_max_links` links (2) is held, and so is one that's more than their
+      `new_member_burst`th (5) in ten minutes. The report says why. `0` turns each off.
 
     Blocked words apply to private messages too (held words don't, as messages have no queue).
     Authors are notified when a moderator approves or rejects their held post.
@@ -361,6 +398,12 @@ fedibbs/
 
 Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
 
+The smilies in `fedibbs/static/smilies/` were drawn for fedibbs by `fedibbs/smilies.py`
+(`python -m fedibbs make-smilies` redraws them), so they're public domain too. phpBB's smilies
+weren't used: they're under the GPL, which crediting alone doesn't satisfy and which would conflict
+with the Unlicense. The emoji chooser inserts Unicode characters, which each reader's own system
+draws.
+
 ## Known limitations / next steps
 
 - Subforums are moderated only by local users. Remote moderators are not supported yet.
@@ -384,7 +427,10 @@ Public domain, under [the Unlicense](LICENSE). Do whatever you want with it.
   conversations with people on this server.
 - Signatures are published as a `signature` property (HTML, namespace `https://github.com/153/fedibbs/ns#`)
   on the user's actor, so other fedibbs servers show them. Lemmy, Mastodon and others ignore it.
-- No account deletion or migration (`Move`) yet.
+- No account migration (`Move`) yet. A deleted account's attachments in posts it keeps stay, and
+  servers that were offline when it was deleted aren't told again.
+- Banned addresses only cover what this server sees; anyone can change address, so they're a speed
+  bump, not a wall.
 - Threads can be moved, but not merged or split. Lemmy and other servers don't support either, so
   a merged or split thread would look different here than everywhere else.
 - Lemmy and others will see a moved thread as deleted from one community and announced by another;

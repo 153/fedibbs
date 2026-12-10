@@ -185,6 +185,15 @@ OPTIONS: list[Option] = [
     Option("post_interval_seconds", "post_interval_seconds", "int", 0, "Seconds between posts",
            "How long someone must wait after posting before they can post again. 0 turns it off. "
            "Moderators are exempt.", group="Moderation", live=True, low=0, high=3600),
+    Option("new_member_posts", "new_member_posts", "int", 5, "Posts before someone stops being a new member",
+           "Until this many of their posts are approved, the two limits below apply to someone with an "
+           "account here. 0 turns both off.", group="Moderation", live=True, low=0, high=100),
+    Option("new_member_max_links", "new_member_max_links", "int", 2, "Links allowed in a new member's post",
+           "A new member's post with more links than this waits for a moderator's approval. "
+           "0 turns it off.", group="Moderation", live=True, low=0, high=100),
+    Option("new_member_burst", "new_member_burst", "int", 5, "Posts a new member can make in 10 minutes",
+           "Posts beyond this wait for a moderator's approval. 0 turns it off.",
+           group="Moderation", live=True, low=0, high=100),
     # -- page sizes --
     Option("threads_per_page", "threads_per_page", "int", 10, "Threads per page", "In a subforum.",
            group="Page sizes", live=True, low=1, high=200),

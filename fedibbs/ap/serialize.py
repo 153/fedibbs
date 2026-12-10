@@ -101,6 +101,16 @@ def _add_mentions(obj: dict, html: str) -> None:
     obj["cc"] = list(dict.fromkeys([*obj["cc"], *(h for h in hrefs if not urls.is_local(h))]))
 
 
+def add_custom_emoji(obj: dict) -> None:
+    """Smilies go out as Mastodon-style custom emoji: :name: in the text, and an Emoji tag each."""
+    from ..smilies import as_custom_emoji
+    if "smilie" not in (obj.get("content") or ""):
+        return
+    obj["content"], tags = as_custom_emoji(obj["content"])
+    if tags:
+        obj["tag"] = [*obj.get("tag", []), *tags]
+
+
 def _add_object_links(obj: dict, item: Thread | Post) -> None:
     """FEP-e232 tags for links to threads and replies we hold (by their canonical ids)."""
     db = object_session(item)
@@ -184,6 +194,7 @@ def thread_object(thread: Thread) -> dict:
         _add_poll(obj, thread)
     _add_mentions(obj, thread.content_html)
     _add_object_links(obj, thread)
+    add_custom_emoji(obj)
     _add_attachment(obj, thread)
     if thread.source is not None and (thread.source_format or "markdown") == "markdown":
         obj["source"] = {"content": thread.source, "mediaType": "text/markdown"}
@@ -218,6 +229,7 @@ def post_object(post: Post) -> dict:
     }
     _add_mentions(obj, post.content_html)
     _add_object_links(obj, post)
+    add_custom_emoji(obj)
     _add_attachment(obj, post)
     if post.source is not None and (post.source_format or "markdown") == "markdown":
         obj["source"] = {"content": post.source, "mediaType": "text/markdown"}

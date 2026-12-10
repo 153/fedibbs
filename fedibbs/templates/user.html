@@ -9,7 +9,8 @@
   <h1>{{ profile.name }}</h1>
   <div class="meta">@{{ profile.handle }}
     {% if profile.is_admin and profile.local %}<span class="tag">Admin</span>{% endif %}
-    {% if profile.is_suspended %}<span class="tag danger">Suspended</span>{% endif %}
+    {% if profile.deleted_at %}<span class="tag muted">Deleted account</span>
+    {% elif profile.is_suspended %}<span class="tag danger">Suspended</span>{% endif %}
     {% if profile.is_silenced %}<span class="tag muted">Silenced</span>{% endif %}
     {% if profile.joined_at %}· joined <time title="{{ profile.joined_at|iso }}">{{ profile.joined_at|day }}</time>{% endif %}
     · {{ total }} post{{ '' if total == 1 else 's' }} ({{ thread_count }} thread{{ '' if thread_count == 1 else 's' }})
@@ -63,7 +64,7 @@
 <h2 id="posts">Recent posts</h2>
 {% if items %}
 {{ pager(page, pages, user_path(profile), "#posts") }}
-<ul class="activity">
+<ul class="activity" data-page-items="activity">
   {% for item in items %}
   {% set is_thread = item.__tablename__ == 'threads' %}
   {% set t = item if is_thread else item.thread %}

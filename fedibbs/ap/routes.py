@@ -53,6 +53,8 @@ def webfinger(resource: str = ""):
         target = user or sf
         if target is None:
             raise HTTPException(404)
+        if user is not None and user.deleted_at is not None:
+            raise HTTPException(410)
         links = [
             {"rel": "http://webfinger.net/rel/profile-page", "type": "text/html", "href": target.ap_id},
             {"rel": "self", "type": AP_CONTENT_TYPE, "href": target.ap_id},
@@ -126,6 +128,16 @@ def get_instance_actor():
     return APResponse(serialize.instance_actor(pub))
 
 
+@router.get("/emojis/{name}")
+def get_emoji(name: str):
+    """A smilie as a custom emoji, for servers that look one up by its id."""
+    from ..smilies import BY_NAME, emoji_object
+    s = BY_NAME.get(name)
+    if s is None:
+        raise HTTPException(404)
+    return APResponse(serialize.with_context(emoji_object(s)))
+
+
 # ---- JSON views used by content negotiation in the web routes ------------------------------
 
 
@@ -133,6 +145,8 @@ def user_json(db: Session, name: str) -> Response:
     user = db.scalar(select(User).where(User.local.is_(True), User.username == name))
     if user is None:
         raise HTTPException(404)
+    if user.deleted_at is not None:
+        return APResponse(serialize.tombstone(user.ap_id, "Person"), status_code=410)
     return APResponse(serialize.user_actor(user))
 
 
@@ -209,6 +223,8 @@ def user_outbox(name: str):
         user = db.scalar(select(User).where(User.local.is_(True), User.username == name))
         if user is None:
             raise HTTPException(404)
+        if user.deleted_at is not None:
+            raise HTTPException(410)
         return APResponse(serialize.ordered_collection(f"{user.ap_id}/outbox", []))
 
 
