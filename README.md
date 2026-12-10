@@ -28,6 +28,15 @@ fedibbs users can also follow and post in communities hosted on those servers.
 - Wrong passwords are limited: 5 tries per account and 20 in all per IP address, per 15 minutes
   (counted in memory, so a restart clears them)
 - Subforums, paginated threads, replies with quoting of the parent post, edit and delete
+- Deleting subforums (admins only, from the subforum's moderation page): a deleted subforum and all
+  its threads disappear for everyone but admins (pages answer 410 Gone, and it leaves the front page,
+  search, recent activity, Unread, profiles, feeds and `/api/directory`); it takes no new threads,
+  replies or follows, here or from other servers; and its followers are sent a `Delete` of the Group,
+  as Lemmy does. Admins can restore it (an `Undo` of that `Delete` goes out) from its page or the
+  Admin page. Ticking **Delete permanently** (and typing the subforum's name) also erases its
+  threads, replies, attachments, followers, moderators, bans and reports for good; that can't be
+  undone. Either way the name stays taken, because other servers have cached it as that Group's id.
+  Deletions and restores are in the moderation log.
 - Categories: admins group this server's subforums under headings on the front page and set their
   order (Admin › Categories). Subforums without a category come last, under "Other". Categories
   stay on this server; other servers don't see them.

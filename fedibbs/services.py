@@ -116,6 +116,8 @@ def _check_not_silenced(user: User) -> None:
 
 
 def check_can_post_thread(db: Session, user: User, sf: Subforum) -> None:
+    if sf.deleted:
+        raise ServiceError("This subforum was deleted.", 410)
     if user.is_suspended:
         raise ServiceError("Your account is suspended.", 403)
     _check_not_silenced(user)
@@ -131,6 +133,8 @@ def check_can_reply(db: Session, user: User, thread: Thread) -> None:
     _check_not_silenced(user)
     if thread.deleted:
         raise ServiceError("This thread was deleted.", 404)
+    if thread.subforum.deleted:
+        raise ServiceError("This subforum was deleted.", 410)
     if is_banned(db, user, thread.subforum):
         raise ServiceError("You are banned from this subforum.", 403)
     if thread.locked and not is_moderator(db, user, thread.subforum):
@@ -625,6 +629,11 @@ def delete_post(db: Session, actor: User, post: Post, reason: str = "") -> None:
 READ_HORIZON = timedelta(days=30)
 
 
+def in_live_subforum():
+    """A condition leaving out threads in deleted subforums."""
+    return Thread.subforum_id.not_in(select(Subforum.id).where(Subforum.deleted.is_(True)))
+
+
 def not_nsfw():
     """A condition leaving out NSFW threads (marked so themselves, or in a subforum marked NSFW)."""
     return and_(Thread.nsfw.is_(False),
@@ -678,6 +687,7 @@ def unread_threads(db: Session, user: User, offset: int, limit: int) -> tuple[li
     followed = select(Subscription.subforum_id).where(Subscription.user_id == user.id)
     q = _with_unread(select(Thread).join(Subforum, Subforum.id == Thread.subforum_id), user) \
         .where(or_(Subforum.local.is_(True), Thread.subforum_id.in_(followed)), Thread.author_id.not_in(ignored_by(user)))
+    q = q.where(Subforum.deleted.is_(False))
     if not user.show_nsfw:
         q = q.where(Subforum.nsfw.is_(False), Thread.nsfw.is_(False))
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
@@ -1075,6 +1085,81 @@ def set_pinned(db: Session, actor: User, thread: Thread, pin: bool) -> None:
     db.commit()
 
 
+# ---- deleting subforums (admins) ----------------------------------------------------------
+
+
+def _group_delete(sf: Subforum, actor: User, reason: str | None) -> dict:
+    extra = {"summary": reason} if reason else {}
+    return outbound._activity("Delete", actor.ap_id, sf.ap_id, sf, **extra)
+
+
+def delete_subforum(db: Session, actor: User, sf: Subforum, reason: str = "", permanent: bool = False,
+                    confirm_name: str = "") -> None:
+    """Delete a local subforum. By default it's hidden with all its threads and can be restored;
+    `permanent` also erases its threads, replies, attachments, followers and moderators for good
+    (`confirm_name` must be its name). Either way its name stays taken."""
+    require_admin(actor)
+    if not sf.local:
+        raise ServiceError("Only this server's own subforums can be deleted here.", 400)
+    if permanent and confirm_name.strip().lstrip("!").lower() != sf.name:
+        raise ServiceError(f"To delete it permanently, type its name ({sf.name}) to confirm.")
+    reason = " ".join((reason or "").split())[:500]
+    if not sf.deleted:
+        # Its followers' servers drop their copy; sent before closing it, while it still has followers.
+        outbound.announce(db, sf, _group_delete(sf, actor, reason or None))
+        sf.deleted = True
+        modlog(db, "delete_subforum", sf.ap_id, actor, sf, reason)
+        db.commit()
+    if permanent and not sf.purged:
+        _purge_subforum(db, sf)
+        modlog(db, "purge_subforum", sf.ap_id, actor, sf, reason)
+        db.commit()
+
+
+def _purge_subforum(db: Session, sf: Subforum) -> None:
+    from sqlalchemy import text
+    from .models import Attachment, Draft, Upload
+    from .search import TABLE
+    thread_ids = list(db.scalars(select(Thread.id).where(Thread.subforum_id == sf.id)))
+    if thread_ids:
+        post_ids = select(Post.id).where(Post.thread_id.in_(thread_ids))
+        upload_ids = list(db.scalars(select(Attachment.upload_id).where(
+            Attachment.upload_id.is_not(None),
+            or_(Attachment.thread_id.in_(thread_ids), Attachment.post_id.in_(post_ids)))))
+        # Bulk deletes skip the search index's ORM hooks, so clear it directly; replies,
+        # attachments, polls, likes, edit history and the rest go with their threads (ON DELETE CASCADE).
+        for start in range(0, len(thread_ids), 500):
+            chunk = thread_ids[start:start + 500]
+            db.execute(text(f"DELETE FROM {TABLE} WHERE thread_id IN ({','.join(map(str, chunk))})"))
+        db.execute(delete(Thread).where(Thread.id.in_(thread_ids)))
+        if upload_ids:
+            still_used = set(db.scalars(select(Attachment.upload_id).where(Attachment.upload_id.in_(upload_ids))))
+            db.execute(delete(Upload).where(Upload.id.in_(set(upload_ids) - still_used)))
+    for model in (Subscription, SubforumModerator, SubforumBan, SubforumRead, Report):
+        db.execute(delete(model).where(model.subforum_id == sf.id))
+    db.execute(delete(Draft).where(Draft.key == f"thread:{sf.id}"))
+    sf.purged, sf.description, sf.category_id = True, "", None
+
+
+def restore_subforum(db: Session, actor: User, sf: Subforum) -> None:
+    require_admin(actor)
+    if not sf.local or not sf.deleted:
+        return
+    if sf.purged:
+        raise ServiceError("This subforum was deleted permanently and can't be restored.", 410)
+    sf.deleted = False
+    modlog(db, "restore_subforum", sf.ap_id, actor, sf)
+    db.commit()
+    inner = {k: v for k, v in _group_delete(sf, actor, None).items() if k != "@context"}
+    outbound.announce(db, sf, outbound._activity("Undo", actor.ap_id, inner, sf))
+    db.commit()
+
+
+def deleted_subforums(db: Session) -> list[Subforum]:
+    return list(db.scalars(select(Subforum).where(Subforum.local.is_(True), Subforum.deleted.is_(True))
+                           .order_by(Subforum.name)))
+
+
 def nsfw_choice(user: User | None, thread: Thread) -> tuple[bool | None, str | None]:
     """What `user` may do about `thread`'s NSFW mark: (True = mark it, False = remove it, None =
     nothing), and if they can't remove it, why (to show instead of the button)."""
@@ -1119,7 +1204,7 @@ def move_targets(db: Session, user: User | None, sf: Subforum) -> list[Subforum]
     """Local subforums a moderator of `sf` can move its threads to (ones they also moderate)."""
     if user is None or not sf.local or not is_moderator(db, user, sf):
         return []
-    q = select(Subforum).where(Subforum.local.is_(True), Subforum.id != sf.id)
+    q = select(Subforum).where(Subforum.local.is_(True), Subforum.deleted.is_(False), Subforum.id != sf.id)
     if not (user.is_admin and user.local):
         q = q.where(Subforum.id.in_(select(SubforumModerator.subforum_id).where(SubforumModerator.user_id == user.id)))
     return db.scalars(q.order_by(Subforum.name)).all()
@@ -1230,6 +1315,8 @@ def remove_moderator(db: Session, actor: User, sf: Subforum, target: User) -> No
 
 
 def subscribe(db: Session, user: User, sf: Subforum) -> Subscription:
+    if sf.deleted:
+        raise ServiceError("This subforum was deleted.", 410)
     if is_banned(db, user, sf):
         raise ServiceError("You are banned from this subforum.", 403)
     sub = db.scalar(select(Subscription).where(Subscription.subforum_id == sf.id, Subscription.user_id == user.id))
@@ -1618,7 +1705,7 @@ def user_activity(db: Session, user: User, offset: int, limit: int,
     Returns (one page of items, total count)."""
     from sqlalchemy import literal, union_all
 
-    extra = [not_nsfw()] if hide_nsfw else []
+    extra = [in_live_subforum(), *([not_nsfw()] if hide_nsfw else [])]
     threads = (select(literal("t").label("kind"), Thread.id.label("id"), Thread.created_at.label("at"))
                .where(Thread.author_id == user.id, Thread.deleted.is_(False), *extra))
     posts = (select(literal("p").label("kind"), Post.id.label("id"), Post.created_at.label("at"))
@@ -2161,7 +2248,7 @@ def move_subforum(db: Session, admin: User, sf: Subforum, direction: str) -> Non
 def front_page_groups(db: Session) -> list[tuple[Category | None, list[Subforum]]]:
     """This server's subforums grouped for the front page: each category in order (empty ones
     left out), then the uncategorized ones (category None)."""
-    local = db.scalars(select(Subforum).where(Subforum.local.is_(True))
+    local = db.scalars(select(Subforum).where(Subforum.local.is_(True), Subforum.deleted.is_(False))
                        .order_by(Subforum.position, Subforum.name)).all()
     by_cat: dict[int | None, list[Subforum]] = {}
     for sf in local:

@@ -244,6 +244,8 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
         target = sf or _target_group(db, obj, allow_fetch)
         if target is None:
             return None
+        if target.local and target.deleted:
+            raise InboxError("this subforum was deleted", 410)
         if sf is not None and _target_group(db, obj, False) not in (None, sf):
             raise InboxError("object addressed to a different subforum", 400)
         thread = db.scalar(select(Thread).where(Thread.ap_id == ap_id))
@@ -303,6 +305,8 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
     if parent is None:
         return None
     thread = parent if isinstance(parent, Thread) else parent.thread
+    if thread.subforum.local and thread.subforum.deleted:
+        raise InboxError("this subforum was deleted", 410)
     if sf is not None and thread.subforum_id != sf.id:
         raise InboxError("reply belongs to a different subforum", 400)
     post = db.scalar(select(Post).where(Post.ap_id == ap_id))
@@ -624,7 +628,7 @@ def _on_follow(db: Session, act: dict, actor: User | Subforum) -> None:
     sf = _local_subforum(db, id_of(act.get("object")))
     if sf is None or not isinstance(actor, User):
         return
-    if services.is_banned(db, actor, sf):
+    if sf.deleted or services.is_banned(db, actor, sf):
         outbound.reject_follow(db, sf, actor, act)
         return
     sub = db.scalar(select(Subscription).where(Subscription.subforum_id == sf.id, Subscription.user_id == actor.id))

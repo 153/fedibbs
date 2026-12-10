@@ -1,9 +1,26 @@
 {% extends "base.html" %}
-{% from "macros.html" import thread_row, author_link, pager %}
+{% from "macros.html" import thread_row, author_link, pager, delete_subforum_form %}
 {% block title %}{{ sf.title or sf.name }} · {{ settings.instance_name }}{% endblock %}
 {% block head %}<link rel="alternate" type="application/atom+xml" title="{{ sf.title or sf.name }}: new threads" href="{{ sf_path(sf) }}/feed.atom">{% endblock %}
 {% block content %}
 <div class="crumbs"><a href="/">Home</a> › {{ sf.title or sf.name }}</div>
+{% if sf.deleted %}
+<div class="card danger-zone">
+  {% if sf.purged %}
+  <p><strong>This subforum was deleted permanently.</strong> Only admins can see this page; its name stays taken.</p>
+  {% else %}
+  <p><strong>This subforum was deleted.</strong> Only admins can see it, and it takes no posts.</p>
+  <form class="inline" method="post" action="{{ sf_path(sf) }}/restore">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn small">Restore it</button>
+  </form>
+  <details>
+    <summary>Delete permanently…</summary>
+    {{ delete_subforum_form(sf, csrf, already_deleted=True) }}
+  </details>
+  {% endif %}
+</div>
+{% endif %}
 <div class="cols">
   <section class="primary">
     <div class="heading-row">
@@ -15,7 +32,7 @@
         <button class="link" title="Count every thread here as read">Mark all read</button>
       </form>
       {% endif %}
-      {% if user and not banned %}<a class="btn" href="{{ sf_path(sf) }}/new">New thread</a>{% endif %}
+      {% if user and not banned and not sf.deleted %}<a class="btn" href="{{ sf_path(sf) }}/new">New thread</a>{% endif %}
       </span>
     </div>
     {% if banned %}<div class="flash error">You are banned from this subforum.</div>{% endif %}

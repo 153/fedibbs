@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import author_link %}
+{% from "macros.html" import author_link, delete_subforum_form %}
 {% block title %}Moderate {{ sf.title }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <div class="crumbs"><a href="/">Home</a> › <a href="{{ sf_path(sf) }}">{{ sf.title }}</a> › Moderation</div>
@@ -54,6 +54,16 @@
     </table>
     {% else %}<p class="empty">No bans.</p>{% endif %}
   </div>
+
+  {% if user.is_admin and not sf.deleted %}
+  <div class="card danger-zone">
+    <h2>Delete this subforum</h2>
+    <p class="meta">Admins only. It disappears for everyone but admins, with all its threads, and stops taking posts;
+      servers that follow it are told it's gone. An admin can restore it later from the Admin page, unless it was
+      deleted permanently. Its name stays taken either way.</p>
+    {{ delete_subforum_form(sf, csrf) }}
+  </div>
+  {% endif %}
 </section>
 
 <aside class="secondary">

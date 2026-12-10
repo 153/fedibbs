@@ -146,6 +146,7 @@ def search(db: Session, q: str, *, subforum_id: int | None = None, author_id: in
     if author_id is not None:
         where.append("CASE WHEN s.kind = 't' THEN t.author_id ELSE p.author_id END = :author")
         params["author"] = author_id
+    where.append("t.subforum_id NOT IN (SELECT id FROM subforums WHERE deleted = 1)")
     if hide_nsfw:
         where.append("t.nsfw = 0 AND t.subforum_id NOT IN (SELECT id FROM subforums WHERE nsfw = 1)")
     if ignoring is not None:

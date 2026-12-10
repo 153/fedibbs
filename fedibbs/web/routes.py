@@ -158,7 +158,8 @@ def index(request: Request, db: Session = Depends(get_db), user: User | None = D
     # Only this server's own subforums; followed remote subforums have their own pages.
     recent = db.scalars(
         select(Thread).join(Subforum, Subforum.id == Thread.subforum_id)
-        .where(Thread.deleted.is_(False), Subforum.local.is_(True), Thread.author_id.not_in(services.ignored_by(user)),
+        .where(Thread.deleted.is_(False), Subforum.local.is_(True), Subforum.deleted.is_(False),
+               Thread.author_id.not_in(services.ignored_by(user)),
                *([] if show_nsfw(request, user) else [Subforum.nsfw.is_(False), Thread.nsfw.is_(False)]))
         .order_by(Thread.last_activity_at.desc()).limit(15)
     ).all()
@@ -215,6 +216,7 @@ def search(request: Request, q: str = "", f: str = "", by: str = "", sort: str =
             if page == 1 and sf_filter is None and author is None:
                 like = f"%{q}%"
                 results_sf = db.scalars(select(Subforum).where(or_(Subforum.name.like(like), Subforum.title.like(like)),
+                                                               Subforum.deleted.is_(False),
                                                                *([] if show_nsfw(request, user) else [Subforum.nsfw.is_(False)]))
                                         .limit(20)).all()
             page = max(1, page)
@@ -387,6 +389,8 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
     if wants_activitypub(request.headers.get("accept")) and "@" not in handle:
         return ap_views.subforum_json(db, handle.lower())
     sf = get_subforum_or_404(db, handle)
+    if sf.deleted and not _is_admin(user):
+        raise HTTPException(410, "This subforum was deleted.")
     is_mod = services.is_moderator(db, user, sf)
     if sf.nsfw and not show_nsfw(request, user) and not is_mod:
         return render(request, "nsfw_gate.html", user, sf=sf)
@@ -429,6 +433,10 @@ def _feed_response(request: Request, body: bytes) -> Response:
     return Response(body, media_type="application/atom+xml; charset=utf-8", headers=headers)
 
 
+def _is_admin(user: User | None) -> bool:
+    return user is not None and user.local and user.is_admin and not user.is_suspended
+
+
 def _nsfw_feed_check(request: Request, db: Session, nsfw: bool) -> bool:
     """Whether NSFW content may go in this feed. NSFW subforums' and threads' feeds only go to
     browsers logged in (or opted in) to see NSFW content; feed readers don't send the login cookie,
@@ -443,6 +451,8 @@ def _nsfw_feed_check(request: Request, db: Session, nsfw: bool) -> bool:
 def subforum_feed(request: Request, handle: str, db: Session = Depends(get_db)):
     from .. import feeds
     sf = get_subforum_or_404(db, handle)
+    if sf.deleted:
+        raise HTTPException(410, "This subforum was deleted.")
     nsfw_ok = _nsfw_feed_check(request, db, sf.nsfw)
     threads = db.scalars(select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False),
                                               *([] if nsfw_ok else [Thread.nsfw.is_(False)]))
@@ -456,6 +466,8 @@ def thread_feed(request: Request, thread_id: int, db: Session = Depends(get_db))
     thread = get_thread_or_404(db, thread_id)
     if thread.deleted:
         raise HTTPException(410, "This thread was deleted.")
+    if thread.subforum.deleted:
+        raise HTTPException(410, "This subforum was deleted.")
     _nsfw_feed_check(request, db, thread.is_nsfw)
     posts = db.scalars(select(Post).where(Post.thread_id == thread.id, Post.deleted.is_(False))
                        .order_by(Post.created_at.desc(), Post.id.desc()).limit(feeds.FEED_POSTS)).all()
@@ -575,6 +587,27 @@ def _resolve_target_user(db: Session, handle: str) -> User:
     return actor
 
 
+@router.post("/f/{handle}/delete", dependencies=[Depends(verify_csrf)])
+def delete_subforum(request: Request, handle: str, reason: str = Form(""), permanent: bool = Form(False),
+                    confirm: str = Form(""), db: Session = Depends(get_db), user: User = Depends(require_user)):
+    sf = get_subforum_or_404(db, handle)
+    if not _try(request, services.delete_subforum, db, user, sf, reason, permanent, confirm):
+        return redirect(f"{sf_path(sf)}/mod" if not sf.deleted else sf_path(sf))
+    if permanent:
+        flash(request, f"Deleted !{sf.name} permanently. Its name stays taken.")
+        return redirect("/admin")
+    flash(request, f"Deleted !{sf.name}. Only admins can see it now; restore it from here or the Admin page.")
+    return redirect(sf_path(sf))
+
+
+@router.post("/f/{handle}/restore", dependencies=[Depends(verify_csrf)])
+def restore_subforum(request: Request, handle: str, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    sf = get_subforum_or_404(db, handle)
+    if _try(request, services.restore_subforum, db, user, sf):
+        flash(request, f"Restored !{sf.name}.")
+    return redirect(sf_path(sf))
+
+
 @router.post("/f/{handle}/mod/settings", dependencies=[Depends(verify_csrf)])
 def mod_settings(request: Request, handle: str, title: str = Form(...), description: str = Form(""),
                  restricted: bool = Form(False), nsfw: bool = Form(False), db: Session = Depends(get_db),
@@ -630,6 +663,8 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
     if wants_activitypub(request.headers.get("accept")):
         return ap_views.thread_json(thread)
     sf = thread.subforum
+    if sf.deleted and not _is_admin(user):
+        raise HTTPException(410, "This subforum was deleted.")
     is_mod = services.is_moderator(db, user, sf)
     own_thread = user is not None and user.id == thread.author_id
     if thread.is_nsfw and not show_nsfw(request, user) and not is_mod and not own_thread:
@@ -1688,6 +1723,7 @@ def admin_page(request: Request, q: str = "", db: Session = Depends(get_db), use
     directory_waiting = db.scalar(select(func.count()).select_from(KnownInstance)
                                   .where(KnownInstance.pending.is_(True)))
     return render(request, "admin.html", user, users=users, blocks=blocks, q=q, directory_waiting=directory_waiting,
+                  deleted_subforums=services.deleted_subforums(db),
                   delivery_stats=delivery_stats, failed=failed, durations=services.DURATIONS)
 
 
@@ -1805,7 +1841,7 @@ def admin_categories(request: Request, db: Session = Depends(get_db), user: User
     services.require_admin(user)
     cats = services.categories(db)
     groups = {cat.id: [] for cat in cats} | {None: []}
-    for sf in db.scalars(select(Subforum).where(Subforum.local.is_(True))
+    for sf in db.scalars(select(Subforum).where(Subforum.local.is_(True), Subforum.deleted.is_(False))
                          .order_by(Subforum.position, Subforum.name)):
         groups.setdefault(sf.category_id, []).append(sf)
     return render(request, "admin_categories.html", user, cats=cats, groups=groups)

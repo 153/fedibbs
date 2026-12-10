@@ -197,6 +197,12 @@ class Subforum(Base):
     posting_restricted_to_mods: Mapped[bool] = mapped_column(Boolean, default=False)
     # Adult content (federated as the Group's `sensitive`).
     nsfw: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Deleted by an admin (local subforums): hidden with all its threads, closed to posting, and
+    # gone for other servers. An admin can restore it. Its name stays taken.
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Deleted permanently: its threads, replies, followers and moderators are gone and it can't be
+    # restored. The row stays, so the name stays taken and other servers keep getting "gone".
+    purged: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     creator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime)

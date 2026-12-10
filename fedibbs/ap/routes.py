@@ -93,7 +93,8 @@ def directory():
     """This server's subforums and the servers it lists, for other fedibbs servers' discover pages."""
     from datetime import timezone
     with SessionLocal() as db:
-        sfs = db.scalars(select(Subforum).where(Subforum.local.is_(True)).order_by(Subforum.name)).all()
+        sfs = db.scalars(select(Subforum).where(Subforum.local.is_(True), Subforum.deleted.is_(False))
+                         .order_by(Subforum.name)).all()
         threads = dict(db.execute(select(Thread.subforum_id, func.count())
                                   .where(Thread.deleted.is_(False)).group_by(Thread.subforum_id)).all())
         last = dict(db.execute(select(Thread.subforum_id, func.max(Thread.last_activity_at))
@@ -139,13 +140,15 @@ def subforum_json(db: Session, name: str) -> Response:
     sf = db.scalar(select(Subforum).where(Subforum.local.is_(True), Subforum.name == name))
     if sf is None:
         raise HTTPException(404)
+    if sf.deleted:
+        return APResponse(serialize.tombstone(sf.ap_id, "Group"), status_code=410)
     return APResponse(serialize.subforum_actor(sf))
 
 
 def thread_json(thread: Thread) -> Response:
     if not thread.local:
         raise HTTPException(404)
-    if thread.deleted:
+    if thread.deleted or thread.subforum.deleted:
         return APResponse(serialize.tombstone(thread.ap_id, "Page"), status_code=410)
     return APResponse(serialize.with_context(serialize.thread_object(thread)))
 
@@ -153,7 +156,7 @@ def thread_json(thread: Thread) -> Response:
 def post_json(post: Post) -> Response:
     if not post.local:
         raise HTTPException(404)
-    if post.deleted:
+    if post.deleted or post.thread.subforum.deleted:
         return APResponse(serialize.tombstone(post.ap_id, "Note"), status_code=410)
     return APResponse(serialize.with_context(serialize.post_object(post)))
 
@@ -162,6 +165,8 @@ def _local_subforum_or_404(db: Session, name: str) -> Subforum:
     sf = db.scalar(select(Subforum).where(Subforum.local.is_(True), Subforum.name == name))
     if sf is None:
         raise HTTPException(404)
+    if sf.deleted:
+        raise HTTPException(410)
     return sf
 
 
