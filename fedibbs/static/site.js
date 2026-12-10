@@ -258,4 +258,69 @@
       add(ev.dataTransfer.files);
     });
   });
+
+  // ---- themes ------------------------------------------------------------------------
+  // The sun/moon button and the footer list switch at once and save in the background;
+  // the choices in settings preview as you pick (Save keeps them). Without scripts, both
+  // forms post to /theme and come back to the page.
+  var root = document.documentElement;
+  var DARK = ["dark", "terminal", "amber", "contrast"];
+  var systemDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+  function looksDark(theme) {
+    if (theme === "auto") return !!(systemDark && systemDark.matches);
+    return DARK.indexOf(theme) >= 0;
+  }
+
+  function showTheme(theme) {
+    root.dataset.theme = theme;
+    document.querySelectorAll(".theme-pick select").forEach(function (s) { s.value = theme; });
+    document.querySelectorAll(".theme-toggle button").forEach(function (b) {
+      b.value = looksDark(theme) ? "light" : "dark";
+    });
+  }
+
+  function saveTheme(form, theme) {
+    var body = new URLSearchParams(new FormData(form));
+    body.set("theme", theme);
+    fetch(form.action, {
+      method: "POST", credentials: "same-origin", body: body,
+      headers: { "X-Requested-With": "fetch" }
+    }).then(function (r) {
+      if (!r.ok) return Promise.reject(r.status);
+    }).catch(function () {
+      // Couldn't save in the background: do it the plain way.
+      var f = form.cloneNode(true);
+      f.querySelectorAll('[name="theme"]').forEach(function (el) { el.remove(); });
+      var input = document.createElement("input");
+      input.type = "hidden"; input.name = "theme"; input.value = theme;
+      f.appendChild(input);
+      f.hidden = true;
+      document.body.appendChild(f);
+      f.submit();
+    });
+  }
+
+  document.querySelectorAll(".theme-toggle").forEach(function (form) {
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var theme = looksDark(root.dataset.theme) ? "light" : "dark";
+      showTheme(theme);
+      saveTheme(form, theme);
+    });
+  });
+  document.querySelectorAll(".theme-pick select").forEach(function (select) {
+    select.addEventListener("change", function () {
+      showTheme(select.value);
+      saveTheme(select.form, select.value);
+    });
+  });
+  document.querySelectorAll('.theme-choices input[name="theme"]').forEach(function (radio) {
+    radio.addEventListener("change", function () {
+      if (radio.checked) showTheme(radio.value || root.dataset.defaultTheme || "auto");
+    });
+  });
+  if (systemDark && systemDark.addEventListener) {
+    systemDark.addEventListener("change", function () { showTheme(root.dataset.theme); });
+  }
 })();

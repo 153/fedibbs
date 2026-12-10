@@ -76,6 +76,11 @@ fedibbs users can also follow and post in communities hosted on those servers.
   search, collapses their replies in threads (one click shows them), and stops their notifications
   and private messages to you. They aren't told. Moderators and admins here can't be ignored.
   Settings lists the people you ignore.
+- Themes: Light, Dark, Paper (warm, serif), Terminal and Amber (phosphor screens, monospace) and
+  High contrast, or Automatic, which follows the device's light or dark setting. The sun/moon button
+  in the header switches between light and dark; the footer lists them all, and Settings shows a
+  preview of each. Saved on the account, or in a cookie for visitors. `default_theme` sets what
+  visitors see first. A theme is one block of colour variables in `static/style.css`, listed in `themes.py`.
 - Discover page (`/discover`, linked from the front page): forums on other servers, fedibbs servers
   first, then Lemmy, PieFed, Mbin and others. Servers are found in what already federates here (the
   domains of remote users and subforums), in the lists other fedibbs servers share, or added by an
@@ -339,6 +344,7 @@ fedibbs/
   discovery.py      the network directory: finding and crawling other servers
   filters.py        blocked and held word matching
   previews.py       link previews: choosing the link, fetching, image thumbnails
+  themes.py         the colour themes readers can pick (their colours are in static/style.css)
   ap/
     signatures.py   HTTP Signatures (sign/verify)
     fetch.py        remote fetching, WebFinger, actor cache, SSRF guard, domain blocks

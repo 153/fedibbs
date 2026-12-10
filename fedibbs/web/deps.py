@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from sqlalchemy.orm import Session
 
-from .. import __version__
+from .. import __version__, themes
 from ..config import settings
 from ..db import get_db
 from ..models import Subforum, User, utcnow
@@ -171,6 +171,20 @@ def show_nsfw(request: Request, user: User | None) -> bool:
     return user.show_nsfw if user is not None else bool(request.session.get("show_nsfw"))
 
 
+THEME_COOKIE = "theme"
+
+
+def chosen_theme(request: Request, user: User | None) -> str | None:
+    """The theme the reader picked: their account's, or (logged out) the theme cookie. None: no pick."""
+    if user is not None:
+        return themes.valid(user.theme)
+    return themes.valid(request.cookies.get(THEME_COOKIE))
+
+
+def theme_for(request: Request, user: User | None) -> str:
+    return chosen_theme(request, user) or themes.valid(settings.default_theme) or "auto"
+
+
 def render(request: Request, name: str, user: User | None, status_code: int = 200, **ctx):
     unread = unread_messages = drafts = open_reports = 0
     if user is not None:
@@ -190,6 +204,11 @@ def render(request: Request, name: str, user: User | None, status_code: int = 20
         draft_count=drafts,
         open_reports=open_reports,
         show_nsfw=show_nsfw(request, user),
+        theme=theme_for(request, user),
+        chosen_theme=chosen_theme(request, user),
+        themes=themes.THEMES,
+        theme_names={key: name for key, name, _ in themes.THEMES},
+        dark_themes=themes.DARK,
     )
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
 

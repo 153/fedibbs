@@ -24,6 +24,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from .themes import THEMES
+
 CONFIG_PATH = Path(os.environ.get("FEDIBBS_CONFIG", "config.toml"))
 UNLIMITED_LOGIN_SECONDS = 10 * 365 * 24 * 3600   # "until you log out"; renewed on every visit
 
@@ -45,6 +47,7 @@ class Option:
     low: int | float | None = None
     high: int | float | None = None
     secret: bool = False     # never shown
+    choices: tuple = ()      # kind "choice": (value, label) pairs
 
     @property
     def env_name(self) -> str:
@@ -101,6 +104,10 @@ class Option:
                 raise ConfigError(f"{self.key}: {bad[0][:40]!r} isn't a usable word or phrase.")
             return list(dict.fromkeys(w for w in words if w))
         text = str(value).strip()
+        if self.kind == "choice":
+            if text not in (v for v, _ in self.choices):
+                raise ConfigError(f"{self.key} must be one of: {', '.join(v for v, _ in self.choices)}.")
+            return text
         if self.kind == "url":
             text = text.rstrip("/")
             if not re.fullmatch(r"https?://[^/\s]+", text):
@@ -133,6 +140,9 @@ OPTIONS: list[Option] = [
            "Anyone can create an account. Turn off to close registration.", group="Site", live=True),
     Option("captcha", "captcha", "bool", True, "Sign-up captcha",
            "New accounts must type the characters from an image (stops most bots).", group="Site", live=True),
+    Option("default_theme", "default_theme", "choice", "auto", "Default theme",
+           "What visitors see until they pick a theme of their own. Automatic follows their device's light or dark setting.",
+           group="Site", live=True, choices=tuple((k, name) for k, name, _ in THEMES)),
     Option("login_days", "login_days", "int", 0, "Stay logged in for (days)",
            "0 = until the person logs out. Otherwise they're logged out this many days after their last visit.",
            group="Site", live=True, low=0, high=3650),

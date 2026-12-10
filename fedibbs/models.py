@@ -52,6 +52,7 @@ class User(Base):
     avatar_url: Mapped[str | None] = mapped_column(String(2048))
     post_format: Mapped[str | None] = mapped_column(String(16))  # last format used: markdown/bbcode
     time_format: Mapped[str | None] = mapped_column(String(16))  # "relative" (None) or "absolute"
+    theme: Mapped[str | None] = mapped_column(String(16))  # a key from themes.THEMES; None: the site's default
     # Confirmed 18+ and wants to see subforums marked NSFW (they're hidden behind a notice otherwise).
     show_nsfw: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Remote users on Lemmy and servers like it: private messages to them go as ChatMessage, one to one.

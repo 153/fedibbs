@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import services, urls
+from .. import services, themes, urls
 from ..ap import comments
 from ..ap import routes as ap_views
 from ..ap import wants_activitypub
@@ -39,7 +39,8 @@ from ..models import (
 )
 from ..security import verify_password
 from ..services import ServiceError
-from .deps import current_user, flash, log_in, render, require_user, sf_path, show_nsfw, user_path, verify_csrf
+from .deps import (THEME_COOKIE, current_user, flash, log_in, render, require_user, sf_path, show_nsfw, user_path,
+                   verify_csrf)
 
 router = APIRouter()
 
@@ -1167,12 +1168,36 @@ def change_password(request: Request, current: str = Form(""), new: str = Form("
 
 @router.post("/settings/display", dependencies=[Depends(verify_csrf)])
 def save_display_settings(request: Request, time_format: str = Form("relative"), wants_nsfw: bool = Form(False, alias="show_nsfw"),
-                          db: Session = Depends(get_db), user: User = Depends(require_user)):
+                          theme: str = Form(""), db: Session = Depends(get_db), user: User = Depends(require_user)):
     user.time_format = "absolute" if time_format == "absolute" else None
     user.show_nsfw = wants_nsfw
+    user.theme = themes.valid(theme)   # "" (or anything else): the site's default
     db.commit()
     flash(request, "Display settings saved.")
     return redirect("/settings")
+
+
+@router.post("/theme", dependencies=[Depends(verify_csrf)])
+def pick_theme(request: Request, theme: str = Form(""), back: str = Form("/"), db: Session = Depends(get_db),
+               user: User | None = Depends(current_user)):
+    """The theme switch in the footer and the light/dark button in the header. Saved on the account
+    when logged in, in a cookie otherwise. Scripts call it in the background (no redirect wanted)."""
+    chosen = themes.valid(theme)
+    if chosen is None:
+        raise HTTPException(400, "No such theme.")
+    if not back.startswith("/") or back.startswith("//") or "\\" in back:
+        back = "/"
+    if request.headers.get("x-requested-with") == "fetch":
+        response: Response = Response(status_code=204)
+    else:
+        response = redirect(back)
+    if user is not None:
+        user.theme = chosen
+        db.commit()
+    else:
+        response.set_cookie(THEME_COOKIE, chosen, max_age=400 * 86400, httponly=True, samesite="lax",
+                            secure=settings.secure_cookies)
+    return response
 
 
 @router.post("/settings/avatar", dependencies=[Depends(verify_csrf)])

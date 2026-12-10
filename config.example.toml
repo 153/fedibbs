@@ -20,6 +20,7 @@ name = "fedibbs"          # instance name shown on the site
 db = "fedibbs.db"         # SQLite database file
 open_signups = true       # false closes registration
 captcha = true            # sign-up asks people to type the characters from an image (blocks most bots)
+default_theme = "auto"    # auto, light, dark, paper, terminal, amber or contrast; readers can pick their own
 login_days = 0            # log people out after this many days without a visit; 0 = never (until they log out)
 
 # File attachments: one per thread or reply. Images are checked, and their metadata
