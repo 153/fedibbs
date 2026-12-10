@@ -80,6 +80,17 @@
           var cur = replyBox.value.replace(/\s+$/, "");
           replyBox.value = (cur ? cur + "\n\n" : "") + text;
           replyBox.dispatchEvent(new Event("fedibbs:changed"));
+          // Quoting a reply answers it: make it the parent (so Lemmy threads this under it),
+          // unless the reply already answers a post. Quoting the opening post changes nothing.
+          if (/^\d+$/.test(a.dataset.quote) && !replyForm.querySelector("input[name=parent_id]")) {
+            var parent = document.createElement("input");
+            parent.type = "hidden";
+            parent.name = "parent_id";
+            parent.value = a.dataset.quote;
+            replyForm.appendChild(parent);
+            var heading = document.querySelector("#reply .reply-heading");
+            if (heading) heading.textContent = "Reply to post #" + a.dataset.quote;
+          }
           replyBox.scrollIntoView({ block: "center" });
           replyBox.focus();
           replyBox.setSelectionRange(replyBox.value.length, replyBox.value.length);

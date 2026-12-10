@@ -211,3 +211,23 @@ def test_an_admins_nsfw_decision_outlasts_updates(lemmy):
                     "cc": [lemmy.group.ap_id], "audience": lemmy.group.ap_id, "object": page(False)})
     lemmy.db.expire_all()
     assert lemmy.db.query(Thread).filter_by(ap_id=post_id).one().nsfw is True
+
+
+def test_quoting_a_lemmy_comment_replies_to_it(lemmy, make_client):
+    """Quoting a comment threads the reply under it on Lemmy, not under the post."""
+    from conftest import register
+    from fedibbs.ap.serialize import post_object
+    from fedibbs.models import Post
+    t, comment = _items(lemmy)
+    c = make_client()
+    register(c, f"quoter{lemmy.stamp}")
+    page = c.get(f"/t/{t.id}?quote={comment.id}").text
+    assert f'name="parent_id" value="{comment.id}"' in page
+    tok = page.split('name="csrf" value="', 1)[1].split('"', 1)[0]
+    r = c.post(f"/t/{t.id}/reply", data={"body": "> quoted\n\nagreed", "parent_id": comment.id, "csrf": tok})
+    assert r.status_code == 303
+    lemmy.db.expire_all()
+    mine = lemmy.db.query(Post).filter_by(thread_id=t.id, local=True).one()
+    assert post_object(mine)["inReplyTo"] == lemmy.comment_id
+    # Quoting the opening post is a reply to the post itself.
+    assert 'name="parent_id"' not in c.get(f"/t/{t.id}?quote=op").text

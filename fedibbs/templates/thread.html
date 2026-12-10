@@ -208,8 +208,10 @@
 
 {% if can_reply %}
 <section class="card" id="reply">
-  {% set reply_to = request.query_params.get('reply_to') %}
-  <h2>{% if reply_to %}Reply to post #{{ reply_to }}{% else %}Reply{% endif %}</h2>
+  {#- Quoting a reply answers it, so it is also the reply's parent (that is what threads it on Lemmy). #}
+  {% set quoted = request.query_params.get('quote', '') %}
+  {% set reply_to = request.query_params.get('reply_to') or (quoted if quoted.isdigit() and quote_text else None) %}
+  <h2 class="reply-heading">{% if reply_to %}Reply to post #{{ reply_to }}{% else %}Reply{% endif %}</h2>
   {%- if thread.subforum.local and thread.subforum.slow_mode_seconds %}
   <p class="notice slow-mode">Slow mode: one post every {{ duration_text(thread.subforum.slow_mode_seconds) }} per person.</p>
   {%- endif %}
