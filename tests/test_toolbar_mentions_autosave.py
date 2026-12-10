@@ -329,3 +329,18 @@ def test_guests_can_open_addresses_already_held_from_search(make_client, remote)
     assert r.status_code in (302, 303) and r.headers["location"] == f"/t/{t.id}"
     r = c.get("/search", params={"q": f"https://other.example/t/unknown{remote.n}"})
     assert "Log in to look up" in r.text
+
+
+def test_remote_forum_link_and_follow_button_come_before_a_long_description(make_client, remote):
+    g = remote.group
+    g.url = f"https://other.example/c/polltalk{remote.n}"
+    g.description = "<p>Rules</p>" * 50
+    remote.db.commit()
+    page = make_client().get(f"/f/{g.name}@other.example").text
+    link = f'Hosted on <a href="{g.url}" rel="nofollow noopener">other.example</a>'
+    assert link in page and page.index(link) < page.index("<p>Rules</p>")
+    # The Follow button comes before the description too.
+    c = make_client()
+    register(c, f"follower{remote.n}")
+    page = c.get(f"/f/{g.name}@other.example").text
+    assert page.index('<button class="btn">Follow</button>') < page.index("<p>Rules</p>")
