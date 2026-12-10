@@ -107,7 +107,7 @@
         text = input.value;
       }
       var done = function () {
-        btn.textContent = "Copied";
+        btn.textContent = btn.dataset.copied || "Copied";
         if (!input) setTimeout(function () { btn.textContent = label; }, 1500);
       };
       // When the clipboard is refused, try the old copy command, then show the text to copy.

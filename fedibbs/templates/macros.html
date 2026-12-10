@@ -2,6 +2,16 @@
   <a class="author" href="{{ user_path(u) }}">{{ u.name }}</a>{% if not u.local %}<span class="domain">@{{ u.domain }}</span>{% endif %}
 {%- endmacro %}
 
+{#- The name block in a post's sidebar: display name on one line (cut short with an
+    ellipsis when too long), the server below, and a button copying @user@server. #}
+{% macro author_card_name(u) -%}
+  <div class="author-id">
+    <a class="author" href="{{ user_path(u) }}" title="{{ u.name }}">{{ u.name }}</a>
+    <div class="handle"><span class="domain">@{{ u.domain }}</span>
+      <button type="button" class="link copy-handle" data-copy-text="@{{ u.handle }}" data-copied="✓" title="Copy @{{ u.handle }}, for mentions and messages" aria-label="Copy @{{ u.handle }}" hidden>⧉</button></div>
+  </div>
+{%- endmacro %}
+
 {% macro sf_link(sf) -%}
   <a class="sf" href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a>{% if not sf.local %}<span class="domain">@{{ sf.domain }}</span>{% endif %}
 {%- endmacro %}

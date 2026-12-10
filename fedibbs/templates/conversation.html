@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import avatar, author_link, pager, editor, draft_notice, draft_discard_form, draft_button %}
+{% from "macros.html" import avatar, author_link, author_card_name, pager, editor, draft_notice, draft_discard_form, draft_button %}
 {%- macro names(people) -%}
   {%- for u in people -%}
     {{ author_link(u) }}{% if not loop.last %}{{ ' and ' if loop.revindex == 2 else ', ' }}{% endif %}
@@ -25,7 +25,7 @@
 <article class="post message{% if m.sender_id == user.id %} mine{% endif %}" id="m{{ m.id }}">
   <aside class="post-author">
     {{ avatar(m.sender) }}
-    {{ author_link(m.sender) }}
+    {{ author_card_name(m.sender) }}
   </aside>
   <div class="post-body">
     <div class="post-meta"><a href="#m{{ m.id }}"><time title="{{ m.created_at|iso }}">{{ m.created_at|timeago }}</time></a>

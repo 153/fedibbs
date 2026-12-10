@@ -126,6 +126,12 @@ ul.compact .stats { display: none; }
 .post.deleted { opacity: .65; }
 .post-author { padding: 14px; border-right: 1px solid var(--line); word-break: break-word; }
 .post-author .author { font-weight: 600; }
+.author-id { min-width: 0; max-width: 100%; }
+.author-id .author { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.author-id .handle { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.author-id .domain { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.copy-handle { flex: none; font-size: .85rem; line-height: 1; color: var(--muted); padding: 0 2px; }
+.copy-handle:hover { color: var(--accent); }
 .post-body { padding: 12px 18px; min-width: 0; }
 .post-meta { color: var(--muted); font-size: .82rem; margin-bottom: 6px; }
 .content { overflow-wrap: anywhere; }
@@ -133,7 +139,7 @@ ul.compact .stats { display: none; }
 blockquote.quote { max-height: 9em; overflow: hidden; }
 .post-actions { display: flex; gap: 14px; font-size: .85rem; margin-top: 10px; align-items: center; }
 @media (max-width: 640px) {
-  .post { grid-template-columns: 1fr; }
+  .post { grid-template-columns: minmax(0, 1fr); }
   .post-author { border-right: 0; border-bottom: 1px solid var(--line); padding: 8px 14px; }
 }
 

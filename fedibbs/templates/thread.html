@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import author_link, sf_link, pager, avatar, editor, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button, poll_box %}
+{% from "macros.html" import author_link, author_card_name, sf_link, pager, avatar, editor, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button, poll_box %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
 {% block head %}{% if not thread.deleted %}<link rel="alternate" type="application/atom+xml" title="{{ thread.title }}: replies" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
@@ -79,7 +79,7 @@
 <article class="post op" id="op">
   <aside class="post-author">
     {{ avatar(thread.author) }}
-    {{ author_link(thread.author) }}
+    {{ author_card_name(thread.author) }}
     <div class="meta">Thread starter</div>
     {{ author_stats(thread.author, likes_received[thread.author_id], post_counts[thread.author_id]) }}
   </aside>
@@ -133,7 +133,7 @@
 <article class="post{% if p.deleted %} deleted{% endif %}" id="p{{ p.id }}">
   <aside class="post-author">
     {{ avatar(p.author) }}
-    {{ author_link(p.author) }}
+    {{ author_card_name(p.author) }}
     {% if p.author_id == thread.author_id %}<div class="meta">OP</div>{% endif %}
     {{ author_stats(p.author, likes_received[p.author_id], post_counts[p.author_id]) }}
   </aside>
