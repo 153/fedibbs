@@ -6,7 +6,7 @@ import re
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
-from . import __version__
+from . import REPOSITORY, __version__
 from .config import settings
 from .models import Post, Subforum, Thread, User, utcnow
 
@@ -52,7 +52,7 @@ def _feed(title: str, subtitle: str | None, page_url: str, feed_url: str, update
     _el(feed, "updated", _time(updated))
     _el(feed, "link", rel="alternate", type="text/html", href=page_url)
     _el(feed, "link", rel="self", type="application/atom+xml", href=feed_url)
-    _el(feed, "generator", "fedibbs", uri="https://github.com/153/fedibbs", version=__version__)
+    _el(feed, "generator", "fedibbs", uri=REPOSITORY, version=__version__)
     return feed
 
 

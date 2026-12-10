@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from sqlalchemy.orm import Session
 
-from .. import __version__, themes
+from .. import REPOSITORY, __version__, themes
 from ..config import settings
 from ..db import get_db
 from ..models import Subforum, User, utcnow
@@ -144,6 +144,7 @@ templates.env.globals.update(
     user_path=user_path,
     settings=settings,
     version=__version__,
+    repository=REPOSITORY,
 )
 def absolute_time(dt: datetime | None) -> str:
     return dt.strftime("%Y-%m-%d %H:%M") if dt else ""

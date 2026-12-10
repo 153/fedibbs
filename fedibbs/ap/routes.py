@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import __version__, urls
+from .. import REPOSITORY, __version__, urls
 from ..config import settings
 from ..db import SessionLocal
 from ..models import Post, Subforum, Thread, User
@@ -81,7 +81,8 @@ def nodeinfo():
         posts = db.scalar(select(func.count()).select_from(Post).where(Post.local.is_(True)))
     return {
         "version": "2.1",
-        "software": {"name": "fedibbs", "version": __version__},
+        "software": {"name": "fedibbs", "version": __version__, "repository": REPOSITORY,
+                     "homepage": REPOSITORY},
         "protocols": ["activitypub"],
         "services": {"inbound": [], "outbound": []},
         "openRegistrations": settings.open_signups,

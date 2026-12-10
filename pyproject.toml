@@ -1,6 +1,6 @@
 [project]
 name = "fedibbs"
-version = "0.1.0"
+version = "0.6.0"
 description = "A federated (ActivityPub) forum server: users, subforums, threads, posts."
 requires-python = ">=3.11"
 license = "Unlicense"
