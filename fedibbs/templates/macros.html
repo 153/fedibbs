@@ -101,6 +101,7 @@
       </span>
       <a class="fmt-help" href="/help/formatting" target="_blank" rel="noopener">Formatting help</a>
     </div>
+    {{ preview_box(id ~ "-preview") }}
     <div class="editor-tools" role="toolbar" aria-label="Formatting" aria-controls="{{ id }}" hidden>
       <button type="button" data-tool="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>
       <button type="button" data-tool="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>
@@ -128,7 +129,6 @@
       </div>
       <div class="smilie-grid emoji-grid" data-pane="emoji" hidden></div>
     </div>
-    {{ preview_box(id ~ "-preview") }}
     <textarea id="{{ id }}" name="body" rows="{{ rows }}"{% if required %} required{% endif %}{% if autofocus %} autofocus{% endif %}
       placeholder="{{ placeholder }}" data-preview="{{ id }}-preview">{{ value }}</textarea>
   </div>
