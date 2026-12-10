@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ settings.instance_name }}{% endblock %}</title>
+  <link rel="icon" href="{{ static_url('favicon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ static_url('favicon-32.png') }}" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="{{ static_url('favicon-180.png') }}">
   <link rel="stylesheet" href="{{ static_url('style.css') }}">
   {% if accent %}<link rel="stylesheet" id="accent-css" href="/accent/{{ accent }}.css">{% endif %}
   <script src="{{ static_url('site.js') }}" defer></script>
@@ -13,7 +16,7 @@
 {% set here = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
 <header class="site">
   <div class="wrap bar">
-    <a class="brand" href="/">{{ settings.instance_name }}</a>
+    <a class="brand" href="/"><svg class="brand-logo" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6"/></svg>{{ settings.instance_name }}</a>
     <form class="search" action="/search" method="get">
       <input type="search" name="q" placeholder="Search, or !forum@other.server" value="{{ q or '' }}" aria-label="Search">
     </form>
@@ -93,7 +96,7 @@
     <form class="accent-pick" method="post" action="/theme">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ here }}">
       <label title="Accent colour: links, buttons and highlights">Accent
-        <input type="color" name="accent" value="#{{ accent or '2d5fd3' }}"></label>
+        <input type="color" name="accent" value="#{{ accent or 'e2653f' }}"></label>
       <button class="link accent-reset" name="accent_reset" value="1"{% if not accent %} hidden{% endif %}
               title="Use the theme's own accent colour">reset</button>
       <noscript><button class="btn small secondary">Use</button></noscript>

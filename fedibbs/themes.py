@@ -6,7 +6,7 @@ from __future__ import annotations
 # key, name, short description. "auto" follows the reader's system light/dark setting.
 THEMES: list[tuple[str, str, str]] = [
     ("auto", "Automatic", "Light or dark, following your device"),
-    ("light", "Light", "Cool greys and blue"),
+    ("light", "Light", "Cool greys and orange-red"),
     ("dark", "Dark", "Easy on the eyes at night"),
     ("paper", "Paper", "Warm cream with a serif font"),
     ("terminal", "Terminal", "Green phosphor, monospace, square corners"),
@@ -31,7 +31,7 @@ def valid(key: str | None) -> str | None:
 
 # The quick picks in Settings. Each needs a `.chip.c<hex>` rule in style.css (no inline styles).
 ACCENT_PRESETS: list[tuple[str, str]] = [
-    ("2d5fd3", "Blue"), ("7b4fd6", "Violet"), ("d23f8f", "Pink"), ("d0402f", "Red"),
+    ("e2653f", "Orange-red"), ("2d5fd3", "Blue"), ("7b4fd6", "Violet"), ("d23f8f", "Pink"),
     ("d9731a", "Orange"), ("2f9a4a", "Green"), ("13908f", "Teal"), ("5a6b85", "Slate"),
 ]
 

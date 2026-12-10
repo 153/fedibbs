@@ -1220,6 +1220,15 @@ def save_display_settings(request: Request, time_format: str = Form("relative"),
     return redirect("/settings")
 
 
+@router.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """For browsers and tools that ask for /favicon.ico without reading the page: the PNG one."""
+    from fastapi.responses import FileResponse
+    from pathlib import Path
+    return FileResponse(Path(__file__).parent.parent / "static" / "favicon-32.png", media_type="image/png",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
 @router.get("/accent/{hex6}.css")
 def accent_stylesheet(hex6: str):
     """The stylesheet that gives a page a reader's own accent colour, adjusted for each theme."""

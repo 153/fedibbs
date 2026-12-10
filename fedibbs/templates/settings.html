@@ -61,7 +61,7 @@
         <label class="accent-choice custom" title="Any colour">
           <input type="radio" name="accent" value="custom"{% if accent and accent not in preset_keys %} checked{% endif %}>
           <span>Other:</span>
-          <input type="color" name="accent_custom" value="#{{ accent or '2d5fd3' }}" aria-label="Any colour"></label>
+          <input type="color" name="accent_custom" value="#{{ accent or 'e2653f' }}" aria-label="Any colour"></label>
       </div>
     </fieldset>
     <label class="check"><input type="checkbox" name="show_nsfw" value="true"{% if user.show_nsfw %} checked{% endif %}>

@@ -9,12 +9,12 @@
   --text: #1d2330;
   --muted: #687083;
   --line: #dfe2e8;
-  --accent: #2d5fd3;
+  --accent: #c6451e;        /* the brand orange-red #e2653f, darkened to read on white */
   --accent-ink: #ffffff;
   --danger: #c0392b;
   --danger-ink: #ffffff;
   --warn: #d9a400;
-  --tag: #e8eefc;
+  --tag: #f8e9e4;
   --radius: 8px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --shadow: rgba(0, 0, 0, .14);
@@ -23,7 +23,7 @@
 [data-theme=dark] {
   --danger-ink: #1a0604;
   --bg: #14161b; --panel: #1d2027; --text: #e3e6ec; --muted: #949bab;
-  --line: #2e323c; --accent: #7a9cff; --accent-ink: #0d1020; --tag: #273150; --danger: #ff7b6b;
+  --line: #2e323c; --accent: #e2653f; --accent-ink: #000000; --tag: #402c2b; --danger: #ff7b6b;
   --warn: #e6b422; --shadow: rgba(0, 0, 0, .5);
   color-scheme: dark;
 }
@@ -31,7 +31,7 @@
   :root:not([data-theme]), [data-theme=auto] {
     --danger-ink: #1a0604;
     --bg: #14161b; --panel: #1d2027; --text: #e3e6ec; --muted: #949bab;
-    --line: #2e323c; --accent: #7a9cff; --accent-ink: #0d1020; --tag: #273150; --danger: #ff7b6b;
+    --line: #2e323c; --accent: #e2653f; --accent-ink: #000000; --tag: #402c2b; --danger: #ff7b6b;
     --warn: #e6b422; --shadow: rgba(0, 0, 0, .5);
     color-scheme: dark;
   }
@@ -92,6 +92,8 @@ h3 { font-size: 1rem; margin: 0 0 .5em; }
 header.site { background: var(--panel); border-bottom: 1px solid var(--line); margin-bottom: 20px; }
 .bar { display: flex; align-items: center; gap: 16px; height: 56px; }
 .brand { font-weight: 700; font-size: 1.15rem; color: var(--text); }
+.brand-logo { width: .7em; height: .7em; margin-right: .4em; vertical-align: -.02em; fill: none; stroke: #e2653f; stroke-width: 2.6; }
+[data-theme=terminal] .brand-logo, [data-theme=amber] .brand-logo { display: none; }   /* they have a prompt */
 .search { flex: 1; }
 .search input { width: 100%; max-width: 420px; }
 nav { display: flex; align-items: center; gap: 14px; margin-left: auto; }
@@ -626,9 +628,9 @@ label.accent-choice > input[type=radio] { position: absolute; opacity: 0; width:
 .accent-choice.custom { margin-left: 8px; padding: 2px 8px 2px 4px; border-radius: 999px; border: 1px solid var(--line); }
 .accent-choice.custom:has(input:checked) { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
 .accent-choice.custom:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.chip.theme-own { background: conic-gradient(#2d5fd3 0 25%, #9b4a18 0 50%, #3dff6e 0 75%, #ffe14d 0); }
+.chip.theme-own { background: conic-gradient(#e2653f 0 25%, #9b4a18 0 50%, #3dff6e 0 75%, #ffe14d 0); }
 .chip.c2d5fd3 { background: #2d5fd3; } .chip.c7b4fd6 { background: #7b4fd6; } .chip.cd23f8f { background: #d23f8f; }
-.chip.cd0402f { background: #d0402f; } .chip.cd9731a { background: #d9731a; } .chip.c2f9a4a { background: #2f9a4a; }
+.chip.ce2653f { background: #e2653f; } .chip.cd9731a { background: #d9731a; } .chip.c2f9a4a { background: #2f9a4a; }
 .chip.c13908f { background: #13908f; } .chip.c5a6b85 { background: #5a6b85; }
 
 /* smilies in posts */
