@@ -132,6 +132,34 @@
       else fallback();
     });
   });
+  // ---- long quotes -------------------------------------------------------------------
+  // A reply's quote of its parent is shown whole without scripts. With them, a quote much
+  // taller than CLAMP_EM is cut to that height (faded at the bottom) with a button to open
+  // it. Quotes only a little over the limit are left alone: hiding two lines helps nobody.
+  var CLAMP_EM = 20, SLACK = 1.5;
+
+  function clampQuote(q) {
+    if (q.dataset.clamp) return;
+    var em = parseFloat(getComputedStyle(q).fontSize) || 16;
+    if (q.scrollHeight <= CLAMP_EM * SLACK * em) return;
+    q.dataset.clamp = "1";
+    q.classList.add("clamped");
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "link quote-toggle";
+    btn.textContent = "Long quote: show all";
+    btn.setAttribute("aria-expanded", "false");
+    btn.addEventListener("click", function () {
+      var open = q.classList.toggle("clamped") === false;
+      btn.textContent = open ? "Show less" : "Long quote: show all";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (!open && q.getBoundingClientRect().top < 0) q.scrollIntoView({ block: "start" });
+    });
+    q.insertAdjacentElement("afterend", btn);
+  }
+  function clampQuotes() { document.querySelectorAll("blockquote.quote").forEach(clampQuote); }
+  clampQuotes();
+  window.addEventListener("load", clampQuotes);  // images may have made a quote taller
   // ---- dropdown menus ----------------------------------------------------------------
   // <details class="menu"> opens and closes by itself; this closes it on a click elsewhere
   // or Escape, as people expect from a menu.

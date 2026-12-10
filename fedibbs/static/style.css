@@ -136,7 +136,10 @@ ul.compact .stats { display: none; }
 .post-meta { color: var(--muted); font-size: .82rem; margin-bottom: 6px; }
 .content { overflow-wrap: anywhere; }
 .content blockquote, blockquote.quote { border-left: 3px solid var(--line); margin: 8px 0; padding: 4px 12px; color: var(--muted); }
-blockquote.quote { max-height: 9em; overflow: hidden; }
+blockquote.quote.clamped { max-height: 20em; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent); mask-image: linear-gradient(to bottom, #000 75%, transparent); }
+blockquote.quote:has(+ .quote-toggle) { margin-bottom: 2px; }
+.quote-toggle { display: block; font-size: .85rem; margin: 0 0 8px 15px; }
 .post-actions { display: flex; gap: 14px; font-size: .85rem; margin-top: 10px; align-items: center; }
 @media (max-width: 640px) {
   .post { grid-template-columns: minmax(0, 1fr); }
