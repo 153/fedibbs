@@ -195,6 +195,7 @@ ul.compact .stats { display: none; }
 .post-body { padding: 12px 18px; min-width: 0; }
 .post-meta { color: var(--muted); font-size: .82rem; margin-bottom: 6px; }
 .content { overflow-wrap: anywhere; }
+.content hr, .preview-body hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .content blockquote, blockquote.quote { border-left: 3px solid var(--line); margin: 8px 0; padding: 4px 12px; color: var(--muted); }
 blockquote.quote.clamped { max-height: 20em; overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent); mask-image: linear-gradient(to bottom, #000 75%, transparent); }

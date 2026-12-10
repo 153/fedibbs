@@ -55,8 +55,9 @@ fedibbs users can also follow and post in communities hosted on those servers.
   change or remove your vote on this server's polls until they close.
 - Bare web addresses in posts become links.
 - Writing: a toolbar over every text box (bold, italic, underline in BBCode, strikethrough, link,
-  image, quote, code, spoiler, bulleted and numbered lists, YouTube video; Ctrl+B, Ctrl+I and Ctrl+K)
-  that writes Markdown or BBCode to suit the chosen format, and a chooser of smilies and Unicode emoji. Typing `:)`, `:D`, `;)`, `:P`,
+  image, quote, code, spoiler, bulleted and numbered lists, YouTube video, and in Markdown
+  headings and horizontal rules; Ctrl+B, Ctrl+I and Ctrl+K) that writes Markdown or BBCode to
+  suit the chosen format, and a chooser of smilies and Unicode emoji. Typing `:)`, `:D`, `;)`, `:P`,
   `:(`, `<3`, `:lol:`, `:roll:` and the like shows a smilie (not in code or links). Other servers get
   them as Mastodon-style custom emoji (`:grin:` plus an `Emoji` tag), so Mastodon and Misskey show the
   pictures and others show the text.

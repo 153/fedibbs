@@ -500,6 +500,23 @@
           return replaceSelection(ta, "[list]\n" + items + "\n[/list]\n");
         }
         return linePrefix(ta, "- ", "first item");
+      case "heading": {
+        if (bb) return;
+        // The current line (or the selection's first) becomes a heading, as a block of its own.
+        var lineStart = ta.value.lastIndexOf("\n", ta.selectionStart - 1) + 1;
+        var lineEnd = ta.value.indexOf("\n", ta.selectionStart);
+        if (lineEnd < 0) lineEnd = ta.value.length;
+        var line = ta.value.slice(lineStart, lineEnd).replace(/^#+\s*/, "");
+        ta.setSelectionRange(lineStart, lineEnd);
+        var gap = blockGap(ta, lineStart);
+        var after = ta.value.slice(lineEnd);
+        var tail = !after || /^\n\s*\n/.test(after) ? "" : /^\n/.test(after) ? "\n" : "\n\n";
+        var words = line || "Heading";
+        return replaceSelection(ta, gap + "## " + words + tail, gap.length + 3, gap.length + 3 + words.length);
+      }
+      case "rule":
+        if (bb) return;
+        return onOwnLine(ta, "---");
       case "numbered":
         if (bb) {
           var steps = (sel || "first item\nsecond item").split("\n").map(function (l) { return "[*]" + l; }).join("\n");
@@ -529,6 +546,7 @@
     function syncFormat() {
       var bb = selectedFormat(ta.form) === "bbcode";
       bar.querySelectorAll('[data-only="bbcode"]').forEach(function (b) { b.hidden = !bb; });
+      bar.querySelectorAll('[data-only="markdown"]').forEach(function (b) { b.hidden = bb; });
     }
     ta.form.querySelectorAll('input[name="format"]').forEach(function (r) { r.addEventListener("change", syncFormat); });
     syncFormat();
