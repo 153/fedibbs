@@ -783,7 +783,7 @@
   // A list split into pages ([data-page-items]) gets a "Load more" button after it, which
   // brings in the next page's items without leaving this one. It presses itself when you
   // scroll near it, unless you untick "automatically" (remembered in this browser). The
-  // address and the page links follow along, so reloading or sharing keeps your place.
+  // page links follow along; the address stays the page you opened.
   var AUTO_KEY = "fedibbs.autoload";
   function setUpLoadMore(root) {
   root.querySelectorAll("[data-page-items]").forEach(function (list) {
@@ -838,7 +838,6 @@
           });
           next = nextLink(doc);
           loads += 1;
-          history.replaceState(history.state, "", url.split("#")[0]);
           added.forEach(function (node) { setUpCopyButtons(node); });
           clampQuotes();
           document.dispatchEvent(new CustomEvent("fedibbs:added", { detail: added }));
