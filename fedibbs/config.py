@@ -161,7 +161,8 @@ OPTIONS: list[Option] = [
            "Attachment file types", "Comma-separated extensions, e.g. jpg, png, pdf. Leave empty to turn "
            "attachments off. Non-image types are offered as downloads only.", group="Posting", live=True),
     Option("upload_max_mb", "upload_max_mb", "mb", 2, "Largest upload (MB)",
-           "For attachments and avatars. 0 turns both off. Behind nginx, raise client_max_body_size to match.",
+           "Per file, for attachments and avatars. 0 turns both off. A post's files arrive in one request, so "
+           "behind nginx set client_max_body_size to this × attachments per post, plus 1 MB.",
            group="Posting", live=True, low=0, high=100),
     Option("max_attachments", "max_attachments", "int", 4, "Attachments per post",
            "How many files a thread or reply can have. Lemmy shows only the first.",

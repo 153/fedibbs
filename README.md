@@ -4,6 +4,9 @@ A forum server that federates over ActivityPub. A server hosts **users** and **s
 Subforums contain **threads**, and threads consist of **posts** by users, either local or from
 other servers.
 
+The flagship server is **[fedibbs.net](https://fedibbs.net)**: try fedibbs there, or follow its forums
+from your own server.
+
 Federation follows the [FEP-1b12](https://codeberg.org/fediverse/fep/src/branch/main/fep/1b12/fep-1b12.md)
 "group" model used by Lemmy and Mbin:
 
@@ -308,9 +311,10 @@ Run a **single** server process. The delivery worker and SQLite assume one proce
 from the proxy's address; fedibbs then can't tell visitors apart, so it logs a warning and leaves
 the limit off. With it, a network that reaches the limit is logged once a minute with its user agent.
 
-nginx refuses request bodies over 1 MB by default, which blocks larger attachments. Set
-`client_max_body_size` a little above `upload_max_mb` (for example `client_max_body_size 3m;`).
-Caddy has no such limit by default.
+nginx refuses request bodies over 1 MB by default, which blocks larger attachments. `upload_max_mb`
+limits each file, but all of a post's files arrive in one request, so set `client_max_body_size` to
+`upload_max_mb` × `max_attachments` plus about 1 MB for the rest of the form: `client_max_body_size 9m;`
+for the defaults (2 MB × 4 + 1), or `33m` for 8 MB files. Caddy has no such limit by default.
 
 Other commands:
 
