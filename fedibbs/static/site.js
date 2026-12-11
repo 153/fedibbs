@@ -297,6 +297,7 @@
     document.querySelectorAll(".theme-toggle button").forEach(function (b) {
       b.value = looksDark(theme) ? "light" : "dark";
     });
+    showThemeAccent();
   }
 
   // Post just `fields` (plus the form's csrf and back) to /theme in the background.
@@ -359,6 +360,29 @@
   }
   function hexOf(input) { return input.value.replace("#", "").toLowerCase(); }
 
+  // The colour the page's accent comes out as right now, as "#rrggbb".
+  var probe = null;
+  function currentAccent() {
+    if (!probe) {
+      probe = document.createElement("span");
+      probe.hidden = true;
+      document.body.appendChild(probe);
+    }
+    probe.style.color = "var(--accent)";
+    var rgb = (getComputedStyle(probe).color.match(/[\d.]+/g) || []).slice(0, 3);
+    if (rgb.length < 3) return null;
+    return "#" + rgb.map(function (n) { return ("0" + Math.round(+n).toString(16)).slice(-2); }).join("");
+  }
+  // With no accent of their own, the footer's colour box shows the theme's (it differs per theme).
+  function showThemeAccent() {
+    if (document.getElementById("accent-css")) return;
+    var colour = currentAccent();
+    if (!colour) return;
+    document.querySelectorAll('.accent-pick input[type="color"]').forEach(function (input) {
+      input.value = colour;
+    });
+  }
+
   document.querySelectorAll(".accent-pick").forEach(function (form) {
     var input = form.querySelector('input[type="color"]');
     var reset = form.querySelector(".accent-reset");
@@ -374,7 +398,9 @@
     });
     form.addEventListener("submit", function (ev) {   // only the reset button submits it
       ev.preventDefault();
+      clearTimeout(timer);   // a preview still waiting would bring the old colour back
       showAccent("");
+      showThemeAccent();
       reset.hidden = true;
       saveTheme(form, { accent_reset: "1" });
     });
@@ -395,6 +421,8 @@
     });
   }
 
+  showThemeAccent();
+  window.addEventListener("pageshow", showThemeAccent);   // after the browser refills fields on Back
   if (systemDark && systemDark.addEventListener) {
     systemDark.addEventListener("change", function () { showTheme(root.dataset.theme); });
   }
