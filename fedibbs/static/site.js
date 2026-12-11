@@ -853,10 +853,21 @@
     }
     btn.addEventListener("click", load);
     if ("IntersectionObserver" in window) {
+      // Only press itself once you scroll: a short page that already shows the button
+      // shouldn't jump to page 2 (and change the address) as soon as it opens.
+      // Stop pressing itself after a while, so the page's footer can still be reached.
+      var near = false, scrolled = false;
+      function maybeLoad() {
+        if (near && scrolled && box.checked && loads < 10) load();
+      }
       new IntersectionObserver(function (entries) {
-        // Stop pressing itself after a while, so the page's footer can still be reached.
-        if (entries[0].isIntersecting && box.checked && loads < 10) load();
+        near = entries[0].isIntersecting;
+        maybeLoad();
       }, { rootMargin: "400px 0px" }).observe(bar);
+      window.addEventListener("scroll", function () {
+        scrolled = true;
+        maybeLoad();
+      }, { passive: true });
     }
   });
   }
