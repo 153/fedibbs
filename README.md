@@ -23,7 +23,7 @@ fedibbs users can also follow and post in communities hosted on those servers.
 
 ## Features
 
-- Accounts (the first registered user becomes instance admin), profiles, Markdown posts (sanitized)
+- Accounts (the first registered user becomes instance admin), profiles, Markdown posts (CommonMark, as Lemmy and Mbin render it; sanitized)
 - Passwords: users change theirs in Settings. Admins can make a one-time **reset link** for anyone who
   has forgotten theirs (Admin › Users › Reset link, or `python -m fedibbs reset-link <username>`)
   and send it to them. A link works once, for 72 hours; making a new one cancels the old one. Only a

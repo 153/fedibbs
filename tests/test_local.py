@@ -278,6 +278,28 @@ def test_markdown_and_bbcode_rendering():
     assert render("[b]open", "bbcode") == "[b]open"
 
 
+def test_markdown_is_commonmark():
+    """Markdown follows CommonMark, as Lemmy and Mbin render it, so a post looks the same there."""
+    from fedibbs.content import render
+    flat = lambda html: re.sub(r"\s+", "", html)
+    # Nested lists indented to the item's text: two spaces after "-", three after "1.".
+    assert flat(render("- a\n  - b\n- c", "markdown")) == "<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>"
+    assert flat(render("1. a\n   1. b\n2. c", "markdown")) == "<ol><li>a<ol><li>b</li></ol></li><li>c</li></ol>"
+    # A list may start straight after a line of text.
+    assert flat(render("Shopping:\n- milk", "markdown")) == "<p>Shopping:</p><ul><li>milk</li></ul>"
+    # Formatting inside an inline spoiler; lone pipes and code are left alone.
+    assert '<span class="spoiler">the <em>butler</em></span>' in render("||the *butler*||", "markdown")
+    assert render("a || b", "markdown") == "<p>a || b</p>"
+    assert render("`||x||`", "markdown") == "<p><code>||x||</code></p>"
+    # Block spoilers: Markdown inside, the title escaped, "Spoiler" when there is none.
+    sp = render("::: spoiler <b>End</b>\n**they** lived\n:::", "markdown")
+    assert "<summary>&lt;b&gt;End&lt;/b&gt;</summary>" in sp and "<strong>they</strong>" in sp
+    assert "<summary>Spoiler</summary>" in render("::: spoiler\nx\n:::", "markdown")
+    # Enter is a line break; tables work.
+    assert "<br>" in render("one\ntwo", "markdown")
+    assert "<td>1</td>" in render("a | b\n--|--\n1 | 2", "markdown")
+
+
 def test_bbcode_posts_quotes_and_guide(make_client):
     c = make_client()
     tok = register(c, "bbuser")
@@ -322,6 +344,7 @@ def test_bbcode_posts_quotes_and_guide(make_client):
     guide = c.get("/help/formatting")
     assert guide.status_code == 200
     assert 'id="markdown"' in guide.text and 'id="bbcode"' in guide.text and "<del>" in guide.text
+    assert "CommonMark" in guide.text and "<li>fruit\n<ul>" in guide.text
 
 
 def _unread(client) -> int:
@@ -734,7 +757,8 @@ def test_signatures(make_client):
     # Other servers get it from the profile (not baked into each post).
     assert "ok" not in json.dumps(c.get(f"/t/{tid}", headers=AP).json()).replace("opening", "")
     actor = c.get("/u/signer", headers=AP).json()
-    assert actor["signature"].strip() == "<p>ok</p>"
+    # (In CommonMark a line starting with <script> is a raw HTML block, so "ok" gets no <p>.)
+    assert actor["signature"].strip() == "ok"
     assert {"fedibbs": "https://github.com/153/fedibbs/ns#", "signature": "fedibbs:signature"}.items()         <= actor["@context"][2].items()
 
     c.post("/settings/signature", data={"body": "  ", "csrf": tok})

@@ -10,12 +10,10 @@ import html
 import re
 from urllib.parse import quote as urlquote
 
-import markdown as md
 import nh3
-from markdown.extensions import Extension
-from markdown.inlinepatterns import InlineProcessor, SimpleTagInlineProcessor
-from markdown.preprocessors import Preprocessor
-import xml.etree.ElementTree as etree
+from markdown_it import MarkdownIt
+from markdown_it.rules_inline import StateInline
+from mdit_py_plugins.container import container_plugin
 from typing import Callable
 
 from .config import settings
@@ -89,42 +87,50 @@ def _quote_header(name: str) -> str:
 # ---- Markdown -----------------------------------------------------------------------
 
 
-class _SpoilerInline(InlineProcessor):
-    """||hidden text|| -> <span class="spoiler">hidden text</span>"""
-
-    def handleMatch(self, m, data):
-        el = etree.Element("span")
-        el.set("class", "spoiler")
-        el.text = m.group(1)
-        return el, m.start(0), m.end(0)
+# CommonMark, as Lemmy, Mbin and most of the fediverse render it (markdown-it), plus:
+# tables and ~~strikethrough~~ (GitHub style), a line break wherever the writer pressed Enter,
+# Lemmy's "::: spoiler" blocks and "||inline spoilers||". Raw HTML is let through here and
+# reduced to the allow-list by the sanitizer afterwards.
 
 
-_BLOCK_SPOILER_RE = re.compile(r"^:::[ \t]*spoiler[ \t]*(.*?)[ \t]*\n(.*?)\n:::[ \t]*$", re.M | re.S)
+def _spoiler_inline(state: StateInline, silent: bool) -> bool:
+    """||hidden *text*|| -> <span class="spoiler">hidden <em>text</em></span>"""
+    start = state.pos
+    if not state.src.startswith("||", start):
+        return False
+    end = state.src.find("||", start + 2, state.posMax)
+    if end <= start + 2:
+        return False
+    if not silent:
+        state.push("spoiler_open", "span", 1).attrSet("class", "spoiler")
+        old_max = state.posMax
+        state.pos, state.posMax = start + 2, end
+        state.md.inline.tokenize(state)
+        state.posMax = old_max
+        state.push("spoiler_close", "span", -1)
+    state.pos = end + 2
+    return True
 
 
-class _SpoilerBlocks(Preprocessor):
-    """Lemmy-style block spoilers:
-
-        ::: spoiler Optional title
-        hidden *markdown*
-        :::
-    """
-
-    def run(self, lines):
-        text = "\n".join(lines)
-
-        def repl(m):
-            title = html.escape(m.group(1) or "Spoiler")
-            return f'<details class="spoiler" markdown="1"><summary>{title}</summary>\n\n{m.group(2)}\n\n</details>'
-
-        return _BLOCK_SPOILER_RE.sub(repl, text).split("\n")
+def _render_spoiler_block(self, tokens, idx, options, env) -> str:
+    """::: spoiler Optional title / hidden *markdown* / ::: -> <details> with a <summary>."""
+    tok = tokens[idx]
+    if tok.nesting == 1:
+        title = tok.info.strip()[len("spoiler"):].strip() or "Spoiler"
+        return f'<details class="spoiler"><summary>{html.escape(title)}</summary>\n'
+    return "</details>\n"
 
 
-class ForumExtension(Extension):
-    def extendMarkdown(self, m):
-        m.preprocessors.register(_SpoilerBlocks(m), "fedibbs_spoiler_blocks", 28)
-        m.inlinePatterns.register(SimpleTagInlineProcessor(r"(~~)(.+?)~~", "del"), "fedibbs_del", 105)
-        m.inlinePatterns.register(_SpoilerInline(r"\|\|(.+?)\|\|", m), "fedibbs_spoiler", 104)
+_md = (
+    MarkdownIt("commonmark", {"breaks": True, "html": True})
+    .enable(["table", "strikethrough"])
+    .use(container_plugin, "spoiler", render=_render_spoiler_block)
+)
+_md.inline.add_terminator_char("|")   # so plain text stops where a spoiler might start
+_md.inline.ruler.before("emphasis", "fedibbs_spoiler", _spoiler_inline)
+# ~~text~~ as <del>, as fedibbs has always sent it (markdown-it's default is <s>).
+_md.add_render_rule("s_open", lambda self, tokens, idx, options, env: "<del>")
+_md.add_render_rule("s_close", lambda self, tokens, idx, options, env: "</del>")
 
 
 # "> @alice" as the first line of a blockquote becomes an "alice wrote:" header.
@@ -141,14 +147,7 @@ def _md_quote_headers(rendered: str) -> str:
 
 
 def render_markdown(source: str) -> str:
-    # Raw HTML in the source is allowed through Markdown, then everything is
-    # reduced to the safe allow-list by the sanitizer.
-    rendered = md.markdown(
-        source,
-        extensions=["fenced_code", "tables", "sane_lists", "nl2br", "md_in_html", ForumExtension()],
-        output_format="html",
-    )
-    return sanitize_html(_md_quote_headers(rendered))
+    return sanitize_html(_md_quote_headers(_md.render(source).rstrip("\n")))
 
 
 # ---- BBCode -------------------------------------------------------------------------

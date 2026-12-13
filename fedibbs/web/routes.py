@@ -1770,6 +1770,7 @@ MARKDOWN_EXAMPLES = [
     ("Inline code", "Run `pip install -e .` first."),
     ("Code block", "```\nprint(\"hello\")\n```"),
     ("List", "- apples\n- pears\n\n1. first\n2. second"),
+    ("Nested list", "- fruit\n  - apples\n  - pears\n- vegetables"),
     ("Heading", "## A heading"),
     ("Table", "Name | Posts\n--- | ---\nalice | 12\nbob | 3"),
     ("Line break", "Lines you break\nstay broken."),

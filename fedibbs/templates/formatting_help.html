@@ -2,13 +2,13 @@
 {% block title %}Formatting help · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <h1>Formatting help</h1>
-<p>Posts can be written in <a href="#markdown">Markdown</a> or <a href="#bbcode">BBCode</a>.
+<p>Posts can be written in <a href="#markdown">Markdown</a> (CommonMark) or <a href="#bbcode">BBCode</a>.
 Pick one with the <strong>Markdown / BBCode</strong> switch above the text box; your last choice is remembered.
 The <strong>Quote</strong> button under a post adds a quote of it to your reply in whichever syntax is selected.</p>
 <p><strong>YouTube videos:</strong> paste a YouTube link anywhere in your post (in either syntax) and the
 video is shown under the post. Only the first YouTube link in a post becomes a video.</p>
-{% if settings.uploads_enabled %}<p><strong>Attachments:</strong> each thread or reply can have one attached file
-({{ upload_hint() }}). Images are shown under the post.</p>{% endif %}
+{% if settings.uploads_enabled %}<p><strong>Attachments:</strong> each thread or reply can have up to
+{{ settings.max_attachments }} attached files ({{ upload_hint() }}). Images are shown under the post.</p>{% endif %}
 
 {% for anchor, name, rows in sections %}
 <section class="card help" id="{{ anchor }}">
@@ -26,6 +26,11 @@ video is shown under the post. Only the first YouTube link in a post becomes a v
     </tbody>
   </table>
   {% if anchor == 'markdown' %}
+  <p class="hint">Markdown here is <a href="https://commonmark.org/help/">CommonMark</a>, the same
+  standard Lemmy, Mbin and most of the fediverse use, so posts look much the same there as here. On top of it
+  you get GitHub-style tables and strikethrough, Lemmy-style spoilers, and a line break wherever you press Enter.
+  To nest a list, indent the inner items to line up with the text of the item above (two spaces after
+  <code>-</code>, three after <code>1.</code>).</p>
   <p class="hint">Inline spoilers are revealed by hovering over them or tapping them.
   Other fediverse software may show spoilers and quote headers as plain text.</p>
   {% else %}
