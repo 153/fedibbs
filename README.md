@@ -93,6 +93,9 @@ fedibbs users can also follow and post in communities hosted on those servers.
   `:(`, `<3`, `:lol:`, `:roll:` and the like shows a smilie (not in code or links). Other servers get
   them as Mastodon-style custom emoji (`:grin:` plus an `Emoji` tag), so Mastodon and Misskey show the
   pictures and others show the text.
+- A preview above the text box shows the post as it will look, rendered by the server, and
+  updates as you type. Untick "View live preview of post" (the browser remembers it) and a Preview
+  button next to Post updates it only when you press it.
 - Typing `@` and a few letters suggests people to mention: those in the thread first, then this
   server's users, then people elsewhere it knows. Arrows and Enter or Tab pick one.
 - Drafts save themselves every few seconds once what you've written is over 50 characters (they

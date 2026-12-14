@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import bulk_icon, tag_field, tag_chip, sf_crumbs, author_link, author_card_name, sf_link, pager, avatar, editor, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button, poll_box %}
+{% from "macros.html" import bulk_icon, tag_field, tag_chip, sf_crumbs, author_link, author_card_name, sf_link, pager, avatar, editor, live_preview_check, preview_button, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button, poll_box %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
 {% block head %}{% if not thread.deleted and open_to_guests(thread.subforum) %}<link rel="alternate" type="application/atom+xml" title="{{ thread.title }}: replies" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
@@ -254,9 +254,11 @@
     {{ attachment_field() }}
     <label class="check subscribe-check"><input type="checkbox" name="subscribe" value="true"{% if subscribed %} checked{% endif %}>
       Notify me of new replies to this thread</label>
+    {{ live_preview_check() }}
     <div class="form-actions">
       <button class="btn">Post reply</button>
       {{ draft_button(draft_key, draft and not draft_loaded) }}
+      {{ preview_button() }}
       {% if reply_to %}<a href="/t/{{ thread.id }}?page={{ page }}#reply">Reply to the thread instead</a>{% endif %}
     </div>
   </form>

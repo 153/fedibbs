@@ -251,6 +251,7 @@ blockquote.quote:has(+ .quote-toggle) { margin-bottom: 2px; }
 .fmt-toggle { display: inline-flex; gap: 14px; }
 .fmt-toggle label { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-weight: 500; cursor: pointer; }
 .fmt-toggle input { width: auto; margin: 0; }
+.preview-toggle[hidden], .preview-now[hidden] { display: none; }
 .editor + button, .editor + .btn { margin-top: 2px; }
 
 /* quotes with an author */

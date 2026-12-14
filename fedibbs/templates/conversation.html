@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import avatar, author_link, author_card_name, pager, editor, draft_notice, draft_discard_form, draft_button %}
+{% from "macros.html" import avatar, author_link, author_card_name, pager, editor, live_preview_check, preview_button, draft_notice, draft_discard_form, draft_button %}
 {%- macro names(people) -%}
   {%- for u in people -%}
     {{ author_link(u) }}{% if not loop.last %}{{ ' and ' if loop.revindex == 2 else ', ' }}{% endif %}
@@ -53,9 +53,11 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if to %}<input type="hidden" name="to" value="{{ to }}">{% endif %}
     {{ editor(body, fmt, rows=6, required=True, placeholder="Write a private message", id="message-body") }}
+    {{ live_preview_check() }}
     <div class="form-actions">
       <button class="btn">Send</button>
       {% if draft_key %}{{ draft_button(draft_key, draft and not draft_loaded) }}{% endif %}
+      {{ preview_button() }}
     </div>
   </form>
   {% if draft_key %}{{ draft_discard_form(draft, draft_key, draft_next, csrf) }}{% endif %}

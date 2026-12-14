@@ -337,6 +337,16 @@
   {%- endif %}
 {%- endmacro %}
 
+{# The live-preview switch and the Preview button for a form with an editor(); site.js shows
+   them (the preview needs scripts) and keeps the switch's choice in the browser. #}
+{% macro live_preview_check() -%}
+  <label class="check preview-toggle" hidden><input type="checkbox" checked> View live preview of post</label>
+{%- endmacro %}
+
+{% macro preview_button() -%}
+  <button type="button" class="btn secondary preview-now" hidden>Preview</button>
+{%- endmacro %}
+
 {% macro draft_button(key="", pending=False) -%}
   <button class="btn secondary" name="action" value="draft" formnovalidate
     {%- if key %} data-draft-key="{{ key }}"{% endif %}{% if pending %} data-draft-pending{% endif %}>Save draft</button>

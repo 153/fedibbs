@@ -10,7 +10,32 @@
   // ---- live preview ------------------------------------------------------------------
   // Any <textarea data-preview="ID"> gets #ID filled with the server-rendered (sanitized)
   // HTML of its contents, in the syntax picked by the form's Markdown/BBCode toggle.
-  var DELAY = 250;
+  // Only the blocks that changed are replaced, so pictures, smilies and opened spoilers
+  // elsewhere in the draft stay put instead of being rebuilt (which made the box blink).
+  // The form's "View live preview of post" switch stops it following your typing (the
+  // choice is remembered); while it's off, the form's Preview button renders it on demand.
+  var DELAY = 400;
+  var PREVIEW_KEY = "fedibbs-preview";
+
+  function previewWanted() {
+    try { return localStorage.getItem(PREVIEW_KEY) !== "off"; } catch (err) { return true; }
+  }
+
+  // Swap out.childNodes for those of `html`, keeping the unchanged ones at both ends.
+  function patchChildren(out, html) {
+    var tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    var next = Array.prototype.slice.call(tpl.content.childNodes);
+    var old = Array.prototype.slice.call(out.childNodes);
+    var head = 0;
+    while (head < old.length && head < next.length && old[head].isEqualNode(next[head])) head++;
+    var tail = 0;
+    while (tail < old.length - head && tail < next.length - head &&
+           old[old.length - 1 - tail].isEqualNode(next[next.length - 1 - tail])) tail++;
+    var before = tail ? old[old.length - tail] : null;
+    old.slice(head, old.length - tail).forEach(function (n) { out.removeChild(n); });
+    next.slice(head, next.length - tail).forEach(function (n) { out.insertBefore(n, before); });
+  }
 
   document.querySelectorAll("textarea[data-preview]").forEach(function (ta) {
     var box = document.getElementById(ta.dataset.preview);
@@ -19,25 +44,52 @@
     if (!out || !csrf) return;
 
     var timer = null;
-    var seq = 0;   // ignore responses that arrive after a newer request
+    var seq = 0;      // ignore responses that arrive after a newer request
+    var shown = "";   // the text + syntax the preview currently shows
+    var live = previewWanted();
+    var toggle = ta.form.querySelector(".preview-toggle");
+    var now = ta.form.querySelector(".preview-now");
+    if (!toggle || !now) live = true;   // a form without the switch always previews live
 
-    function update() {
+    if (toggle) {
+      var check = toggle.querySelector("input");
+      check.checked = live;
+      toggle.hidden = false;
+      if (now) now.hidden = live;
+      check.addEventListener("change", function () {
+        live = check.checked;
+        try { localStorage.setItem(PREVIEW_KEY, live ? "on" : "off"); } catch (err) { /* private mode */ }
+        if (now) now.hidden = live;
+        if (live) update();
+      });
+    }
+    if (now) now.addEventListener("click", function () { update(true); });
+
+    // `asked`: the Preview button, which works while live preview is off.
+    function update(asked) {
+      if (!live && asked !== true) return;
       var text = ta.value;
-      var mine = ++seq;
+      var fmt = selectedFormat(ta.form);
+      var key = fmt + "\n" + text;
       if (!text.trim()) {
+        seq++;
+        shown = "";
         box.hidden = true;
-        out.innerHTML = "";
+        out.textContent = "";
         return;
       }
+      if (key === shown) return;
+      var mine = ++seq;
       fetch("/preview", {
         method: "POST",
         credentials: "same-origin",
-        body: new URLSearchParams({ csrf: csrf.value, body: text, format: selectedFormat(ta.form) })
+        body: new URLSearchParams({ csrf: csrf.value, body: text, format: fmt })
       }).then(function (r) {
         return r.ok ? r.text() : Promise.reject(r.status);
       }).then(function (html) {
         if (mine !== seq) return;
-        out.innerHTML = html;   // already sanitized server-side, same as a posted message
+        patchChildren(out, html);   // already sanitized server-side, same as a posted message
+        shown = key;
         box.hidden = false;
       }).catch(function () { /* keep the last good preview */ });
     }

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import tag_field, editor, attachment_field %}
+{% from "macros.html" import tag_field, editor, live_preview_check, preview_button, attachment_field %}
 {% block title %}Edit · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <section class="card">
@@ -11,7 +11,11 @@
     <label for="body">Body</label>
     {{ editor(item.source or '', item.source_format or 'markdown', rows=12) }}
     {{ attachment_field(item) }}
-    <button class="btn">Save</button>
+    {{ live_preview_check() }}
+    <div class="form-actions">
+      <button class="btn">Save</button>
+      {{ preview_button() }}
+    </div>
   </form>
 </section>
 {% endblock %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import tag_field, sf_crumbs, editor, attachment_field, draft_notice, draft_discard_form, draft_button %}
+{% from "macros.html" import tag_field, sf_crumbs, editor, live_preview_check, preview_button, attachment_field, draft_notice, draft_discard_form, draft_button %}
 {% block title %}New thread · {{ sf.title or sf.name }}{% endblock %}
 {% block content %}
 <div class="crumbs">{{ sf_crumbs(sf) }} › New thread</div>
@@ -37,9 +37,11 @@
     {% endif %}
     <label class="check subscribe-check"><input type="checkbox" name="subscribe" value="true"{% if subscribe %} checked{% endif %}>
       Notify me of replies to this thread</label>
+    {{ live_preview_check() }}
     <div class="form-actions">
       <button class="btn">Post thread</button>
       {{ draft_button(draft_key, draft and not draft_loaded) }}
+      {{ preview_button() }}
     </div>
   </form>
   {{ draft_discard_form(draft, draft_key, draft_next, csrf) }}

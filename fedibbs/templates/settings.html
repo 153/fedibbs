@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import avatar, editor, author_link %}
+{% from "macros.html" import avatar, editor, live_preview_check, preview_button, author_link %}
 {% block title %}Settings · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <section class="narrow card">
@@ -83,7 +83,11 @@
     {{ editor(signature_draft if signature_draft is defined else (user.signature_source or ''),
               signature_fmt if signature_fmt is defined else (user.signature_format or user.post_format or 'markdown'),
               rows=3, placeholder="e.g. a favourite quote or a link to your site", id="signature-body") }}
-    <button class="btn small">Save signature</button>
+    {{ live_preview_check() }}
+    <div class="form-actions">
+      <button class="btn small">Save signature</button>
+      {{ preview_button() }}
+    </div>
   </form>
 </section>
 {% endif %}
