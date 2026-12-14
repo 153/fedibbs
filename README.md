@@ -57,10 +57,14 @@ fedibbs users can also follow and post in communities hosted on those servers.
   can take it out again. Admins arrange everything from Admin › Categories. Other servers don't
   see the nesting: to them each is a community of its own. If a parent is deleted, its subforums
   show on the front page until it's restored.
-- Thread tags: each subforum's moderators can offer up to 20 tags (Question, Review…), each with a
-  colour, and can require one on new threads. A thread's tag is shown before its title and links to
-  the subforum's threads with that tag; the author or a moderator can change it. Tags stay on this
-  server (other servers see the plain title), and a moved thread loses its tag.
+- Thread tags: tags belong to one subforum each. Its moderators offer up to 20 (Question,
+  Review…), each with a colour, and can require one on new threads. Or they let members add tags:
+  then the tag field takes any name, suggesting the subforum's tags as you type, and a new one joins
+  the list (up to 100; moderators can still rename, recolour or delete them). A tag can be for
+  moderators only (Announcement, Solved): only they can put it on a thread or take it off, and others
+  don't see it offered. A thread's tag is shown before its title and links to the subforum's threads
+  with that tag; the author or a moderator can change it while writing, editing or from the thread
+  page. Tags stay on this server (other servers see the plain title), and a moved thread loses its tag.
 - User groups: admins make groups (Staff, Trusted, Supporters…) in Admin › Groups, each with a
   colour, and add members by name. A group can show as a badge beside its members' names on posts
   and profiles. A subforum's moderators can let only some groups start threads, or reply; moderators

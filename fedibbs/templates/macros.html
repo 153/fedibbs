@@ -22,6 +22,24 @@
   </fieldset>
 {%- endmacro %}
 
+{% macro tag_field(sf, tags, chosen_id=None, typed=None, label=True) -%}
+  {%- set required = sf.require_tag and not is_mod -%}
+  {%- if sf.open_tags %}
+  {%- set current = (tags|selectattr('id', 'equalto', chosen_id)|first) if chosen_id else none %}
+  <label>{% if label %}Tag{% if not sf.require_tag %} <span class="meta">(optional)</span>{% endif %}{% endif %}
+    <input name="tag_name" list="tags-of-{{ sf.id }}" maxlength="32" autocomplete="off"
+           value="{{ typed if typed is not none else (current.name if current else '') }}"
+           placeholder="Pick one or type a new one"{% if required %} required{% endif %}{% if not label %} aria-label="Tag"{% endif %}></label>
+  <datalist id="tags-of-{{ sf.id }}">{% for t in tags %}<option value="{{ t.name }}">{% endfor %}</datalist>
+  {%- elif tags %}
+  <label>{% if label %}Tag{% if not sf.require_tag %} <span class="meta">(optional)</span>{% endif %}{% endif %}
+    <select name="tag_id"{% if required %} required{% endif %}{% if not label %} aria-label="Tag"{% endif %}>
+      <option value="">{{ 'Choose a tag' if required else 'No tag' }}</option>
+      {% for t in tags %}<option value="{{ t.id }}"{% if chosen_id == t.id %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+    </select></label>
+  {%- endif %}
+{%- endmacro %}
+
 {% macro visibility_tag(sf) -%}
   {%- if sf.local and sf.visibility != 'public' -%}
   <span class="tag muted visibility-tag" title="{{ {'local': 'Not sent to other servers', 'members': 'Only members of this server can read it', 'groups': 'Only some groups can read it'}[sf.visibility] }}">

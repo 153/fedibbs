@@ -192,6 +192,13 @@ def test_thread_tags(make_client):
     other.post(f"/t/{asked}/tag", data={"tag_id": "", "csrf": otok})
     with SessionLocal() as db:
         assert db.get(Thread, asked).tag_id == rv
+    # The edit form offers the tag too.
+    edit = u.get(f"/t/{asked}/edit").text
+    assert f'<option value="{rv}" selected>Review</option>' in edit
+    u.post(f"/t/{asked}/edit", data={"title": "How do I castle?", "body": "x", "tag_id": str(q), "csrf": utok})
+    with SessionLocal() as db:
+        assert db.get(Thread, asked).tag_id == q
+    u.post(f"/t/{asked}/edit", data={"title": "How do I castle?", "body": "x", "tag_id": str(rv), "csrf": utok})
     # Required tags: a reader's untagged thread is refused; moderators may skip it.
     a.post(f"/f/tagged{n}/mod/tags", data={"action": "require", "on": "true", "csrf": tok})
     r = u.post(f"/f/tagged{n}/new", data={"title": "No tag", "body": "x", "csrf": utok})
@@ -213,6 +220,69 @@ def test_thread_tags(make_client):
     a.post(f"/f/tagged{n}/mod/tags", data={"action": "delete", "tag_id": str(q), "csrf": tok})
     with SessionLocal() as db:
         assert db.get(Thread, asked).tag_id is None and db.get(SubforumTag, q) is None
+
+
+def test_member_tags_and_mod_only_tags(make_client):
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import SubforumTag, Thread
+    n = _uid()
+    a = make_client()
+    tok = _admin(a, f"opentags{n}")
+    _new_sf(a, tok, f"open{n}")
+    sf = _sf(f"open{n}")
+    a.post(f"/f/open{n}/mod/tags", data={"action": "add", "name": "Solved", "colour": "green", "mod_only": "true",
+                                         "csrf": tok})
+    a.post(f"/f/open{n}/mod/tags", data={"action": "add", "name": "Question", "csrf": tok})
+
+    def tags():
+        with SessionLocal() as db:
+            return {t.name: t for t in db.query(SubforumTag).filter_by(subforum_id=sf.id)}
+    solved, question = tags()["Solved"].id, tags()["Question"].id
+    u = make_client()
+    utok = register(u, f"member{n}")
+    # Closed (the default): members pick, and can't make up a tag.
+    form = u.get(f"/f/open{n}/new").text
+    assert '<select name="tag_id"' in form and ">Question<" in form and ">Solved<" not in form
+    r = u.post(f"/f/open{n}/new", data={"title": "Made up", "body": "x", "tag_name": "Mine", "csrf": utok})
+    assert r.status_code == 400 and "no tag called Mine" in r.text and "Mine" not in tags()
+    # Moderators-only tags: members can't use them...
+    r = u.post(f"/f/open{n}/new", data={"title": "Sneaky", "body": "x", "tag_id": str(solved), "csrf": utok})
+    assert r.status_code == 403 and "Only moderators can tag threads Solved" in r.text
+    r = u.post(f"/f/open{n}/new", data={"title": "Mine", "body": "x", "tag_id": str(question), "csrf": utok})
+    t = int(r.headers["location"].rsplit("/", 1)[1])
+    # ...a moderator can, and then the author can't take it off.
+    a.post(f"/t/{t}/tag", data={"tag_id": str(solved), "csrf": tok})
+    page = u.get(f"/t/{t}/edit").text
+    assert f'<option value="{solved}" selected>Solved</option>' in page
+    u.post(f"/t/{t}/tag", data={"tag_id": str(question), "csrf": utok})
+    with SessionLocal() as db:
+        assert db.get(Thread, t).tag_id == solved
+    # Editing without touching the tag still works.
+    r = u.post(f"/t/{t}/edit", data={"title": "Mine, edited", "body": "x", "tag_id": str(solved), "csrf": utok})
+    with SessionLocal() as db:
+        assert db.get(Thread, t).title == "Mine, edited"
+    # Open: members type a tag; an existing name (any capitals) is reused, a new one joins the list.
+    a.post(f"/f/open{n}/mod/tags", data={"action": "open", "on": "true", "csrf": tok})
+    form = u.get(f"/f/open{n}/new").text
+    assert 'name="tag_name"' in form and '<option value="Question">' in form and '<option value="Solved">' not in form
+    r = u.post(f"/f/open{n}/new", data={"title": "Again", "body": "x", "tag_name": "question", "csrf": utok})
+    with SessionLocal() as db:
+        assert db.get(Thread, int(r.headers["location"].rsplit("/", 1)[1])).tag_id == question
+    r = u.post(f"/f/open{n}/new", data={"title": "New tag", "body": "x", "tag_name": "  Show  off ", "csrf": utok})
+    new = int(r.headers["location"].rsplit("/", 1)[1])
+    added = tags()["Show off"]
+    assert added.colour == "grey" and not added.mod_only
+    with SessionLocal() as db:
+        assert db.get(Thread, new).tag_id == added.id
+    assert u.post(f"/f/open{n}/new", data={"title": "x", "body": "x", "tag_name": "solved",
+                                           "csrf": utok}).status_code == 403
+    # A thread that's refused doesn't leave its new tag behind.
+    r = u.post(f"/f/open{n}/new", data={"title": "", "body": "x", "tag_name": "Orphan", "csrf": utok})
+    assert r.status_code == 400 and "Orphan" not in tags()
+    # Required tags with open tagging: an empty tag is refused even before any tags exist.
+    a.post(f"/f/open{n}/mod/tags", data={"action": "require", "on": "true", "csrf": tok})
+    r = u.post(f"/f/open{n}/new", data={"title": "None", "body": "x", "tag_name": "", "csrf": utok})
+    assert r.status_code == 400 and "Choose a tag" in r.text
 
 
 def _directory(n, domain, names, nsfw=()):

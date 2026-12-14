@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import tag_chip, sf_crumbs, author_link, author_card_name, sf_link, pager, avatar, editor, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button, poll_box %}
+{% from "macros.html" import tag_field, tag_chip, sf_crumbs, author_link, author_card_name, sf_link, pager, avatar, editor, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button, poll_box %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
 {% block head %}{% if not thread.deleted and open_to_guests(thread.subforum) %}<link rel="alternate" type="application/atom+xml" title="{{ thread.title }}: replies" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
@@ -23,15 +23,12 @@
   <button class="link">{{ 'Mark NSFW' if nsfw_to else 'Remove NSFW mark' }}</button>
 </form>
 {% elif nsfw_why %}<span class="meta">{{ nsfw_why }}</span>{% endif %}
-{% if tag_choices %}
+{% if can_tag and (tag_choices or sf.open_tags) %}
 <details class="inline-menu tag-menu">
   <summary class="link">{{ 'Change tag' if thread.tag else 'Add a tag' }}</summary>
   <form method="post" action="/t/{{ thread.id }}/tag">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <select name="tag_id" aria-label="Tag">
-      <option value="">No tag</option>
-      {% for t in tag_choices %}<option value="{{ t.id }}"{% if t.id == thread.tag_id %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
-    </select>
+    {{ tag_field(sf, tag_choices, thread.tag_id, label=False) }}
     <button class="btn small">Save</button>
   </form>
 </details>

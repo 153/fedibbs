@@ -652,7 +652,8 @@ def new_thread_form(request: Request, handle: str, draft: bool = False, db: Sess
         d = ctx["draft"]
         ctx.update(title=d.title or "", body=d.body, fmt=d.format or fmt)
     return render(request, "thread_new.html", user, sf=sf, durations=services.POLL_DURATIONS,
-                  tags=services.subforum_tags(db, sf) if sf.local else [], **{"fmt": fmt, **ctx})
+                  tags=services.tag_choices(db, user, sf) if sf.local else [],
+                  is_mod=services.is_moderator(db, user, sf), **{"fmt": fmt, **ctx})
 
 
 @router.post("/f/{handle}/new", dependencies=[Depends(verify_csrf)])
@@ -660,11 +661,11 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
                fmt: str = Form("markdown", alias="format"), subscribe: bool = Form(False),
                action: str = Form("post"), attachment: list[UploadFile] = File([]),
                poll_options: str = Form(""), poll_multiple: bool = Form(False), poll_duration: str = Form(""),
-               nsfw: bool = Form(False), tag_id: str = Form(""), db: Session = Depends(get_db),
-               user: User = Depends(require_user)):
+               nsfw: bool = Form(False), tag_id: str = Form(""), tag_name: str | None = Form(None),
+               db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle, user)
     key = services.draft_key("thread", sf.id)
-    tag = db.get(SubforumTag, int(tag_id)) if tag_id.isdigit() else None
+    tag = None
     poll = services.PollSpec(poll_options, poll_multiple, poll_duration)
     poll_form = {"poll_options": poll_options, "poll_multiple": poll_multiple, "poll_duration": poll_duration}
     try:
@@ -673,14 +674,18 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
             flash(request, "Draft saved." + (" Attachments aren't saved with drafts; attach the files again "
                                              "when you post." if _chose_file(attachment) else ""))
             return redirect(f"{sf_path(sf)}/new?draft=1")
+        tag = _form_tag(db, user, sf, tag_id, tag_name)
         thread = services.create_thread(db, user, sf, title, body, fmt, _read_attachments(attachment),
                                         poll=None if poll.empty else poll, nsfw=nsfw, tag=tag)
     except ServiceError as e:
+        db.rollback()                        # a tag typed for it isn't kept
+        tag = None if tag is None or tag_name is not None else db.get(SubforumTag, int(tag_id))
         flash(request, e.message, "error")
         ctx = _draft_context(db, user, key, False, f"{sf_path(sf)}/new")
         return render(request, "thread_new.html", user, sf=sf, title=title, body=body, fmt=fmt,
                       subscribe=subscribe, nsfw=nsfw, status_code=e.status, durations=services.POLL_DURATIONS,
-                      tags=services.subforum_tags(db, sf) if sf.local else [], tag_id=tag.id if tag else None,
+                      tags=services.tag_choices(db, user, sf) if sf.local else [], tag_id=tag.id if tag else None,
+                      tag_name=tag_name, is_mod=services.is_moderator(db, user, sf),
                       **poll_form, **ctx)
     services.delete_draft(db, user, key)
     if subscribe:
@@ -791,13 +796,17 @@ def bulk_moderate(request: Request, handle: str, action: str = Form(""), thread_
 
 @router.post("/f/{handle}/mod/tags", dependencies=[Depends(verify_csrf)])
 def mod_tags(request: Request, handle: str, action: str = Form(...), tag_id: str = Form(""), name: str = Form(""),
-             colour: str = Form("grey"), on: bool = Form(False), db: Session = Depends(get_db),
+             colour: str = Form("grey"), on: bool = Form(False), mod_only: bool = Form(False),
+             db: Session = Depends(get_db),
              user: User = Depends(require_user)):
     """A subforum's thread tags: add, rename or recolour, reorder, delete; and whether one is needed."""
     sf = get_subforum_or_404(db, handle, user)
     if action == "add":
-        if _try(request, services.add_tag, db, user, sf, name, colour):
+        if _try(request, services.add_tag, db, user, sf, name, colour, mod_only):
             flash(request, f"Added the tag “{' '.join(name.split())}”.")
+    elif action == "open":
+        if _try(request, services.set_open_tags, db, user, sf, on):
+            flash(request, "Members can add tags now." if on else "Only moderators add tags now.")
     elif action == "require":
         if _try(request, services.set_require_tag, db, user, sf, on):
             flash(request, "New threads need a tag now." if on else "Tags are optional now.")
@@ -806,7 +815,7 @@ def mod_tags(request: Request, handle: str, action: str = Form(...), tag_id: str
         if tag is None or tag.subforum_id != sf.id:
             raise HTTPException(404, "No such tag.")
         if action == "update":
-            if _try(request, services.update_tag, db, user, tag, name, colour):
+            if _try(request, services.update_tag, db, user, tag, name, colour, mod_only):
                 flash(request, "Saved the tag.")
         elif action == "delete":
             label = tag.name
@@ -979,9 +988,10 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
     history_links = {k for k in services.revision_counts(
         db, [x for x in edited.values() if isinstance(x, Thread)], [x for x in edited.values() if isinstance(x, Post)])
         if services.can_see_history(db, user, edited[k])}
-    tag_choices = services.subforum_tags(db, sf) if services.can_tag(db, user, thread) else []
+    can_tag = services.can_tag(db, user, thread)
+    tag_choices = services.tag_choices(db, user, sf, thread.tag_id) if can_tag else []
     return render(request, "thread.html", user, thread=thread, sf=sf, posts=posts, page=page, pages=pages,
-                  is_mod=is_mod, tag_choices=tag_choices, nsfw_choice=services.nsfw_choice(user, thread), can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
+                  is_mod=is_mod, tag_choices=tag_choices, can_tag=can_tag, nsfw_choice=services.nsfw_choice(user, thread), can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
                   subscribed=services.is_subscribed(db, user, thread), likers=likers, liked=liked,
                   likes_received=services.likes_received(db, authors),
                   post_counts=services.post_counts(db, authors), fetching_comments=fetching_comments,
@@ -1169,7 +1179,11 @@ def edit_thread_form(request: Request, thread_id: int, db: Session = Depends(get
     thread = get_thread_or_404(db, thread_id, user)
     if thread.author_id != user.id:
         raise HTTPException(403)
-    return render(request, "edit.html", user, kind="thread", item=thread, action=f"/t/{thread.id}/edit")
+    can_tag = services.can_tag(db, user, thread)
+    return render(request, "edit.html", user, kind="thread", item=thread, action=f"/t/{thread.id}/edit",
+                  tags=services.tag_choices(db, user, thread.subforum, thread.tag_id) if can_tag else [],
+                  can_tag=can_tag,
+                  sf=thread.subforum, is_mod=services.is_moderator(db, user, thread.subforum))
 
 
 @router.post("/t/{thread_id}/vote", dependencies=[Depends(verify_csrf)])
@@ -1188,9 +1202,12 @@ def poll_vote(request: Request, thread_id: int, option: list[int] = Form([]), ac
 @router.post("/t/{thread_id}/edit", dependencies=[Depends(verify_csrf)])
 def edit_thread(request: Request, thread_id: int, title: str = Form(""), body: str = Form(""),
                 fmt: str = Form("markdown", alias="format"), remove_attachment: list[str] = Form([]),
-                attachment: list[UploadFile] = File([]),
+                attachment: list[UploadFile] = File([]), tag_id: str | None = Form(None),
+                tag_name: str | None = Form(None),
                 db: Session = Depends(get_db), user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id, user)
+    if (tag_id is not None or tag_name is not None) and not _change_tag(request, db, user, thread, tag_id or "", tag_name):
+        return redirect(f"/t/{thread.id}/edit")
     if not _try(request, lambda: services.edit_thread(db, user, thread, title, body, fmt,
                                                       _read_attachments(attachment), remove_attachment)):
         return redirect(f"/t/{thread.id}/edit")
@@ -1246,15 +1263,40 @@ def move_thread(request: Request, thread_id: int, to: int = Form(...), reason: s
 
 
 @router.post("/t/{thread_id}/tag", dependencies=[Depends(verify_csrf)])
-def tag_thread(request: Request, thread_id: int, tag_id: str = Form(""), db: Session = Depends(get_db),
-               user: User = Depends(require_user)):
+def tag_thread(request: Request, thread_id: int, tag_id: str = Form(""), tag_name: str | None = Form(None),
+               db: Session = Depends(get_db), user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id, user)
-    tag = db.get(SubforumTag, int(tag_id)) if tag_id.isdigit() else None
-    if tag_id and tag is None:
-        raise HTTPException(404, "No such tag.")
-    if _try(request, services.set_thread_tag, db, user, thread, tag):
-        flash(request, f"Tagged it {tag.name}." if tag else "Removed its tag.")
+    if _change_tag(request, db, user, thread, tag_id, tag_name):
+        flash(request, f"Tagged it {thread.tag.name}." if thread.tag_id else "Removed its tag.")
     return redirect(f"/t/{thread.id}")
+
+
+def _form_tag(db: Session, user: User, sf: Subforum, tag_id: str, tag_name: str | None) -> SubforumTag | None:
+    """The tag a form chose: typed (where members can add tags) or picked from the list."""
+    if tag_name is not None:
+        return services.tag_by_name(db, user, sf, tag_name)
+    if not tag_id.isdigit():
+        return None
+    tag = db.get(SubforumTag, int(tag_id))
+    if tag is None:
+        raise ServiceError("No such tag.", 404)
+    return tag
+
+
+def _change_tag(request: Request, db: Session, user: User, thread: Thread, tag_id: str,
+                tag_name: str | None) -> bool:
+    """Set the thread's tag from a form, if it changed. False (with a message shown) if refused."""
+    try:
+        if not services.can_tag(db, user, thread):
+            raise ServiceError("Only the thread's author and moderators can change its tag.", 403)
+        tag = _form_tag(db, user, thread.subforum, tag_id, tag_name)
+        if (tag.id if tag else None) != thread.tag_id:
+            services.set_thread_tag(db, user, thread, tag)
+        return True
+    except ServiceError as e:
+        db.rollback()
+        flash(request, e.message, "error")
+        return False
 
 
 @router.post("/t/{thread_id}/pin", dependencies=[Depends(verify_csrf)])

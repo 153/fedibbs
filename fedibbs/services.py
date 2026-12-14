@@ -2824,6 +2824,7 @@ def set_visibility(db: Session, admin: User, sf: Subforum, visibility: str, read
 TAG_COLOURS = {"grey": "Grey", "blue": "Blue", "green": "Green", "amber": "Amber", "red": "Red",
                "purple": "Purple", "teal": "Teal", "pink": "Pink"}
 MAX_TAGS = 20
+MAX_OPEN_TAGS = 100      # when members add tags too
 MAX_TAG_NAME = 32
 
 
@@ -2843,24 +2844,39 @@ def _tag_name(db: Session, sf: Subforum, name: str, tag: SubforumTag | None = No
     return name
 
 
-def add_tag(db: Session, actor: User, sf: Subforum, name: str, colour: str = "grey") -> SubforumTag:
+def _tag_limit(sf: Subforum) -> int:
+    return MAX_OPEN_TAGS if sf.open_tags else MAX_TAGS
+
+
+def tag_choices(db: Session, user: User | None, sf: Subforum, current_id: int | None = None) -> list[SubforumTag]:
+    """The tags `user` can pick here: all of them for moderators, else those that aren't
+    moderators-only (plus the thread's current one, so it shows as chosen)."""
+    tags = subforum_tags(db, sf)
+    if user is not None and is_moderator(db, user, sf):
+        return tags
+    return [t for t in tags if not t.mod_only or t.id == current_id]
+
+
+def add_tag(db: Session, actor: User, sf: Subforum, name: str, colour: str = "grey",
+            mod_only: bool = False) -> SubforumTag:
     require_moderator(db, actor, sf)
     tags = subforum_tags(db, sf)
-    if len(tags) >= MAX_TAGS:
-        raise ServiceError(f"A subforum can have up to {MAX_TAGS} tags.")
+    if len(tags) >= _tag_limit(sf):
+        raise ServiceError(f"A subforum can have up to {_tag_limit(sf)} tags.")
     tag = SubforumTag(subforum_id=sf.id, name=_tag_name(db, sf, name),
-                      colour=colour if colour in TAG_COLOURS else "grey",
+                      colour=colour if colour in TAG_COLOURS else "grey", mod_only=mod_only,
                       position=(max((t.position for t in tags), default=0) + 1))
     db.add(tag)
     db.commit()
     return tag
 
 
-def update_tag(db: Session, actor: User, tag: SubforumTag, name: str, colour: str) -> None:
+def update_tag(db: Session, actor: User, tag: SubforumTag, name: str, colour: str, mod_only: bool = False) -> None:
     sf = db.get(Subforum, tag.subforum_id)
     require_moderator(db, actor, sf)
     tag.name = _tag_name(db, sf, name, tag)
     tag.colour = colour if colour in TAG_COLOURS else tag.colour
+    tag.mod_only = mod_only
     db.commit()
 
 
@@ -2879,9 +2895,39 @@ def move_tag(db: Session, actor: User, tag: SubforumTag, direction: str) -> None
     db.commit()
 
 
+def set_open_tags(db: Session, actor: User, sf: Subforum, on: bool) -> None:
+    """Whether people posting here can add tags of their own, or only pick the moderators'."""
+    require_moderator(db, actor, sf)
+    sf.open_tags = on
+    db.commit()
+
+
+def tag_by_name(db: Session, actor: User, sf: Subforum, name: str) -> SubforumTag | None:
+    """The tag someone typed: one of the subforum's (any capitals), or, where members can add
+    tags, a new one added to its list (not saved until the thread is). Empty: no tag."""
+    name = " ".join(name.split())
+    if not name:
+        return None
+    for t in subforum_tags(db, sf):
+        if t.name.lower() == name.lower():
+            return t
+    if not sf.local or not (sf.open_tags or is_moderator(db, actor, sf)):
+        raise ServiceError(f"There's no tag called {name} here: choose one of the subforum's tags.")
+    if actor.is_suspended or actor.is_silenced:
+        raise ServiceError("You can't add tags.", 403)
+    tags = subforum_tags(db, sf)
+    if len(tags) >= _tag_limit(sf):
+        raise ServiceError(f"This subforum has its full {_tag_limit(sf)} tags: choose one of them.")
+    tag = SubforumTag(subforum_id=sf.id, name=_tag_name(db, sf, name), colour="grey",
+                      position=max((t.position for t in tags), default=0) + 1)
+    db.add(tag)
+    db.flush()
+    return tag
+
+
 def set_require_tag(db: Session, actor: User, sf: Subforum, on: bool) -> None:
     require_moderator(db, actor, sf)
-    if on and not subforum_tags(db, sf):
+    if on and not subforum_tags(db, sf) and not sf.open_tags:
         raise ServiceError("Add some tags first.")
     sf.require_tag = on
     db.commit()
@@ -2890,7 +2936,10 @@ def set_require_tag(db: Session, actor: User, sf: Subforum, on: bool) -> None:
 def _check_tag_choice(db: Session, actor: User, sf: Subforum, tag: SubforumTag | None) -> None:
     if tag is not None and tag.subforum_id != sf.id:
         raise ServiceError("That tag belongs to another subforum.")
-    if tag is None and sf.require_tag and sf.local and not is_moderator(db, actor, sf) and subforum_tags(db, sf):
+    if tag is not None and tag.mod_only and not is_moderator(db, actor, sf):
+        raise ServiceError(f"Only moderators can tag threads {tag.name}.", 403)
+    if tag is None and sf.require_tag and sf.local and not is_moderator(db, actor, sf) \
+            and (sf.open_tags or subforum_tags(db, sf)):
         raise ServiceError("Choose a tag for your thread.")
 
 
@@ -2904,6 +2953,9 @@ def can_tag(db: Session, user: User | None, thread: Thread) -> bool:
 def set_thread_tag(db: Session, actor: User, thread: Thread, tag: SubforumTag | None) -> None:
     if not can_tag(db, actor, thread):
         raise ServiceError("Only the thread's author and moderators can change its tag.", 403)
+    if thread.tag is not None and thread.tag.mod_only and (tag is None or tag.id != thread.tag_id) \
+            and not is_moderator(db, actor, thread.subforum):
+        raise ServiceError(f"Only moderators can change the {thread.tag.name} tag.", 403)
     _check_tag_choice(db, actor, thread.subforum, tag)
     thread.tag_id = tag.id if tag else None
     db.commit()

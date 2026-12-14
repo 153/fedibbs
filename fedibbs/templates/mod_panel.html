@@ -47,7 +47,8 @@
   <div class="card" id="tags">
     <h2>Thread tags</h2>
     <p class="meta">Labels people pick for their threads, such as Question or Review. They're shown before
-      the title, and readers can list just the threads with one. Only this server shows them.</p>
+      the title, and readers can list just the threads with one. Only this server shows them. Tick
+      <em>Moderators only</em> for tags such as Announcement or Solved, which only moderators can put on or take off.</p>
     {% if tags %}
     <ul class="placement">
       {% for t in tags %}
@@ -60,6 +61,7 @@
           <select name="colour" aria-label="Colour of {{ t.name }}">
             {% for key, label in tag_colours.items() %}<option value="{{ key }}"{% if key == t.colour %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select>
+          <label class="check inline-check" title="Only moderators can put it on a thread or take it off"><input type="checkbox" name="mod_only" value="true"{% if t.mod_only %} checked{% endif %}> Moderators only</label>
           <button class="btn small secondary" name="action" value="update">Save</button>
           <button class="btn small secondary arrow" name="action" value="up" title="Move up" aria-label="Move {{ t.name }} up"{% if loop.first %} disabled{% endif %}>↑</button>
           <button class="btn small secondary arrow" name="action" value="down" title="Move down" aria-label="Move {{ t.name }} down"{% if loop.last %} disabled{% endif %}>↓</button>
@@ -76,9 +78,18 @@
       <select name="colour" aria-label="Colour">
         {% for key, label in tag_colours.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
       </select>
+      <label class="check inline-check" title="Only moderators can put it on a thread or take it off"><input type="checkbox" name="mod_only" value="true"> Moderators only</label>
       <button class="btn small">Add tag</button>
     </form>
-    {% if tags %}
+    <form method="post" action="{{ sf_path(sf) }}/mod/tags">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="open">
+      <input type="hidden" name="on" value="{{ 'false' if sf.open_tags else 'true' }}">
+      <p class="meta">{% if sf.open_tags %}Anyone posting here can add a tag by typing a new one; it joins this list.
+        {% else %}People pick from these tags; only moderators add them.{% endif %}
+        <button class="link">{{ 'Only let moderators add tags' if sf.open_tags else 'Let members add tags' }}</button></p>
+    </form>
+    {% if tags or sf.open_tags %}
     <form method="post" action="{{ sf_path(sf) }}/mod/tags">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="require">

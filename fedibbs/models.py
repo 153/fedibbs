@@ -247,8 +247,9 @@ class SubforumGroupRule(Base):
 
 
 class SubforumTag(Base):
-    """A label a subforum's moderators offer for its threads ("Question", "Review"), shown before
-    their titles. Each thread has at most one. Only this server sees them."""
+    """A label for a subforum's threads ("Question", "Review"), shown before their titles. Each
+    belongs to one subforum; its moderators add them (and, if it lets them, so do people posting).
+    Each thread has at most one. Only this server sees them."""
 
     __tablename__ = "subforum_tags"
 
@@ -257,6 +258,8 @@ class SubforumTag(Base):
     name: Mapped[str] = mapped_column(String(32))
     colour: Mapped[str] = mapped_column(String(16), default="grey", server_default="grey")
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Only moderators can put it on a thread, or take it off ("Announcement", "Solved").
+    mod_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 
 class Subforum(Base):
@@ -301,6 +304,8 @@ class Subforum(Base):
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("subforums.id", ondelete="SET NULL"), index=True)
     # New threads here must have one of its tags (moderators aside).
     require_tag: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Anyone posting here can add a tag to its list by typing a new one (otherwise only moderators add them).
+    open_tags: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # A remote subforum an admin shows on the front page, in its "From other servers" table.
     on_front_page: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Who can read a local subforum: "public" (anyone, and it federates), or, kept on this server

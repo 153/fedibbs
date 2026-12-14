@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import sf_crumbs, editor, attachment_field, draft_notice, draft_discard_form, draft_button %}
+{% from "macros.html" import tag_field, sf_crumbs, editor, attachment_field, draft_notice, draft_discard_form, draft_button %}
 {% block title %}New thread · {{ sf.title or sf.name }}{% endblock %}
 {% block content %}
 <div class="crumbs">{{ sf_crumbs(sf) }} › New thread</div>
@@ -9,13 +9,7 @@
   {{ draft_notice(draft, draft_loaded, draft_next) }}
   <form method="post" action="{{ sf_path(sf) }}/new" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    {% if tags %}
-    <label>Tag{% if not sf.require_tag %} <span class="meta">(optional)</span>{% endif %}
-      <select name="tag_id"{% if sf.require_tag %} required{% endif %}>
-        <option value="">{{ 'Choose a tag' if sf.require_tag else 'No tag' }}</option>
-        {% for t in tags %}<option value="{{ t.id }}"{% if tag_id == t.id %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
-      </select></label>
-    {% endif %}
+    {% if sf.local %}{{ tag_field(sf, tags, tag_id, tag_name) }}{% endif %}
     <label>Title <input name="title" required maxlength="300" value="{{ title or '' }}"></label>
     <label for="body">Body</label>
     {{ editor(body or '', fmt, rows=12) }}
