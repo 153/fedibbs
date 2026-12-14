@@ -39,6 +39,9 @@ from .models import (
     SubforumBan,
     SubforumModerator,
     SubforumTag,
+    SubforumGroupRule,
+    UserGroup,
+    UserGroupMember,
     Subscription,
     Thread,
     User,
@@ -117,9 +120,18 @@ def _check_not_silenced(user: User) -> None:
         raise ServiceError(f"Your account is silenced{until}: you can read, but not post.", 403)
 
 
+def _check_can_see(db: Session, user: User, sf: Subforum) -> None:
+    """Posting needs reading; and only this server's members post in subforums kept here."""
+    if not user.local and not federates(sf):
+        raise ServiceError("This subforum is only on its own server.", 403)
+    if not can_read_subforum(db, user, sf):
+        raise ServiceError("No such subforum.", 404)
+
+
 def check_can_post_thread(db: Session, user: User, sf: Subforum) -> None:
     if sf.deleted:
         raise ServiceError("This subforum was deleted.", 410)
+    _check_can_see(db, user, sf)
     if user.is_suspended:
         raise ServiceError("Your account is suspended.", 403)
     _check_not_silenced(user)
@@ -127,6 +139,7 @@ def check_can_post_thread(db: Session, user: User, sf: Subforum) -> None:
         raise ServiceError("You are banned from this subforum.", 403)
     if sf.posting_restricted_to_mods and not is_moderator(db, user, sf):
         raise ServiceError("Only moderators can start threads here.", 403)
+    _check_group_rule(db, user, sf, "post", "start threads")
 
 
 def check_can_reply(db: Session, user: User, thread: Thread) -> None:
@@ -137,10 +150,12 @@ def check_can_reply(db: Session, user: User, thread: Thread) -> None:
         raise ServiceError("This thread was deleted.", 404)
     if thread.subforum.deleted:
         raise ServiceError("This subforum was deleted.", 410)
+    _check_can_see(db, user, thread.subforum)
     if is_banned(db, user, thread.subforum):
         raise ServiceError("You are banned from this subforum.", 403)
     if thread.locked and not is_moderator(db, user, thread.subforum):
         raise ServiceError("This thread is locked.", 403)
+    _check_group_rule(db, user, thread.subforum, "reply", "reply")
 
 
 def require_moderator(db: Session, user: User, sf: Subforum) -> None:
@@ -759,6 +774,12 @@ def _with_unread(q, user: User):
     return q.where(*where)
 
 
+def readable(db: Session, user: User | None):
+    """A condition leaving out threads in subforums `user` can't read (none, when all are public)."""
+    hidden = hidden_subforum_ids(db, user)
+    return Thread.subforum_id.not_in(hidden) if hidden else Thread.id.is_not(None)
+
+
 def unread_thread_ids(db: Session, user: User | None, threads) -> set[int]:
     ids = [t.id for t in threads]
     if user is None or not ids:
@@ -770,7 +791,7 @@ def subforums_with_unread(db: Session, user: User | None, subforum_ids) -> set[i
     ids = list(subforum_ids)
     if user is None or not ids:
         return set()
-    return set(db.scalars(_with_unread(select(Thread.subforum_id).distinct(), user)
+    return set(db.scalars(_with_unread(select(Thread.subforum_id).distinct(), user).where(readable(db, user))
                           .where(Thread.subforum_id.in_(ids))).all())
 
 
@@ -779,7 +800,8 @@ def unread_threads(db: Session, user: User, offset: int, limit: int) -> tuple[li
     (NSFW subforums only if the user wants to see them)."""
     followed = select(Subscription.subforum_id).where(Subscription.user_id == user.id)
     q = _with_unread(select(Thread).join(Subforum, Subforum.id == Thread.subforum_id), user) \
-        .where(or_(Subforum.local.is_(True), Thread.subforum_id.in_(followed)), Thread.author_id.not_in(ignored_by(user)))
+        .where(or_(Subforum.local.is_(True), Thread.subforum_id.in_(followed)), Thread.author_id.not_in(ignored_by(user)),
+               readable(db, user))
     q = q.where(Subforum.deleted.is_(False))
     if not user.show_nsfw:
         q = q.where(Subforum.nsfw.is_(False), Thread.nsfw.is_(False))
@@ -1064,7 +1086,7 @@ def list_bookmarks(db: Session, user: User, offset: int, limit: int) -> tuple[li
     """Newest first, leaving out what has since been deleted."""
     q = (select(Bookmark).join(Thread, Thread.id == Bookmark.thread_id)
          .outerjoin(Post, Post.id == Bookmark.post_id)
-         .where(Bookmark.user_id == user.id, Thread.deleted.is_(False),
+         .where(Bookmark.user_id == user.id, Thread.deleted.is_(False), readable(db, user),
                 or_(Bookmark.post_id.is_(None), Post.deleted.is_(False))))
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     return db.scalars(q.order_by(Bookmark.created_at.desc(), Bookmark.id.desc()).offset(offset).limit(limit)).all(), total
@@ -1776,7 +1798,7 @@ def set_thread_subscription(db: Session, user: User, thread: Thread, on: bool) -
     db.commit()
 
 
-def _visible_notifications(user: User):
+def _visible_notifications(user: User, db: Session | None = None):
     """Notifications for `user` whose thread/post still exist (deleted content is hidden), plus
     notices that a post of theirs was rejected."""
     from .models import Notification
@@ -1784,19 +1806,20 @@ def _visible_notifications(user: User):
             .join(Thread, Thread.id == Notification.thread_id)
             .outerjoin(Post, Post.id == Notification.post_id)
             .where(Notification.user_id == user.id,
+                   *([readable(db, user)] if db is not None else []),
                    or_(Notification.kind == "rejected",
                        Thread.deleted.is_(False) & or_(Notification.post_id.is_(None), Post.deleted.is_(False)))))
 
 
 def unread_count(db: Session, user: User) -> int:
     from .models import Notification
-    q = _visible_notifications(user).where(Notification.read.is_(False))
+    q = _visible_notifications(user, db).where(Notification.read.is_(False))
     return db.scalar(select(func.count()).select_from(q.subquery())) or 0
 
 
 def list_notifications(db: Session, user: User, offset: int, limit: int):
     from .models import Notification
-    q = _visible_notifications(user).order_by(Notification.created_at.desc(), Notification.id.desc())
+    q = _visible_notifications(user, db).order_by(Notification.created_at.desc(), Notification.id.desc())
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     return db.scalars(q.offset(offset).limit(limit)).all(), total
 
@@ -1845,13 +1868,13 @@ def set_signature(db: Session, user: User, source: str, fmt: str = "markdown") -
 
 
 def user_activity(db: Session, user: User, offset: int, limit: int,
-                  hide_nsfw: bool = False) -> tuple[list[Thread | Post], int]:
+                  hide_nsfw: bool = False, viewer: User | None = None) -> tuple[list[Thread | Post], int]:
     """A user's threads and replies together, newest first, leaving out deleted ones
     (and replies in deleted threads), and with `hide_nsfw` those in NSFW subforums.
     Returns (one page of items, total count)."""
     from sqlalchemy import literal, union_all
 
-    extra = [in_live_subforum(), *([not_nsfw()] if hide_nsfw else [])]
+    extra = [in_live_subforum(), readable(db, viewer), *([not_nsfw()] if hide_nsfw else [])]
     threads = (select(literal("t").label("kind"), Thread.id.label("id"), Thread.created_at.label("at"))
                .where(Thread.author_id == user.id, Thread.deleted.is_(False), *extra))
     posts = (select(literal("p").label("kind"), Post.id.label("id"), Post.created_at.label("at"))
@@ -2538,14 +2561,15 @@ def move_subforum(db: Session, admin: User, sf: Subforum, direction: str) -> Non
     db.commit()
 
 
-def front_page_groups(db: Session) -> list[tuple[Category | None, list[Subforum]]]:
+def front_page_groups(db: Session, viewer: User | None = None) -> list[tuple[Category | None, list[Subforum]]]:
     """This server's subforums grouped for the front page: each category in order (empty ones
     left out), then the uncategorized ones (category None)."""
     local = db.scalars(select(Subforum).where(Subforum.local.is_(True), Subforum.deleted.is_(False))
                        .order_by(Subforum.position, Subforum.name)).all()
     by_cat: dict[int | None, list[Subforum]] = {}
+    hidden = hidden_subforum_ids(db, viewer)
     for sf in local:
-        if live_parent(sf) is None:          # ones inside another are shown there instead
+        if live_parent(sf) is None and sf.id not in hidden:   # ones inside another are shown there instead
             by_cat.setdefault(sf.category_id, []).append(sf)
     groups = [(cat, by_cat[cat.id]) for cat in categories(db) if cat.id in by_cat]
     if None in by_cat:
@@ -2576,6 +2600,221 @@ def front_page_remote(db: Session, show_nsfw: bool) -> list[Subforum]:
     if not show_nsfw:
         q = q.where(Subforum.nsfw.is_(False))
     return list(db.scalars(q.order_by(func.lower(Subforum.title), Subforum.name)))
+
+
+# ---- user groups -----------------------------------------------------------------------------
+# Admins put local users in named groups. A group can show as a badge on its members' posts, and
+# subforums can be limited to groups: who starts threads ("post"), who replies ("reply"), and, for
+# subforums that aren't public, who reads them ("read"). Moderators and admins are never limited.
+
+MAX_GROUP_NAME = 40
+GROUP_RULE_KINDS = ("post", "reply", "read")
+
+
+def user_groups(db: Session) -> list[UserGroup]:
+    return list(db.scalars(select(UserGroup).order_by(UserGroup.position, UserGroup.id)))
+
+
+def _group_name(db: Session, name: str, group: UserGroup | None = None) -> str:
+    name = " ".join(name.split())
+    if not name:
+        raise ServiceError("Give the group a name.")
+    if len(name) > MAX_GROUP_NAME:
+        raise ServiceError(f"Group names can be up to {MAX_GROUP_NAME} characters.")
+    if any(g.name.lower() == name.lower() and g is not group for g in user_groups(db)):
+        raise ServiceError(f"There's already a group called {name}.")
+    return name
+
+
+def create_group(db: Session, admin: User, name: str, colour: str = "grey", show_badge: bool = True) -> UserGroup:
+    require_admin(admin)
+    g = UserGroup(name=_group_name(db, name), colour=colour if colour in TAG_COLOURS else "grey",
+                  show_badge=show_badge, position=(db.scalar(select(func.max(UserGroup.position))) or 0) + 1)
+    db.add(g)
+    db.commit()
+    return g
+
+
+def update_group(db: Session, admin: User, group: UserGroup, name: str, colour: str, show_badge: bool) -> None:
+    require_admin(admin)
+    group.name = _group_name(db, name, group)
+    group.colour = colour if colour in TAG_COLOURS else group.colour
+    group.show_badge = show_badge
+    db.commit()
+
+
+def delete_group(db: Session, admin: User, group: UserGroup) -> None:
+    """Delete a group. Subforum rules naming it lose it; a rule left with no groups lifts its limit,
+    except reading, which then falls back to moderators only (a private forum never opens up)."""
+    require_admin(admin)
+    db.execute(delete(UserGroupMember).where(UserGroupMember.group_id == group.id))
+    db.execute(delete(SubforumGroupRule).where(SubforumGroupRule.group_id == group.id))
+    db.delete(group)
+    db.commit()
+
+
+def move_group(db: Session, admin: User, group: UserGroup, direction: str) -> None:
+    require_admin(admin)
+    _swap(user_groups(db), group, direction)
+    db.commit()
+
+
+def group_members(db: Session, group: UserGroup) -> list[User]:
+    return list(db.scalars(select(User).join(UserGroupMember, UserGroupMember.user_id == User.id)
+                           .where(UserGroupMember.group_id == group.id).order_by(User.username)))
+
+
+def add_group_members(db: Session, admin: User, group: UserGroup, names: str) -> tuple[list[User], list[str]]:
+    """Add the local users named in `names` (separated by spaces or commas). Returns who was added
+    and the names that aren't local users."""
+    require_admin(admin)
+    added, unknown = [], []
+    for raw in names.replace(",", " ").split():
+        name = raw.strip().lstrip("@").split("@")[0].lower()
+        u = db.scalar(select(User).where(User.local.is_(True), User.username == name,
+                                         User.deleted_at.is_(None)))
+        if u is None:
+            unknown.append(raw)
+            continue
+        if db.scalar(select(UserGroupMember.id).where(UserGroupMember.group_id == group.id,
+                                                      UserGroupMember.user_id == u.id)) is None:
+            db.add(UserGroupMember(group_id=group.id, user_id=u.id))
+            added.append(u)
+    db.commit()
+    return added, unknown
+
+
+def remove_group_member(db: Session, admin: User, group: UserGroup, member: User) -> None:
+    require_admin(admin)
+    db.execute(delete(UserGroupMember).where(UserGroupMember.group_id == group.id,
+                                             UserGroupMember.user_id == member.id))
+    db.commit()
+
+
+def group_ids_of(db: Session, user: User | None) -> set[int]:
+    if user is None or not user.local:
+        return set()
+    return set(db.scalars(select(UserGroupMember.group_id).where(UserGroupMember.user_id == user.id)))
+
+
+def rule_groups(db: Session, sf: Subforum, kind: str) -> list[UserGroup]:
+    return list(db.scalars(select(UserGroup).join(SubforumGroupRule, SubforumGroupRule.group_id == UserGroup.id)
+                           .where(SubforumGroupRule.subforum_id == sf.id, SubforumGroupRule.kind == kind)
+                           .order_by(UserGroup.position, UserGroup.id)))
+
+
+def set_rule_groups(db: Session, actor: User, sf: Subforum, kind: str, group_ids) -> None:
+    """Limit `kind` ("post", "reply"; "read" is set with the subforum's visibility) to these groups."""
+    require_moderator(db, actor, sf)
+    if kind not in GROUP_RULE_KINDS:
+        raise ServiceError("Unknown rule.")
+    wanted = {g.id for g in user_groups(db) if g.id in {int(i) for i in group_ids}}
+    db.execute(delete(SubforumGroupRule).where(SubforumGroupRule.subforum_id == sf.id,
+                                               SubforumGroupRule.kind == kind))
+    for gid in wanted:
+        db.add(SubforumGroupRule(subforum_id=sf.id, group_id=gid, kind=kind))
+    db.commit()
+
+
+def _check_group_rule(db: Session, user: User, sf: Subforum, kind: str, doing: str) -> None:
+    groups = rule_groups(db, sf, kind) if sf.local else []
+    if not groups or is_moderator(db, user, sf):
+        return
+    if group_ids_of(db, user) & {g.id for g in groups}:
+        return
+    names = ", ".join(g.name for g in groups)
+    raise ServiceError(f"Only members of {names} can {doing} here.", 403)
+
+
+# ---- who can read a subforum ------------------------------------------------------------------
+# Only public subforums federate. The others stay on this server and say who can read them; a
+# subforum inside another can be read only by those who can read every subforum it's inside.
+
+VISIBILITIES = {
+    "public": "Public: anyone can read it, and it federates with other servers",
+    "local": "This server only: anyone can read it here, but it isn't sent to other servers",
+    "members": "Members only: logged-in members of this server",
+    "groups": "Some groups only: members of the groups you choose",
+}
+
+
+class _Reader:
+    """What decides what one person can read, looked up once."""
+
+    def __init__(self, db: Session, user: User | None):
+        self.user = user if user is not None and user.local and not user.is_suspended else None
+        self.admin = bool(self.user and self.user.is_admin)
+        self.mod_ids = set(db.scalars(select(SubforumModerator.subforum_id)
+                                      .where(SubforumModerator.user_id == self.user.id))) if self.user else set()
+        self.group_ids = group_ids_of(db, self.user)
+        self._db = db
+        self._read_rules: dict[int, set[int]] | None = None
+
+    def read_rules(self) -> dict[int, set[int]]:
+        if self._read_rules is None:
+            self._read_rules = {}
+            for sid, gid in self._db.execute(select(SubforumGroupRule.subforum_id, SubforumGroupRule.group_id)
+                                             .where(SubforumGroupRule.kind == "read")):
+                self._read_rules.setdefault(sid, set()).add(gid)
+        return self._read_rules
+
+    def one(self, sf: Subforum) -> bool:
+        """This subforum alone (not what it's inside)."""
+        if not sf.local or sf.visibility in ("public", "local") or self.admin or sf.id in self.mod_ids:
+            return True
+        if sf.visibility == "members":
+            return self.user is not None
+        return bool(self.group_ids & self.read_rules().get(sf.id, set()))
+
+    def can(self, sf: Subforum) -> bool:
+        return self.one(sf) and all(self.one(p) for p in subforum_trail(sf))
+
+
+def can_read_subforum(db: Session, user: User | None, sf: Subforum | None) -> bool:
+    return sf is None or _Reader(db, user).can(sf)
+
+
+def federates(sf: Subforum) -> bool:
+    """Whether the subforum, and what's in it, goes to other servers."""
+    if not sf.local:
+        return True
+    return sf.visibility == "public" and all(p.visibility == "public" for p in subforum_trail(sf))
+
+
+def hidden_subforum_ids(db: Session, user: User | None) -> set[int]:
+    """Ids of the local subforums this person can't read (empty when every subforum is public)."""
+    if db.scalar(select(Subforum.id).where(Subforum.local.is_(True), Subforum.visibility != "public").limit(1)) is None:
+        return set()
+    reader = _Reader(db, user)
+    if reader.admin:
+        return set()
+    return {sf.id for sf in db.scalars(select(Subforum).where(Subforum.local.is_(True))) if not reader.can(sf)}
+
+
+def private_subforum_ids(db: Session) -> set[int]:
+    """Ids of the local subforums that don't federate."""
+    if db.scalar(select(Subforum.id).where(Subforum.local.is_(True), Subforum.visibility != "public").limit(1)) is None:
+        return set()
+    return {sf.id for sf in db.scalars(select(Subforum).where(Subforum.local.is_(True))) if not federates(sf)}
+
+
+def set_visibility(db: Session, admin: User, sf: Subforum, visibility: str, read_group_ids=()) -> None:
+    """Admins: who can read a local subforum (and the groups, for "groups")."""
+    require_admin(admin)
+    if not sf.local:
+        raise ServiceError("Only this server's subforums can be made private.")
+    if visibility not in VISIBILITIES:
+        raise ServiceError("Choose who can read it.")
+    wanted = {g.id for g in user_groups(db) if g.id in {int(i) for i in read_group_ids}}
+    if visibility == "groups" and not wanted:
+        raise ServiceError("Choose at least one group that can read it.")
+    sf.visibility = visibility
+    db.execute(delete(SubforumGroupRule).where(SubforumGroupRule.subforum_id == sf.id,
+                                               SubforumGroupRule.kind == "read"))
+    if visibility == "groups":
+        for gid in wanted:
+            db.add(SubforumGroupRule(subforum_id=sf.id, group_id=gid, kind="read"))
+    db.commit()
 
 
 # ---- thread tags -----------------------------------------------------------------------------
@@ -2692,16 +2931,21 @@ def subforum_trail(sf: Subforum) -> list[Subforum]:
     return trail[::-1]
 
 
-def child_subforums(db: Session, parent_ids) -> dict[int, list[Subforum]]:
-    """{parent id: the live local subforums directly inside it, in order}."""
+def child_subforums(db: Session, parent_ids, viewer: User | None = None,
+                    everything: bool = False) -> dict[int, list[Subforum]]:
+    """{parent id: the live local subforums directly inside it, in order}: those `viewer` can read,
+    or with `everything`, all of them (for admin pages)."""
     ids = list(parent_ids)
     if not ids:
         return {}
+    hidden = set() if everything else hidden_subforum_ids(db, viewer)
+    ids = [i for i in ids if i not in hidden]
     out: dict[int, list[Subforum]] = {}
     for sf in db.scalars(select(Subforum).where(Subforum.parent_id.in_(ids), Subforum.local.is_(True),
                                                 Subforum.deleted.is_(False))
                          .order_by(Subforum.position, Subforum.name)):
-        out.setdefault(sf.parent_id, []).append(sf)
+        if sf.id not in hidden:
+            out.setdefault(sf.parent_id, []).append(sf)
     return out
 
 

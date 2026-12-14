@@ -92,7 +92,7 @@ h3 { font-size: 1rem; margin: 0 0 .5em; }
 header.site { background: var(--panel); border-bottom: 1px solid var(--line); margin-bottom: 20px; }
 .bar { display: flex; align-items: center; gap: 16px; height: 56px; }
 .brand { font-weight: 700; font-size: 1.15rem; color: var(--text); }
-.brand-logo { width: .7em; height: .7em; margin-right: .4em; vertical-align: -.02em; fill: none; stroke: #e2653f; stroke-width: 2.6; }
+.brand-logo { width: .7em; height: .7em; margin-right: .4em; vertical-align: -.02em; fill: none; stroke: var(--brand, #e2653f); stroke-width: 2.6; }
 [data-theme=terminal] .brand-logo, [data-theme=amber] .brand-logo { display: none; }   /* they have a prompt */
 .search { flex: 1; }
 .search input { width: 100%; max-width: 420px; }
@@ -506,6 +506,14 @@ a.thread-tag:hover { background: color-mix(in srgb, var(--hue) 35%, var(--panel)
 .thread-tag.c-blue { --hue: #3b74e0; } .thread-tag.c-green { --hue: #2f9a4a; } .thread-tag.c-amber { --hue: #d99a13; }
 .thread-tag.c-red { --hue: #d0402f; } .thread-tag.c-purple { --hue: #7b4fd6; } .thread-tag.c-teal { --hue: #13908f; }
 .thread-tag.c-pink { --hue: #d23f8f; } .thread-tag.all { --hue: var(--muted); }
+.group-badge { --hue: #8a8f98; display: inline-block; padding: 0 7px; border-radius: 4px; font-size: .72rem; font-weight: 700;
+  letter-spacing: .02em; color: var(--text); background: color-mix(in srgb, var(--hue) 22%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--hue) 55%, var(--panel)); }
+.group-badge.c-blue { --hue: #3b74e0; } .group-badge.c-green { --hue: #2f9a4a; } .group-badge.c-amber { --hue: #d99a13; }
+.group-badge.c-red { --hue: #d0402f; } .group-badge.c-purple { --hue: #7b4fd6; } .group-badge.c-teal { --hue: #13908f; }
+.group-badge.c-pink { --hue: #d23f8f; }
+.group-badges { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0; }
+h1 .group-badge { font-size: .7em; }
 h1 .thread-tag { font-size: .55em; vertical-align: .3em; }
 .tag-filter { display: flex; flex-wrap: wrap; gap: 6px 0; margin-bottom: 10px; }
 .tag-filter .thread-tag[aria-current] { outline: 2px solid var(--hue); outline-offset: 1px; }
@@ -699,3 +707,11 @@ img.smilie { width: 20px; height: 20px; vertical-align: -4px; margin: 0 1px; }
 .mention-list li.active .meta { color: inherit; }
 .autosave-status { align-self: center; font-size: .85rem; }
 .load-more { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 14px 0; }
+.group-rule fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; margin: 8px 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.group-rule legend { font-weight: 600; padding: 0 4px; }
+fieldset.visibility { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; margin: 10px 0; }
+fieldset.visibility legend { font-weight: 600; padding: 0 4px; }
+.read-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 6px 0 0 22px; }
+h1 .visibility-tag { font-size: .5em; vertical-align: .35em; }
+fieldset.visibility.bare { border: 0; padding: 0; margin: 0 0 10px; }

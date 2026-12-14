@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "macros.html" import author_link %}
+{% block title %}{{ group.name }} · Groups · Admin · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/admin">Admin</a> › <a href="/admin/groups">Groups</a> › {{ group.name }}</div>
+<h1><span class="group-badge c-{{ group.colour }}">{{ group.name }}</span></h1>
+{% if used %}<p class="meta">Used in the rules of {% for sf in used %}<a href="{{ sf_path(sf) }}/mod#groups">{{ sf.title or sf.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+
+<div class="card">
+  <form method="post" action="/admin/groups/{{ group.id }}/members" class="row-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="action" value="add">
+    <input name="names" placeholder="Usernames, separated by spaces or commas" aria-label="Usernames to add" required>
+    <button class="btn small">Add</button>
+  </form>
+  <p class="hint">Only members of this server can be in groups.</p>
+</div>
+
+<div class="card">
+  <h2>{{ members|length }} member{{ '' if members|length == 1 else 's' }}</h2>
+  {% if members %}
+  <ul class="placement">
+    {% for m in members %}
+    <li><span>{{ author_link(m) }}</span>
+      <form class="inline" method="post" action="/admin/groups/{{ group.id }}/members">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="remove">
+        <input type="hidden" name="user_id" value="{{ m.id }}">
+        <button class="btn small secondary">Remove</button>
+      </form></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Nobody yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

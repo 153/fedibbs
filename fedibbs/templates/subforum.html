@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% from "macros.html" import tag_chip, sf_crumbs, thread_row, author_link, pager, delete_subforum_form %}
+{% from "macros.html" import visibility_tag, tag_chip, sf_crumbs, thread_row, author_link, pager, delete_subforum_form %}
 {% block title %}{{ sf.title or sf.name }} · {{ settings.instance_name }}{% endblock %}
-{% block head %}<link rel="alternate" type="application/atom+xml" title="{{ sf.title or sf.name }}: new threads" href="{{ sf_path(sf) }}/feed.atom">{% endblock %}
+{% block head %}{% if open_to_guests(sf) %}<link rel="alternate" type="application/atom+xml" title="{{ sf.title or sf.name }}: new threads" href="{{ sf_path(sf) }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
 <div class="crumbs">{{ sf_crumbs(sf, here=True) }}</div>
 {% if sf.deleted %}
@@ -24,7 +24,7 @@
 <div class="cols">
   <section class="primary">
     <div class="heading-row">
-      <h1>{{ sf.title or sf.name }}</h1>
+      <h1>{{ sf.title or sf.name }} {{ visibility_tag(sf) }}</h1>
       <span>
       {% if user and threads %}
       <form class="inline" method="post" action="{{ sf_path(sf) }}/mark-read">
@@ -61,6 +61,7 @@
             <a class="sf-title{% if c.id in unread_children %} unread{% endif %}" href="{{ sf_path(c) }}">{{ c.title or c.name }}</a>
             {% if c.id in unread_children %}<span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
             {% if c.nsfw and not sf.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
+            {% if c.visibility != sf.visibility %}{{ visibility_tag(c) }}{% endif %}
             {% if c.description %}<div class="desc">{{ c.description|first_line(html=True) }}</div>{% endif %}
             {% if grandchildren.get(c.id) %}<div class="subforum-list meta">Subforums:
               {% for g in grandchildren[c.id] %}<a href="{{ sf_path(g) }}">{{ g.title or g.name }}</a>{{ ',' if not loop.last }}
@@ -126,7 +127,8 @@
   </section>
   <aside class="secondary">
     <div class="box">
-      <div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>
+      {% if sf.local and not federates(sf) %}<div class="meta">On this server only: other servers can't see or follow it.</div>
+      {% else %}<div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>{% endif %}
       {#- Where it lives and the Subscribe button come first: a description can be long. #}
       {% if not sf.local %}<p class="meta">Hosted on <a href="{{ sf.url or sf.ap_id }}" rel="nofollow noopener">{{ sf.domain }}</a></p>{% endif %}
       <p class="meta">{{ followers }} subscriber{{ '' if followers == 1 else 's' }}{% if not sf.local %} on this server{% endif %}</p>
@@ -143,7 +145,7 @@
           </form>
         {% endif %}
       {% endif %}
-      <p class="meta"><a class="feed-link" href="{{ sf_path(sf) }}/feed.atom">Atom feed</a> of new threads</p>
+      {% if open_to_guests(sf) %}<p class="meta"><a class="feed-link" href="{{ sf_path(sf) }}/feed.atom">Atom feed</a> of new threads</p>{% endif %}
       {% if not sf.local and user and user.is_admin and not sf.deleted %}
       <form method="post" action="{{ sf_path(sf) }}/front-page" class="admin-front-page">
         <input type="hidden" name="csrf" value="{{ csrf }}">

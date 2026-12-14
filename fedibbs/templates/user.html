@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import avatar, author_link, sf_link, pager, post_extras %}
+{% from "macros.html" import group_badges, avatar, author_link, sf_link, pager, post_extras %}
 {% block title %}{{ profile.name }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <div class="profile card">
@@ -7,6 +7,7 @@
   {{ avatar(profile, "large") }}
   <div>
   <h1>{{ profile.name }}</h1>
+  {{ group_badges(profile) }}
   <div class="meta">@{{ profile.handle }}
     {% if profile.is_admin and profile.local %}<span class="tag">Admin</span>{% endif %}
     {% if profile.deleted_at %}<span class="tag muted">Deleted account</span>

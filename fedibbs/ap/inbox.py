@@ -632,8 +632,8 @@ def _local_subforum(db: Session, ap_id: str | None) -> Subforum | None:
 
 def _on_follow(db: Session, act: dict, actor: User | Subforum) -> None:
     sf = _local_subforum(db, id_of(act.get("object")))
-    if sf is None or not isinstance(actor, User):
-        return
+    if sf is None or not isinstance(actor, User) or not services.federates(sf):
+        return                       # a subforum kept on this server isn't known elsewhere
     if sf.deleted or services.is_banned(db, actor, sf):
         outbound.reject_follow(db, sf, actor, act)
         return
@@ -912,7 +912,8 @@ def _apply_like(db: Session, user: User, like, on: bool, group: Subforum | None 
     if group is not None and sf.id != group.id:
         return None
     if on:
-        if item.deleted or item.author_id == user.id or services.is_banned(db, user, sf):
+        if item.deleted or item.author_id == user.id or services.is_banned(db, user, sf) \
+                or not services.can_read_subforum(db, user, sf) or (not user.local and not services.federates(sf)):
             return None
         return item if services.record_like(db, user, item, ap_id=like_id) is not None else None
     row = services.find_like(db, user, item)

@@ -61,6 +61,20 @@ fedibbs users can also follow and post in communities hosted on those servers.
   colour, and can require one on new threads. A thread's tag is shown before its title and links to
   the subforum's threads with that tag; the author or a moderator can change it. Tags stay on this
   server (other servers see the plain title), and a moved thread loses its tag.
+- User groups: admins make groups (Staff, Trusted, Supporters…) in Admin › Groups, each with a
+  colour, and add members by name. A group can show as a badge beside its members' names on posts
+  and profiles. A subforum's moderators can let only some groups start threads, or reply; moderators
+  can always post, and people on other servers can't be in groups, so such a limit shuts them out.
+- Subforums kept on this server: an admin chooses who can read each subforum, when creating it or
+  on its moderation page: anyone (it federates, the default), anyone but only here (not sent to
+  other servers), logged-in members only, or members of some groups only. Moderators and admins can
+  always read. One that isn't public doesn't federate at all: other servers can't look it up, follow
+  it or post in it, nothing about it is sent out, and it's left out of `/api/directory`. A subforum
+  inside one that isn't public is kept here too, and only those who can read every subforum above
+  it can read it. Readers who can't read one don't see it, its threads or its files anywhere (front
+  page, search, profiles, Unread, bookmarks, notifications, the moderation log); guests are asked
+  to log in where members can read. Members-only and group subforums have no Atom feed. Anything
+  sent to other servers while a subforum was public stays there.
 - Edit history: when a thread or reply is edited (here, or on its home server), the version it
   replaces is kept. The "edited" marker links to the earlier versions for the author, moderators and
   admins, or for everyone if the admin turns on `edit_history_public`.
@@ -122,6 +136,11 @@ fedibbs users can also follow and post in communities hosted on those servers.
   presets or any colour, in Settings or from the footer. The server serves it as a small stylesheet
   (`/accent/<hex>.css`) that keeps the hue but lightens or darkens it per theme so links keep at least
   4.5:1 contrast (7:1 on High contrast).
+- Site accent colour: admins set `accent` in Admin › Site settings. It replaces the orange-red of
+  the Automatic, Light and Dark themes (made readable the same way; the other themes keep their own
+  colours) and colours the ring logo by the site's name and the browser-tab icon, which the server
+  draws in that colour (`/icon/<hex>.svg`, `/icon/<hex>-32.png`, `/icon/<hex>-180.png` and
+  `/favicon.ico`). A reader's own accent still wins over it.
 - Remote forums on the front page: an admin can show any remote forum on the front page (**Show on
   the front page** on its page), in a "From other servers" table that guests see too. Showing one
   follows it from the admin's account if nobody here does yet, so its threads keep arriving.
@@ -290,6 +309,7 @@ as an environment variable (`FEDIBBS_<KEY>`) wins over the file and is locked in
 | `secret` | random per start | Cookie-signing secret. **Set it in production**, or every restart logs everyone out. |
 | `db` | `fedibbs.db` | SQLite file |
 | `name` | `fedibbs` | Instance name |
+| `accent` | `"#e2653f"` | Accent colour of the Automatic, Light and Dark themes, the logo and the browser-tab icon |
 | `open_signups` | `true` | `false` closes registration |
 | `captcha` | `true` | Sign-up asks for the characters in a distorted image (built in; no outside service) |
 | `guest_page_views` | `60` | Page views a minute for visitors who aren't logged in, per IPv4 /24 or IPv6 /64; `0` turns the limit off. Needs `proxy_headers` behind a reverse proxy |
@@ -416,6 +436,7 @@ fedibbs/
   filters.py        blocked and held word matching
   previews.py       link previews: choosing the link, fetching, image thumbnails
   themes.py         the colour themes readers can pick (their colours are in static/style.css)
+  brand.py          the ring icon (favicon, SVG and PNG) in the site's accent colour
   ap/
     signatures.py   HTTP Signatures (sign/verify)
     fetch.py        remote fetching, WebFinger, actor cache, SSRF guard, domain blocks

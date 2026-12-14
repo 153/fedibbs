@@ -152,6 +152,8 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(LoginRequired)
     async def login_required(request: Request, exc: LoginRequired):
+        if wants_activitypub(request.headers.get("accept")):      # other servers can't log in
+            return JSONResponse({"error": "not found"}, status_code=404)
         return RedirectResponse(f"/login?next={quote(request.url.path)}", status_code=303)
 
     @app.exception_handler(ServiceError)

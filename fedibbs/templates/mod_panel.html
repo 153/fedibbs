@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import sf_crumbs, author_link, delete_subforum_form %}
+{% from "macros.html" import visibility_fields, sf_crumbs, author_link, delete_subforum_form %}
 {% block title %}Moderate {{ sf.title }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <div class="crumbs">{{ sf_crumbs(sf) }} › Moderation</div>
@@ -86,6 +86,43 @@
       <p class="meta">{% if sf.require_tag %}New threads need a tag (moderators aside).{% else %}Tags are optional.{% endif %}
         <button class="link">{{ 'Make them optional' if sf.require_tag else 'Require one on new threads' }}</button></p>
     </form>
+    {% endif %}
+  </div>
+
+  {% if user.is_admin %}
+  <div class="card" id="visibility">
+    <h2>Who can read it</h2>
+    {% if kept_inside %}<p class="notice">It's inside a subforum that isn't public, so it stays on this server too,
+      and only those who can read that one can read it.</p>{% endif %}
+    <form method="post" action="{{ sf_path(sf) }}/mod/visibility">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {{ visibility_fields(sf.visibility, all_groups, rule_ids['read'], visibilities, legend=False) }}
+      <button class="btn">Save</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="card" id="groups">
+    <h2>Who can post</h2>
+    {% if all_groups %}
+    <p class="meta">Limit starting threads or replying to members of some groups. Tick none for no
+      limit. Moderators can always post; people on other servers can't be in groups, so a limit
+      shuts them out.</p>
+    {% for kind, label in [('post', 'Start threads'), ('reply', 'Reply')] %}
+    <form method="post" action="{{ sf_path(sf) }}/mod/groups" class="group-rule">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <fieldset>
+        <legend>{{ label }}: {% if rule_ids[kind] %}only these groups{% else %}everyone{% endif %}</legend>
+        {% for g in all_groups %}<label class="check inline-check"><input type="checkbox" name="group_id" value="{{ g.id }}"{% if g.id in rule_ids[kind] %} checked{% endif %}> <span class="group-badge c-{{ g.colour }}">{{ g.name }}</span></label>
+        {% endfor %}
+        <button class="btn small secondary">Save</button>
+      </fieldset>
+    </form>
+    {% endfor %}
+    {% else %}
+    <p class="meta">An admin can make groups of members (Admin › Groups); you can then let only some
+      groups start threads or reply here.</p>
     {% endif %}
   </div>
 

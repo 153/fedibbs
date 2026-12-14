@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "macros.html" import tag_chip, sf_crumbs, author_link, author_card_name, sf_link, pager, avatar, editor, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button, poll_box %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
-{% block head %}{% if not thread.deleted %}<link rel="alternate" type="application/atom+xml" title="{{ thread.title }}: replies" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
+{% block head %}{% if not thread.deleted and open_to_guests(thread.subforum) %}<link rel="alternate" type="application/atom+xml" title="{{ thread.title }}: replies" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
 <div class="crumbs">{{ sf_crumbs(sf) }}</div>
 <div class="heading-row">
@@ -14,7 +14,7 @@
 </div>
 
 <div class="thread-tools">
-{% if not thread.deleted %}<a class="feed-link" href="/t/{{ thread.id }}/feed.atom" title="Follow this thread in a feed reader">Atom feed</a>{% endif %}
+{% if not thread.deleted and open_to_guests(thread.subforum) %}<a class="feed-link" href="/t/{{ thread.id }}/feed.atom" title="Follow this thread in a feed reader">Atom feed</a>{% endif %}
 {% set nsfw_to, nsfw_why = nsfw_choice %}
 {% if nsfw_to is not none %}
 <form class="inline" method="post" action="/t/{{ thread.id }}/nsfw">

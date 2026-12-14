@@ -1156,25 +1156,40 @@ def test_admin_settings_page(make_client, monkeypatch, tmp_path):
     assert r.status_code == 303 and "No changes" in admin.get("/admin/settings").text
 
     # Invalid values: nothing saved, errors shown next to the fields.
-    r = admin.post("/admin/settings", data=form(threads_per_page="many", upload_types="jpg, ../evil"))
+    r = admin.post("/admin/settings", data=form(threads_per_page="many", upload_types="jpg, ../evil", accent="red"))
     assert r.status_code == 400 and "must be a whole number" in r.text and "isn" in r.text
+    assert "must be a colour" in r.text
     assert tomllib.loads(path.read_text(encoding="utf-8"))["threads_per_page"] == 10
 
     r = admin.post("/admin/settings", data=form(name="Renamed BBS", threads_per_page="3", open_signups=None,
-                                                upload_types="png, .PDF", upload_max_mb="0.5", login_days="7"))
+                                                upload_types="png, .PDF", upload_max_mb="0.5", login_days="7",
+                                                accent="#2D5FD3"))
     assert r.status_code == 303
     text = path.read_text(encoding="utf-8")
     saved = tomllib.loads(text)
     assert saved["name"] == "Renamed BBS" and saved["threads_per_page"] == 3 and saved["open_signups"] is False
     assert saved["upload_types"] == ["png", "pdf"] and saved["upload_max_mb"] == 0.5 and saved["login_days"] == 7
+    assert saved["accent"] == "2d5fd3"
     assert "# my settings" in text and "# header name" in text
     # Applied immediately.
     assert settings.instance_name == "Renamed BBS" and settings.threads_per_page == 3
-    assert "Renamed BBS" in anon.get("/").text
+    home = anon.get("/").text
+    assert "Renamed BBS" in home
+    # The site's accent colours the pages, the logo and the tab icon.
+    assert 'href="/icon/2d5fd3.svg"' in home and 'href="/site-accent/2d5fd3.css"' in home
+    css = anon.get("/site-accent/2d5fd3.css")
+    assert css.status_code == 200 and "--brand: #2d5fd3" in css.text and "[data-theme=terminal]" not in css.text
+    svg = anon.get("/icon/2d5fd3.svg")
+    assert svg.headers["content-type"].startswith("image/svg+xml") and 'stroke="#2d5fd3"' in svg.text
+    for size in (32, 180):
+        png = anon.get(f"/icon/2d5fd3-{size}.png")
+        assert png.status_code == 200 and png.content[:4] == b"\x89PNG"
+    assert anon.get("/icon/2d5fd3-64.png").status_code == 404 and anon.get("/icon/nothex.svg").status_code == 404
+    assert anon.get("/favicon.ico").content[:4] == b"\x89PNG"
     r = anon.post("/register", data={"username": "late", "password": "password123",
                                      "csrf": csrf_of(anon.get("/login").text)})
     assert r.status_code == 403
-    assert "Saved 6 settings" in admin.get("/admin/settings").text
+    assert "Saved 7 settings" in admin.get("/admin/settings").text
 
 
 def test_login_length_and_avatar_limit(make_client, monkeypatch):

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from .. import REPOSITORY, __version__, urls
 from ..config import settings
 from ..db import SessionLocal
+from ..services import federates
 from ..models import Post, Subforum, Thread, User
 from . import AP_CONTENT_TYPE, id_of, serialize
 from .fetch import FetchError, actor_for_key, find_actor, hostname_of, instance_keys, is_domain_blocked
@@ -50,6 +51,8 @@ def webfinger(resource: str = ""):
         name = name.lower()
         user = db.scalar(select(User).where(User.local.is_(True), User.username == name))
         sf = db.scalar(select(Subforum).where(Subforum.local.is_(True), Subforum.name == name))
+        if sf is not None and not federates(sf):          # kept on this server: unknown elsewhere
+            sf = None
         target = user or sf
         if target is None:
             raise HTTPException(404)
@@ -96,8 +99,8 @@ def directory():
     """This server's subforums and the servers it lists, for other fedibbs servers' discover pages."""
     from datetime import timezone
     with SessionLocal() as db:
-        sfs = db.scalars(select(Subforum).where(Subforum.local.is_(True), Subforum.deleted.is_(False))
-                         .order_by(Subforum.name)).all()
+        sfs = [sf for sf in db.scalars(select(Subforum).where(Subforum.local.is_(True), Subforum.deleted.is_(False))
+                                       .order_by(Subforum.name)) if federates(sf)]
         threads = dict(db.execute(select(Thread.subforum_id, func.count())
                                   .where(Thread.deleted.is_(False)).group_by(Thread.subforum_id)).all())
         last = dict(db.execute(select(Thread.subforum_id, func.max(Thread.last_activity_at))
@@ -153,7 +156,7 @@ def user_json(db: Session, name: str) -> Response:
 
 def subforum_json(db: Session, name: str) -> Response:
     sf = db.scalar(select(Subforum).where(Subforum.local.is_(True), Subforum.name == name))
-    if sf is None:
+    if sf is None or not federates(sf):
         raise HTTPException(404)
     if sf.deleted:
         return APResponse(serialize.tombstone(sf.ap_id, "Group"), status_code=410)
@@ -161,7 +164,7 @@ def subforum_json(db: Session, name: str) -> Response:
 
 
 def thread_json(thread: Thread) -> Response:
-    if not thread.local:
+    if not thread.local or not federates(thread.subforum):
         raise HTTPException(404)
     if thread.deleted or thread.subforum.deleted:
         return APResponse(serialize.tombstone(thread.ap_id, "Page"), status_code=410)
@@ -169,7 +172,7 @@ def thread_json(thread: Thread) -> Response:
 
 
 def post_json(post: Post) -> Response:
-    if not post.local:
+    if not post.local or not federates(post.thread.subforum):
         raise HTTPException(404)
     if post.deleted or post.thread.subforum.deleted:
         return APResponse(serialize.tombstone(post.ap_id, "Note"), status_code=410)
@@ -178,7 +181,7 @@ def post_json(post: Post) -> Response:
 
 def _local_subforum_or_404(db: Session, name: str) -> Subforum:
     sf = db.scalar(select(Subforum).where(Subforum.local.is_(True), Subforum.name == name))
-    if sf is None:
+    if sf is None or not federates(sf):
         raise HTTPException(404)
     if sf.deleted:
         raise HTTPException(410)
@@ -213,7 +216,7 @@ def subforum_featured(name: str):
 def thread_replies(thread_id: int):
     with SessionLocal() as db:
         thread = db.get(Thread, thread_id)
-        if thread is None or not thread.local or thread.deleted:
+        if thread is None or not thread.local or thread.deleted or not federates(thread.subforum):
             raise HTTPException(404)
         return APResponse(serialize.replies_collection(db, thread))
 

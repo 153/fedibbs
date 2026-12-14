@@ -38,7 +38,7 @@ class ConfigError(ValueError):
 class Option:
     key: str                 # name in config.toml
     attr: str                # attribute on `settings`
-    kind: str                # str | url | bool | int | mb | extensions | words
+    kind: str                # str | url | bool | int | mb | extensions | words | choice | colour
     default: Any
     label: str
     help: str = ""
@@ -104,6 +104,12 @@ class Option:
                 raise ConfigError(f"{self.key}: {bad[0][:40]!r} isn't a usable word or phrase.")
             return list(dict.fromkeys(w for w in words if w))
         text = str(value).strip()
+        if self.kind == "colour":
+            from .themes import valid_accent
+            colour = valid_accent(text)
+            if colour is None:
+                raise ConfigError(f"{self.key} must be a colour like #e2653f.")
+            return colour
         if self.kind == "choice":
             if text not in (v for v, _ in self.choices):
                 raise ConfigError(f"{self.key} must be one of: {', '.join(v for v, _ in self.choices)}.")
@@ -129,6 +135,8 @@ class Option:
         """The value as typed into a form field."""
         if isinstance(value, list):
             return ("\n" if self.kind == "words" else ", ").join(value)
+        if self.kind == "colour" and value:
+            return "#" + str(value)
         return "" if value is None else str(value)
 
 
@@ -143,6 +151,10 @@ OPTIONS: list[Option] = [
     Option("default_theme", "default_theme", "choice", "auto", "Default theme",
            "What visitors see until they pick a theme of their own. Automatic follows their device's light or dark setting.",
            group="Site", live=True, choices=tuple((k, name) for k, name, _ in THEMES)),
+    Option("accent", "site_accent", "colour", "e2653f", "Accent colour",
+           "Links, buttons and highlights in the Automatic, Light and Dark themes, and the logo and the browser-tab "
+           "icon. It's darkened or lightened where needed so links stay readable. Readers can still pick their own.",
+           group="Site", live=True),
     Option("login_days", "login_days", "int", 0, "Stay logged in for (days)",
            "0 = until the person logs out. Otherwise they're logged out this many days after their last visit.",
            group="Site", live=True, low=0, high=3650),

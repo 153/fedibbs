@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros.html" import visibility_fields %}
 {% block title %}New subforum · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <section class="narrow card">
@@ -17,6 +18,10 @@
       </select></label>
     <p class="hint">A subforum you moderate. It's shown inside that one instead of on the front page;
       other servers see it as a forum of its own.</p>
+    {% endif %}
+    {% if user.is_admin %}
+    {{ visibility_fields(form.visibility if form and form.visibility else 'public', all_groups,
+                         form.read_groups if form and form.read_groups else [], visibilities, field="read_group_id") }}
     {% endif %}
     <label class="check"><input type="checkbox" name="restricted" value="true"{% if form and form.restricted %} checked{% endif %}> Only moderators can start threads</label>
     <label class="check"><input type="checkbox" name="nsfw" value="true"{% if form and form.nsfw %} checked{% endif %}> NSFW: this subforum is for adult content</label>

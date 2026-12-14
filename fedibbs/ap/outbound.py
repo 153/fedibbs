@@ -48,9 +48,17 @@ def _activity(kind: str, actor: str, obj, sf: Subforum, **extra) -> dict:
     return act
 
 
+def _kept_here(sf: Subforum) -> bool:
+    """A local subforum that doesn't federate: nothing about it is sent anywhere."""
+    from ..services import federates
+    return sf.local and not federates(sf)
+
+
 def announce(db: Session, sf: Subforum, inner: dict, extra_inboxes: list[str] = ()) -> None:
     """Group re-broadcasts `inner` to its followers (local subforums only)."""
     assert sf.local
+    if _kept_here(sf):
+        return
     inner = {k: v for k, v in inner.items() if k != "@context"}
     act = {
         "@context": CONTEXT,
@@ -67,6 +75,8 @@ def announce(db: Session, sf: Subforum, inner: dict, extra_inboxes: list[str] = 
 
 def publish(db: Session, sf: Subforum, activity: dict, actor: User, extra_inboxes: list[str] = ()) -> None:
     """Send an activity performed by a local user in subforum `sf`."""
+    if _kept_here(sf):
+        return
     if sf.local:
         announce(db, sf, activity, extra_inboxes)
     else:

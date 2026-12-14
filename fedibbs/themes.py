@@ -85,6 +85,24 @@ _LIGHT = "[data-theme=light], [data-theme=paper], [data-theme=auto], :root:not([
 _DARK = "[data-theme=dark], [data-theme=terminal], [data-theme=amber]"
 
 
+def site_accent_css(hex6: str) -> str:
+    """The site's own accent, for the plain themes (light, dark, automatic): the others keep their
+    colours. Also the logo's colour, in every theme."""
+    light = _readable(hex6, LIGHT_BACKGROUNDS[:2], 4.5, lighten=False)
+    dark = _readable(hex6, DARK_BACKGROUNDS[:2], 4.5, lighten=True)
+
+    def block(selector: str, colour: str, tag: int) -> str:
+        return (f"{selector} {{\n  --accent: {colour}; --accent-ink: {_ink(colour)};\n"
+                f"  --tag: color-mix(in srgb, {colour} {tag}%, var(--panel));\n}}\n")
+
+    auto = "[data-theme=auto], :root:not([data-theme])"
+    return (f"/* the site's accent #{hex6}: see fedibbs/themes.py */\n"
+            f":root {{ --brand: #{hex6}; }}\n"
+            + block(f"[data-theme=light], {auto}", light, 12)
+            + block("[data-theme=dark]", dark, 18)
+            + "@media (prefers-color-scheme: dark) {\n" + block(auto, dark, 18) + "}\n")
+
+
 def accent_css(hex6: str) -> str:
     light = _readable(hex6, LIGHT_BACKGROUNDS, 4.5, lighten=False)
     dark = _readable(hex6, DARK_BACKGROUNDS, 4.5, lighten=True)

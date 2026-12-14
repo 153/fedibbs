@@ -20,6 +20,9 @@ and apply immediately, no restart needed.</p>
       {% elif o.kind == 'bool' %}
       <label class="check"><input type="checkbox" name="{{ o.key }}" value="true"{% if r.value %} checked{% endif %}{% if r.locked %} disabled{% endif %}>
         <strong>{{ o.label }}</strong></label>
+      {% elif o.kind == 'colour' %}
+      <label for="set-{{ o.key }}"><strong>{{ o.label }}</strong></label>
+      <input id="set-{{ o.key }}" name="{{ o.key }}" type="color" value="{{ r.value }}"{% if r.locked %} disabled{% endif %}>
       {% elif o.kind == 'choice' %}
       <label for="set-{{ o.key }}"><strong>{{ o.label }}</strong></label>
       <select id="set-{{ o.key }}" name="{{ o.key }}"{% if r.locked %} disabled{% endif %}>

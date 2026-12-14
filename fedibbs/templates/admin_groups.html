@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Groups · Admin · {{ settings.instance_name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="/admin">Admin</a> › Groups</div>
+<h1>Groups</h1>
+<p class="hint">Groups gather members of this server, such as Regulars or Staff. A group can show as a
+badge on its members' posts, and a subforum's moderators can let only some groups start threads or
+reply there. Other servers don't see groups.</p>
+
+<div class="card">
+  <form method="post" action="/admin/groups" class="row-form tag-edit">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="action" value="create">
+    <input name="name" maxlength="40" placeholder="New group, such as Regulars" aria-label="New group name" required>
+    <select name="colour" aria-label="Colour">
+      {% for key, label in colours.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+    </select>
+    <label class="check inline-check"><input type="checkbox" name="show_badge" value="true" checked> Badge on posts</label>
+    <button class="btn small">Add group</button>
+  </form>
+</div>
+
+{% if groups %}
+<div class="card">
+<ul class="placement">
+  {% for g in groups %}
+  <li id="group-{{ g.id }}">
+    <form method="post" action="/admin/groups" class="row-form tag-edit">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="group_id" value="{{ g.id }}">
+      <span class="group-badge c-{{ g.colour }}">{{ g.name }}</span>
+      <input name="name" value="{{ g.name }}" maxlength="40" aria-label="Name of {{ g.name }}" required>
+      <select name="colour" aria-label="Colour of {{ g.name }}">
+        {% for key, label in colours.items() %}<option value="{{ key }}"{% if key == g.colour %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <label class="check inline-check"><input type="checkbox" name="show_badge" value="true"{% if g.show_badge %} checked{% endif %}> Badge</label>
+      <button class="btn small secondary" name="action" value="update">Save</button>
+      <button class="btn small secondary arrow" name="action" value="up" title="Move up" aria-label="Move {{ g.name }} up"{% if loop.first %} disabled{% endif %}>↑</button>
+      <button class="btn small secondary arrow" name="action" value="down" title="Move down" aria-label="Move {{ g.name }} down"{% if loop.last %} disabled{% endif %}>↓</button>
+      <a class="btn small secondary" href="/admin/groups/{{ g.id }}">Members ({{ counts.get(g.id, 0) }})</a>
+      <button class="btn small danger" name="action" value="delete" formnovalidate title="Its members aren't affected">Delete</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+</div>
+{% else %}
+<p class="empty">No groups yet.</p>
+{% endif %}
+{% endblock %}

@@ -88,6 +88,10 @@ class User(Base):
     published_at: Mapped[datetime | None] = mapped_column(DateTime)
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
 
+    # The groups an admin put this (local) user in, in the admin's order.
+    groups: Mapped[list["UserGroup"]] = relationship(
+        secondary="user_group_members", lazy="selectin", viewonly=True, order_by="UserGroup.position")
+
     @property
     def is_suspended(self) -> bool:
         return self.suspended and (self.suspended_until is None or self.suspended_until > utcnow())
@@ -205,6 +209,43 @@ class Category(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class UserGroup(Base):
+    """A set of local users an admin names ("Regulars", "Staff"): shown as a badge on their posts
+    if `show_badge`, and usable in subforum rules (who can start threads, reply, or read)."""
+
+    __tablename__ = "user_groups"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(40))
+    colour: Mapped[str] = mapped_column(String(16), default="grey", server_default="grey")
+    show_badge: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class UserGroupMember(Base):
+    __tablename__ = "user_group_members"
+    __table_args__ = (UniqueConstraint("group_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("user_groups.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    added_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class SubforumGroupRule(Base):
+    """Limits a subforum to some groups: `kind` "post" (who can start threads), "reply" (who can
+    reply) or "read" (who can see it at all, for non-public subforums). No rows of a kind: no limit."""
+
+    __tablename__ = "subforum_group_rules"
+    __table_args__ = (UniqueConstraint("subforum_id", "group_id", "kind"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subforum_id: Mapped[int] = mapped_column(ForeignKey("subforums.id", ondelete="CASCADE"), index=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("user_groups.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))
+
+
 class SubforumTag(Base):
     """A label a subforum's moderators offer for its threads ("Question", "Review"), shown before
     their titles. Each thread has at most one. Only this server sees them."""
@@ -262,6 +303,10 @@ class Subforum(Base):
     require_tag: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # A remote subforum an admin shows on the front page, in its "From other servers" table.
     on_front_page: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Who can read a local subforum: "public" (anyone, and it federates), or, kept on this server
+    # (never federated): "local" (anyone here, guests included), "members" (logged-in members) or
+    # "groups" (members of its "read" groups). Moderators and admins can always read it.
+    visibility: Mapped[str] = mapped_column(String(16), default="public", server_default="public")
 
     creator: Mapped[User | None] = relationship(foreign_keys=[creator_id])
     category: Mapped[Category | None] = relationship()

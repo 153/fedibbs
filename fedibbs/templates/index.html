@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import thread_row, sf_link %}
+{% from "macros.html" import thread_row, sf_link, visibility_tag %}
 {% block content %}
 <div class="cols">
   <section class="primary">
@@ -25,7 +25,8 @@
             {% if sf.id in unread_sf %}<span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
             {% if sf.id in subscribed_ids %}<span class="tag">Subscribed</span>{% endif %}
             {% if sf.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
-            <div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>
+            {{ visibility_tag(sf) }}
+            {% if federates(sf) %}<div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>{% endif %}
             {% if sf.description %}<div class="desc">{{ sf.description|first_line(html=True) }}</div>{% endif %}
             {% if children.get(sf.id) %}<div class="subforum-list meta">Subforums:
               {% for c in children[sf.id] %}<a href="{{ sf_path(c) }}"{% if c.id in unread_sf %} class="unread" title="Has threads with posts you haven't read"{% endif %}>{{ c.title or c.name }}</a>{{ ',' if not loop.last }}
