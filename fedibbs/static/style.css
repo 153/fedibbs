@@ -706,7 +706,8 @@ img.smilie { width: 20px; height: 20px; vertical-align: -4px; margin: 0 1px; }
 .mention-list li { padding: 4px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mention-list li.active { background: var(--accent); color: var(--accent-ink); }
 .mention-list li.active .meta { color: inherit; }
-.autosave-status { align-self: center; font-size: .85rem; }
+.autosave-status { flex-basis: 100%; font-size: .85rem; }
+.autosave-status:empty { display: none; }
 .load-more { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 14px 0; }
 .group-rule fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; margin: 8px 0;
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }

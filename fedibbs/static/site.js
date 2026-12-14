@@ -799,7 +799,7 @@
     var status = document.createElement("span");
     status.className = "autosave-status meta";
     status.setAttribute("aria-live", "polite");
-    btn.insertAdjacentElement("afterend", status);
+    btn.parentNode.appendChild(status);   // its own line under the form's buttons
     if (btn.hasAttribute("data-draft-pending")) {
       status.textContent = "Not saving automatically while an older draft is waiting: load or discard it.";
       return;
