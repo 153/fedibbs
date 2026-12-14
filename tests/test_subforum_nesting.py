@@ -224,8 +224,13 @@ def test_thread_tags(make_client):
     filtered = make_client().get(f"/f/tagged{n}?tag={q}").text
     assert f'href="/t/{asked}"' in filtered and f'href="/t/{plain}"' not in filtered
     assert "No threads tagged Review" in make_client().get(f"/f/tagged{n}?tag={rv}").text
-    # The author can change their thread's tag; someone else can't.
+    # Tagging an untagged thread from its page (this once failed with a server error).
+    u.post(f"/t/{plain}/tag", data={"tag_id": str(rv), "csrf": utok})
+    assert "Tagged it Review." in u.get(f"/t/{plain}").text
+    u.post(f"/t/{plain}/tag", data={"tag_id": "", "csrf": utok})
+    # The author can change their thread's tag (the message names the new one); someone else can't.
     u.post(f"/t/{asked}/tag", data={"tag_id": str(rv), "csrf": utok})
+    assert "Tagged it Review." in u.get(f"/t/{asked}").text
     other = make_client()
     otok = register(other, f"nottagger{n}")
     other.post(f"/t/{asked}/tag", data={"tag_id": "", "csrf": otok})

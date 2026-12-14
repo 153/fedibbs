@@ -1339,7 +1339,7 @@ def move_thread(db: Session, actor: User, thread: Thread, dest: Subforum, reason
         raise ServiceError("Deleted threads (and threads waiting for approval) can't be moved.")
     reason = reason.strip()[:500]
     thread.subforum = dest
-    thread.tag_id = None                     # tags belong to a subforum
+    thread.tag = None                        # tags belong to a subforum
     db.execute(update(Report).where(Report.thread_id == thread.id).values(subforum_id=dest.id))
     modlog(db, "move_thread", thread.ap_id, actor, src, f"Moved to {dest.name}" + (f": {reason}" if reason else ""))
     modlog(db, "move_thread", thread.ap_id, actor, dest, f"Moved from {src.name}" + (f": {reason}" if reason else ""))
@@ -3002,7 +3002,7 @@ def set_thread_tag(db: Session, actor: User, thread: Thread, tag: SubforumTag | 
             and not is_moderator(db, actor, thread.subforum):
         raise ServiceError(f"Only moderators can change the {thread.tag.name} tag.", 403)
     _check_tag_choice(db, actor, thread.subforum, tag)
-    thread.tag_id = tag.id if tag else None
+    thread.tag = tag                         # the object too, not just tag_id: sessions keep it after commit
     db.commit()
 
 
