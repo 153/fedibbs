@@ -58,6 +58,26 @@
     · <a href="https://{{ single.domain }}/" rel="nofollow noopener" target="_blank">visit the site</a></p>
   {% if single.description %}<p>{{ single.description }}</p>{% endif %}
   {% if user and user.is_admin %}<p class="meta">Admin: {{ admin_buttons("instance", single, here) }} · <a href="/admin/discover">all known servers</a></p>{% endif %}
+  {% if follow_all %}
+  {% set st = follow_all.status %}
+  {% if st and st.running %}
+  <div class="flash info" role="status">Following forums on {{ single.domain }}: {{ st.followed + st.already + st.failed }} of {{ st.total }} done.
+    <a href="{{ request.url.path }}">Reload</a> to see how far it's got.</div>
+  {% elif st %}
+  <div class="flash info" role="status">Followed {{ st.followed }} forum{{ '' if st.followed == 1 else 's' }} on {{ single.domain }}
+    {%- if st.already %} ({{ st.already }} already followed){% endif %}
+    {%- if st.failed %}; {{ st.failed }} couldn't be reached{% endif %}.</div>
+  {% endif %}
+  {% if follow_all.count and not (st and st.running) %}
+  <form method="post" action="/discover/{{ single.domain }}/follow-all" class="follow-all">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn small secondary" title="Follow them from your account, so their new threads come to this server">
+      Follow all {{ follow_all.count if follow_all.count <= follow_all.max else 'the ' ~ follow_all.max ~ ' most followed' }} forums</button>
+    {% if follow_all.nsfw %}<label class="check inline-check"><input type="checkbox" name="nsfw" value="true"> and the {{ follow_all.nsfw }} NSFW ones</label>{% endif %}
+    <span class="hint">From your account, so their new threads come to {{ settings.domain }}.</span>
+  </form>
+  {% endif %}
+  {% endif %}
 {% else %}
   <p class="meta">Forums on other servers that federate with {{ settings.domain }}: fedibbs servers first, then Lemmy, PieFed, Mbin and others.
     Following one here brings its threads to {{ settings.instance_name }} and lets you reply from your account here.</p>

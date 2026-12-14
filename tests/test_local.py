@@ -1231,7 +1231,7 @@ def test_thread_list_shows_last_replier(make_client):
     last_id = int(r.headers["location"].rsplit("#p", 1)[1])
 
     def row(page, tid):
-        m = re.search(rf'<li class="thread-row[^"]*">\s*<div class="main">\s*<a class="title" href="/t/{tid}".*?</li>',
+        m = re.search(rf'<li class="thread-row[^"]*">\s*(?:<input[^>]*>\s*)?<div class="main">\s*<a class="title" href="/t/{tid}".*?</li>',
                       page, re.S)
         assert m, tid
         return m.group(0)

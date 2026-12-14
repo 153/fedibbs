@@ -95,8 +95,40 @@ def discover_server(request: Request, domain: str, q: str = "", db: Session = De
     communities = discovery.visible_communities(inst, show_nsfw(request, user), include_hidden=is_admin, q=q)
     kind = inst.software if inst.software in KNOWN_SOFTWARE else "other"
     rows = [{"inst": inst, "kind": kind, "communities": communities, "shown": communities}]
+    follow_all = None
+    if is_admin:
+        from .. import follow_all as fa
+        follow_all = {"status": fa.status(inst.domain), "count": len(_followable(inst, False)),
+                      "nsfw": len(_followable(inst, True)) - len(_followable(inst, False)), "max": fa.MAX_FORUMS}
     return render(request, "discover.html", user, rows=rows, featured=[], q=q, software="",
-                  filters=SOFTWARE_FILTERS, copies=_local_copies(db, communities), single=inst)
+                  filters=SOFTWARE_FILTERS, copies=_local_copies(db, communities), single=inst,
+                  follow_all=follow_all)
+
+
+def _followable(inst: KnownInstance, nsfw: bool) -> list[DirectoryCommunity]:
+    """A server's listed forums, most followed first (the order "Follow all" takes them in)."""
+    return [c for c in discovery.visible_communities(inst, nsfw) if not c.hidden]
+
+
+@router.post("/discover/{domain}/follow-all", dependencies=[Depends(verify_csrf)])
+def follow_all_forums(request: Request, domain: str, nsfw: bool = Form(False), db: Session = Depends(get_db),
+                      user: User = Depends(require_user)):
+    """Admins: follow every forum the directory lists for this server (in the background)."""
+    from .. import follow_all as fa
+    services.require_admin(user)
+    inst = listed_server(db, domain, user)
+    if inst is None:
+        raise HTTPException(404, "This server isn't in the directory.")
+    picked = sorted(_followable(inst, nsfw), key=lambda c: (-(c.subscribers or 0), -(c.posts or 0), c.name))
+    picked = picked[:fa.MAX_FORUMS]
+    if not picked:
+        flash(request, "There are no forums to follow on this server.", "error")
+    elif fa.start(user.id, inst.domain, [c.id for c in picked]):
+        flash(request, f"Following {len(picked)} forum{'' if len(picked) == 1 else 's'} on {inst.domain}. "
+                       f"It takes a moment for each: reload this page to see how far it's got.")
+    else:
+        flash(request, f"Already following forums on {inst.domain}: wait for that to finish.", "error")
+    return redirect(f"/discover/{inst.domain}")
 
 
 def _client_address(request: Request) -> str:

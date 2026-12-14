@@ -9,6 +9,15 @@
     <p class="hint">Used in its address: <code>!name@{{ settings.domain }}</code>. You can't change it later.</p>
     <label>Title <input name="title" maxlength="255" value="{{ form.title if form else '' }}"></label>
     <label>Description (Markdown) <textarea name="description" rows="5">{{ form.description if form else '' }}</textarea></label>
+    {% if parents %}
+    <label>Put it inside
+      <select name="parent_id">
+        <option value="">Nothing: on the front page</option>
+        {% for p, depth in parents %}<option value="{{ p.id }}"{% if form and form.parent_id == p.id %} selected{% endif %}>{{ '— ' * depth }}{{ p.title or p.name }}</option>{% endfor %}
+      </select></label>
+    <p class="hint">A subforum you moderate. It's shown inside that one instead of on the front page;
+      other servers see it as a forum of its own.</p>
+    {% endif %}
     <label class="check"><input type="checkbox" name="restricted" value="true"{% if form and form.restricted %} checked{% endif %}> Only moderators can start threads</label>
     <label class="check"><input type="checkbox" name="nsfw" value="true"{% if form and form.nsfw %} checked{% endif %}> NSFW: this subforum is for adult content</label>
     <p class="hint">Its threads are all marked NSFW, and it's hidden from people who haven't said they're 18 or older and want to see NSFW content.</p>

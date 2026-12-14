@@ -497,6 +497,33 @@ details.menu[open] .chevron { transform: rotate(180deg); }
 
 /* categories: one table per heading on the front page, and the admin page that arranges them */
 table.forums.category { margin-bottom: 18px; }
+table.forums.subforums { margin-bottom: 18px; }
+/* thread tags: a hue mixed into the panel colour, so they read on every theme */
+.thread-tag { --hue: #8a8f98; display: inline-block; padding: 1px 8px; margin-right: 6px; border-radius: 999px;
+  font-size: .78rem; font-weight: 600; line-height: 1.5; vertical-align: .1em; color: var(--text); text-decoration: none;
+  background: color-mix(in srgb, var(--hue) 22%, var(--panel)); border: 1px solid color-mix(in srgb, var(--hue) 55%, var(--panel)); }
+a.thread-tag:hover { background: color-mix(in srgb, var(--hue) 35%, var(--panel)); text-decoration: none; }
+.thread-tag.c-blue { --hue: #3b74e0; } .thread-tag.c-green { --hue: #2f9a4a; } .thread-tag.c-amber { --hue: #d99a13; }
+.thread-tag.c-red { --hue: #d0402f; } .thread-tag.c-purple { --hue: #7b4fd6; } .thread-tag.c-teal { --hue: #13908f; }
+.thread-tag.c-pink { --hue: #d23f8f; } .thread-tag.all { --hue: var(--muted); }
+h1 .thread-tag { font-size: .55em; vertical-align: .3em; }
+.tag-filter { display: flex; flex-wrap: wrap; gap: 6px 0; margin-bottom: 10px; }
+.tag-filter .thread-tag[aria-current] { outline: 2px solid var(--hue); outline-offset: 1px; }
+.tag-edit input[name=name] { width: auto; flex: 1 1 10em; }
+.tag-edit select { width: auto; }
+.tag-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tag-add { margin-top: 10px; }
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); position: sticky; top: 0; z-index: 5; }
+.bulk-bar select, .bulk-bar input[name=reason] { width: auto; padding: 4px 6px; font-size: .9rem; }
+.bulk-bar input[name=reason] { flex: 1 1 12em; }
+.thread-row.selectable > .main { flex: 1; }
+.thread-row .bulk-pick { margin-top: 4px; flex: none; width: auto; }
+.thread-row.picked { background: var(--tag); }
+.subforum-list { margin-top: 4px; }
+.subforum-list a { font-weight: 500; }
+.subforum-list a.unread { font-weight: 700; }
+ul.placement.nested { flex-basis: 100%; margin-left: 22px; border-left: 2px solid var(--line); padding-left: 10px; }
 table.forums.category thead th { background: var(--tag); }
 table.forums.category thead th:first-child { color: var(--text); font-size: .85rem; letter-spacing: .03em; }
 .category-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;

@@ -205,6 +205,19 @@ class Category(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class SubforumTag(Base):
+    """A label a subforum's moderators offer for its threads ("Question", "Review"), shown before
+    their titles. Each thread has at most one. Only this server sees them."""
+
+    __tablename__ = "subforum_tags"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subforum_id: Mapped[int] = mapped_column(ForeignKey("subforums.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(32))
+    colour: Mapped[str] = mapped_column(String(16), default="grey", server_default="grey")
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
 class Subforum(Base):
     __tablename__ = "subforums"
     __table_args__ = (UniqueConstraint("name", "domain"),)
@@ -241,9 +254,18 @@ class Subforum(Base):
     # at the end), in `position` order.
     category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), index=True)
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # A local subforum can sit inside another local one (shown in it, and not on the front page).
+    # Only this server sees the nesting: to other servers every subforum is a community of its own.
+    # Its `category_id` is kept for when it's taken out; `position` orders it among its siblings.
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("subforums.id", ondelete="SET NULL"), index=True)
+    # New threads here must have one of its tags (moderators aside).
+    require_tag: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # A remote subforum an admin shows on the front page, in its "From other servers" table.
+    on_front_page: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
     creator: Mapped[User | None] = relationship(foreign_keys=[creator_id])
     category: Mapped[Category | None] = relationship()
+    parent: Mapped[Subforum | None] = relationship(remote_side="Subforum.id", foreign_keys=[parent_id])
 
     @property
     def handle(self) -> str:
@@ -298,6 +320,7 @@ class Thread(Base):
     ap_id: Mapped[str] = mapped_column(String(2048), unique=True, default=placeholder_id)
     url: Mapped[str | None] = mapped_column(String(2048))
     title: Mapped[str] = mapped_column(String(300))
+    tag_id: Mapped[int | None] = mapped_column(ForeignKey("subforum_tags.id", ondelete="SET NULL"), index=True)
     content_html: Mapped[str] = mapped_column(Text, default="")
     source: Mapped[str | None] = mapped_column(Text)
     source_format: Mapped[str | None] = mapped_column(String(16))  # "markdown" (None) or "bbcode"
@@ -325,6 +348,7 @@ class Thread(Base):
 
     subforum: Mapped[Subforum] = relationship()
     author: Mapped[User] = relationship()
+    tag: Mapped[SubforumTag | None] = relationship(lazy="joined")
     preview: Mapped[LinkPreview | None] = relationship()
     attachments: Mapped[list["Attachment"]] = relationship(
         order_by="Attachment.position", cascade="all, delete-orphan", passive_deletes=True, lazy="selectin",

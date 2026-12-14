@@ -38,6 +38,7 @@ from .models import (
     Subforum,
     SubforumBan,
     SubforumModerator,
+    SubforumTag,
     Subscription,
     Thread,
     User,
@@ -204,7 +205,8 @@ def register(db: Session, username: str, password: str, display_name: str = "") 
 
 
 def create_subforum(db: Session, creator: User, name: str, title: str, description: str,
-                    restricted: bool = False, nsfw: bool = False) -> Subforum:
+                    restricted: bool = False, nsfw: bool = False, parent: Subforum | None = None) -> Subforum:
+    """`parent`: put it inside that subforum, which the creator must moderate."""
     if creator.is_silenced:
         raise ServiceError("Your account is silenced: you can read, but not post.", 403)
     if creator.is_suspended:
@@ -216,6 +218,8 @@ def create_subforum(db: Session, creator: User, name: str, title: str, descripti
         raise ServiceError("That name is taken.")
     title = _clean_text(title or name, 255, "Title")
     description = _clean_text(description, 5000, "Description", required=False)
+    if parent is not None:
+        _check_parent(db, creator, parent, None)
     priv, pub = generate_keypair()
     sf = Subforum(
         name=name, domain=settings.domain, local=True, ap_id=urls.subforum(name), title=title,
@@ -223,6 +227,8 @@ def create_subforum(db: Session, creator: User, name: str, title: str, descripti
         private_key_pem=priv, public_key_pem=pub, creator_id=creator.id,
         posting_restricted_to_mods=restricted, nsfw=nsfw,
     )
+    if parent is not None:
+        sf.parent_id, sf.position = parent.id, _next_position(db, None, parent.id)
     sf.url = sf.ap_id
     sf.inbox = f"{sf.ap_id}/inbox"
     sf.shared_inbox = urls.shared_inbox()
@@ -549,9 +555,11 @@ def _reject_held(db: Session, actor: User, item: Thread | Post, reason: str, own
 
 def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str,
                   fmt: str = "markdown", attachments=(), poll: PollSpec | None = None,
-                  nsfw: bool = False) -> Thread:
-    """`nsfw` marks the thread as adult content; threads in an NSFW subforum always are."""
+                  nsfw: bool = False, tag: SubforumTag | None = None) -> Thread:
+    """`nsfw` marks the thread as adult content; threads in an NSFW subforum always are.
+    `tag`: one of the subforum's tags (needed if the subforum requires one, moderators aside)."""
     check_can_post_thread(db, author, sf)
+    _check_tag_choice(db, author, sf, tag)
     title = _clean_text(title, MAX_TITLE, "Title")
     body = _clean_text(body, MAX_BODY, "Body", required=False)
     if poll is not None:
@@ -564,6 +572,7 @@ def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str
         source=body, source_format=fmt, content_html=render(body, fmt, mention_lookup(db)),
         created_at=now, last_activity_at=now, held=hold is not None, deleted=hold is not None,
         nsfw=nsfw or sf.nsfw,
+        tag_id=tag.id if tag else None,
     )
     author.post_format = fmt
     db.add(thread)
@@ -1308,6 +1317,7 @@ def move_thread(db: Session, actor: User, thread: Thread, dest: Subforum, reason
         raise ServiceError("Deleted threads (and threads waiting for approval) can't be moved.")
     reason = reason.strip()[:500]
     thread.subforum = dest
+    thread.tag_id = None                     # tags belong to a subforum
     db.execute(update(Report).where(Report.thread_id == thread.id).values(subforum_id=dest.id))
     modlog(db, "move_thread", thread.ap_id, actor, src, f"Moved to {dest.name}" + (f": {reason}" if reason else ""))
     modlog(db, "move_thread", thread.ap_id, actor, dest, f"Moved from {src.name}" + (f": {reason}" if reason else ""))
@@ -1318,6 +1328,52 @@ def move_thread(db: Session, actor: User, thread: Thread, dest: Subforum, reason
     else:
         outbound.announce_object(db, thread)
     db.commit()
+
+
+BULK_ACTIONS = {"lock": "Locked", "unlock": "Unlocked", "pin": "Pinned", "unpin": "Unpinned",
+                "move": "Moved", "delete": "Deleted", "tag": "Tagged", "untag": "Removed the tag from"}
+MAX_BULK = 200
+
+
+def bulk_moderate(db: Session, actor: User, sf: Subforum, thread_ids, action: str, reason: str = "",
+                  dest: Subforum | None = None, tag: SubforumTag | None = None) -> tuple[int, list[str]]:
+    """Apply one moderation action to several of `sf`'s threads. Each goes through the same
+    function as doing it from the thread (so each federates and is logged). Threads that aren't in
+    `sf` are skipped. Returns how many were changed and the errors, if any."""
+    require_moderator(db, actor, sf)
+    if action not in BULK_ACTIONS:
+        raise ServiceError("Choose what to do with the selected threads.")
+    ids = list(dict.fromkeys(int(i) for i in thread_ids))[:MAX_BULK]
+    if not ids:
+        raise ServiceError("Select some threads first.")
+    if action == "move":
+        if dest is None:
+            raise ServiceError("Choose where to move them.")
+        require_moderator(db, actor, dest)
+    if action == "tag" and (tag is None or tag.subforum_id != sf.id):
+        raise ServiceError("Choose a tag.")
+    threads = db.scalars(select(Thread).where(Thread.id.in_(ids), Thread.subforum_id == sf.id)).all()
+    done, errors = 0, []
+    for t in threads:
+        before = (t.locked, t.pinned, t.deleted, t.subforum_id, t.held, t.tag_id)
+        try:
+            if action in ("lock", "unlock"):
+                set_locked(db, actor, t, action == "lock")
+            elif action in ("pin", "unpin"):
+                set_pinned(db, actor, t, action == "pin")
+            elif action == "move":
+                move_thread(db, actor, t, dest, reason)
+            elif action in ("tag", "untag"):
+                set_thread_tag(db, actor, t, tag if action == "tag" else None)
+            else:
+                delete_thread(db, actor, t, reason)
+        except ServiceError as e:
+            db.rollback()
+            errors.append(f"“{t.title}”: {e.message}")
+            continue
+        if (t.locked, t.pinned, t.deleted, t.subforum_id, t.held, t.tag_id) != before:
+            done += 1
+    return done, errors
 
 
 def ban_user(db: Session, actor: User, sf: Subforum, target: User, reason: str = "",
@@ -2421,6 +2477,7 @@ def delete_category(db: Session, admin: User, cat: Category) -> None:
     for i, sf in enumerate(_group(db, cat.id)):
         sf.category = None
         sf.position = end + i
+    db.execute(update(Subforum).where(Subforum.category_id == cat.id).values(category_id=None))
     db.delete(cat)
     db.commit()
 
@@ -2441,15 +2498,22 @@ def move_category(db: Session, admin: User, cat: Category, direction: str) -> No
     db.commit()
 
 
-def _group(db: Session, category_id: int | None) -> list[Subforum]:
-    cond = Subforum.category_id.is_(None) if category_id is None else Subforum.category_id == category_id
-    return list(db.scalars(select(Subforum).where(Subforum.local.is_(True), cond)
+def _siblings_cond(category_id: int | None, parent_id: int | None):
+    """Subforums ordered together: those inside `parent_id`, or the top-level ones in a category."""
+    if parent_id is not None:
+        return Subforum.parent_id == parent_id
+    return and_(Subforum.parent_id.is_(None),
+                Subforum.category_id.is_(None) if category_id is None else Subforum.category_id == category_id)
+
+
+def _group(db: Session, category_id: int | None, parent_id: int | None = None) -> list[Subforum]:
+    return list(db.scalars(select(Subforum).where(Subforum.local.is_(True), _siblings_cond(category_id, parent_id))
                            .order_by(Subforum.position, Subforum.name)))
 
 
-def _next_position(db: Session, category_id: int | None) -> int:
-    cond = Subforum.category_id.is_(None) if category_id is None else Subforum.category_id == category_id
-    return (db.scalar(select(func.max(Subforum.position)).where(Subforum.local.is_(True), cond)) or 0) + 1
+def _next_position(db: Session, category_id: int | None, parent_id: int | None = None) -> int:
+    return (db.scalar(select(func.max(Subforum.position)).where(
+        Subforum.local.is_(True), _siblings_cond(category_id, parent_id))) or 0) + 1
 
 
 def set_subforum_category(db: Session, admin: User, sf: Subforum, cat: Category | None) -> None:
@@ -2457,10 +2521,11 @@ def set_subforum_category(db: Session, admin: User, sf: Subforum, cat: Category 
     require_admin(admin)
     if not sf.local:
         raise ServiceError("Only this server's subforums go on the front page.")
-    if (cat.id if cat else None) == sf.category_id:
+    if (cat.id if cat else None) == sf.category_id and sf.parent_id is None:
         return
     sf.position = _next_position(db, cat.id if cat else None)
     sf.category = cat
+    sf.parent_id = None              # a category is for the front page: take it out of its parent
     db.commit()
 
 
@@ -2469,7 +2534,7 @@ def move_subforum(db: Session, admin: User, sf: Subforum, direction: str) -> Non
     require_admin(admin)
     if not sf.local:
         raise ServiceError("Only this server's subforums go on the front page.")
-    _swap(_group(db, sf.category_id), sf, direction)
+    _swap(_group(db, sf.category_id, sf.parent_id), sf, direction)
     db.commit()
 
 
@@ -2480,11 +2545,233 @@ def front_page_groups(db: Session) -> list[tuple[Category | None, list[Subforum]
                        .order_by(Subforum.position, Subforum.name)).all()
     by_cat: dict[int | None, list[Subforum]] = {}
     for sf in local:
-        by_cat.setdefault(sf.category_id, []).append(sf)
+        if live_parent(sf) is None:          # ones inside another are shown there instead
+            by_cat.setdefault(sf.category_id, []).append(sf)
     groups = [(cat, by_cat[cat.id]) for cat in categories(db) if cat.id in by_cat]
     if None in by_cat:
         groups.append((None, by_cat[None]))
     return groups
+
+
+# ---- remote subforums on the front page -------------------------------------------------------
+
+
+def set_on_front_page(db: Session, admin: User, sf: Subforum, on: bool) -> None:
+    """Show (or stop showing) a remote subforum on the front page. Showing it also follows it from
+    the admin's account, if nobody here does yet, so its new threads keep arriving."""
+    require_admin(admin)
+    if sf.local:
+        raise ServiceError("This server's own subforums are always on the front page.")
+    if on and sf.deleted:
+        raise ServiceError("This subforum was deleted.")
+    sf.on_front_page = on
+    db.commit()
+    if on and not db.scalar(select(Subscription.id).where(Subscription.subforum_id == sf.id)):
+        subscribe(db, admin, sf)
+
+
+def front_page_remote(db: Session, show_nsfw: bool) -> list[Subforum]:
+    q = select(Subforum).where(Subforum.on_front_page.is_(True), Subforum.local.is_(False),
+                               Subforum.deleted.is_(False))
+    if not show_nsfw:
+        q = q.where(Subforum.nsfw.is_(False))
+    return list(db.scalars(q.order_by(func.lower(Subforum.title), Subforum.name)))
+
+
+# ---- thread tags -----------------------------------------------------------------------------
+# A subforum's moderators offer a short list of tags; each thread can carry one, shown before its
+# title and usable as a filter. Only this server sees them (other servers get the plain title).
+
+TAG_COLOURS = {"grey": "Grey", "blue": "Blue", "green": "Green", "amber": "Amber", "red": "Red",
+               "purple": "Purple", "teal": "Teal", "pink": "Pink"}
+MAX_TAGS = 20
+MAX_TAG_NAME = 32
+
+
+def subforum_tags(db: Session, sf: Subforum) -> list[SubforumTag]:
+    return list(db.scalars(select(SubforumTag).where(SubforumTag.subforum_id == sf.id)
+                           .order_by(SubforumTag.position, SubforumTag.id)))
+
+
+def _tag_name(db: Session, sf: Subforum, name: str, tag: SubforumTag | None = None) -> str:
+    name = " ".join(name.split())
+    if not name:
+        raise ServiceError("Give the tag a name.")
+    if len(name) > MAX_TAG_NAME:
+        raise ServiceError(f"Tags can be up to {MAX_TAG_NAME} characters.")
+    if any(t.name.lower() == name.lower() and t is not tag for t in subforum_tags(db, sf)):
+        raise ServiceError(f"There's already a tag called {name}.")
+    return name
+
+
+def add_tag(db: Session, actor: User, sf: Subforum, name: str, colour: str = "grey") -> SubforumTag:
+    require_moderator(db, actor, sf)
+    tags = subforum_tags(db, sf)
+    if len(tags) >= MAX_TAGS:
+        raise ServiceError(f"A subforum can have up to {MAX_TAGS} tags.")
+    tag = SubforumTag(subforum_id=sf.id, name=_tag_name(db, sf, name),
+                      colour=colour if colour in TAG_COLOURS else "grey",
+                      position=(max((t.position for t in tags), default=0) + 1))
+    db.add(tag)
+    db.commit()
+    return tag
+
+
+def update_tag(db: Session, actor: User, tag: SubforumTag, name: str, colour: str) -> None:
+    sf = db.get(Subforum, tag.subforum_id)
+    require_moderator(db, actor, sf)
+    tag.name = _tag_name(db, sf, name, tag)
+    tag.colour = colour if colour in TAG_COLOURS else tag.colour
+    db.commit()
+
+
+def delete_tag(db: Session, actor: User, tag: SubforumTag) -> None:
+    """Delete a tag; its threads keep their titles and just lose the tag."""
+    require_moderator(db, actor, db.get(Subforum, tag.subforum_id))
+    db.execute(update(Thread).where(Thread.tag_id == tag.id).values(tag_id=None))
+    db.delete(tag)
+    db.commit()
+
+
+def move_tag(db: Session, actor: User, tag: SubforumTag, direction: str) -> None:
+    sf = db.get(Subforum, tag.subforum_id)
+    require_moderator(db, actor, sf)
+    _swap(subforum_tags(db, sf), tag, direction)
+    db.commit()
+
+
+def set_require_tag(db: Session, actor: User, sf: Subforum, on: bool) -> None:
+    require_moderator(db, actor, sf)
+    if on and not subforum_tags(db, sf):
+        raise ServiceError("Add some tags first.")
+    sf.require_tag = on
+    db.commit()
+
+
+def _check_tag_choice(db: Session, actor: User, sf: Subforum, tag: SubforumTag | None) -> None:
+    if tag is not None and tag.subforum_id != sf.id:
+        raise ServiceError("That tag belongs to another subforum.")
+    if tag is None and sf.require_tag and sf.local and not is_moderator(db, actor, sf) and subforum_tags(db, sf):
+        raise ServiceError("Choose a tag for your thread.")
+
+
+def can_tag(db: Session, user: User | None, thread: Thread) -> bool:
+    """Whether `user` may change the thread's tag: its moderators, or its local author."""
+    if user is None or not thread.subforum.local or thread.deleted:
+        return False
+    return is_moderator(db, user, thread.subforum) or (thread.author_id == user.id and not user.is_suspended)
+
+
+def set_thread_tag(db: Session, actor: User, thread: Thread, tag: SubforumTag | None) -> None:
+    if not can_tag(db, actor, thread):
+        raise ServiceError("Only the thread's author and moderators can change its tag.", 403)
+    _check_tag_choice(db, actor, thread.subforum, tag)
+    thread.tag_id = tag.id if tag else None
+    db.commit()
+
+
+# ---- subforums inside subforums -------------------------------------------------------------
+# Only this server sees the nesting (to other servers each is a community of its own). A subforum
+# whose parent is deleted shows on the front page until the parent is restored.
+
+MAX_NESTING = 4          # levels below a front-page subforum
+
+
+def live_parent(sf: Subforum) -> Subforum | None:
+    p = sf.parent
+    return p if p is not None and p.local and not p.deleted and p.id != sf.id else None
+
+
+def subforum_trail(sf: Subforum) -> list[Subforum]:
+    """The subforums `sf` sits inside, outermost first (for breadcrumbs)."""
+    trail, seen, p = [], {sf.id}, live_parent(sf)
+    while p is not None and p.id not in seen:
+        trail.append(p)
+        seen.add(p.id)
+        p = live_parent(p)
+    return trail[::-1]
+
+
+def child_subforums(db: Session, parent_ids) -> dict[int, list[Subforum]]:
+    """{parent id: the live local subforums directly inside it, in order}."""
+    ids = list(parent_ids)
+    if not ids:
+        return {}
+    out: dict[int, list[Subforum]] = {}
+    for sf in db.scalars(select(Subforum).where(Subforum.parent_id.in_(ids), Subforum.local.is_(True),
+                                                Subforum.deleted.is_(False))
+                         .order_by(Subforum.position, Subforum.name)):
+        out.setdefault(sf.parent_id, []).append(sf)
+    return out
+
+
+def _descendant_ids(db: Session, sf: Subforum) -> tuple[set[int], int]:
+    """Ids of every subforum inside `sf` (at any depth), and how many levels deep they go."""
+    found, frontier, depth = set(), {sf.id}, 0
+    while frontier:
+        frontier = set(db.scalars(select(Subforum.id).where(Subforum.parent_id.in_(frontier)))) - found - {sf.id}
+        if frontier:
+            found |= frontier
+            depth += 1
+    return found, depth
+
+
+def _check_parent(db: Session, actor: User, parent: Subforum, sf: Subforum | None) -> None:
+    if not parent.local or parent.deleted:
+        raise ServiceError("Subforums can only go inside this server's (undeleted) subforums.")
+    if not is_moderator(db, actor, parent):
+        raise ServiceError(f"You can only put subforums inside ones you moderate, and you don't moderate "
+                           f"{parent.title or parent.name}.", 403)
+    below = 0
+    if sf is not None:
+        inside, below = _descendant_ids(db, sf)
+        if parent.id == sf.id or parent.id in inside:
+            raise ServiceError("A subforum can't go inside itself or one of its own subforums.")
+    if len(subforum_trail(parent)) + 1 + below > MAX_NESTING:
+        raise ServiceError(f"Subforums can be nested at most {MAX_NESTING} levels deep.")
+
+
+def set_subforum_parent(db: Session, actor: User, sf: Subforum, parent: Subforum | None) -> None:
+    """Put a local subforum inside `parent`, or (None) back on the front page under its category.
+    The actor must moderate the subforum and where it goes (or, to take it out, where it was)."""
+    require_moderator(db, actor, sf)
+    if (parent.id if parent else None) == sf.parent_id:
+        return
+    if live_parent(sf) is not None and not is_moderator(db, actor, sf.parent):
+        raise ServiceError("Only the moderators of the subforum it's inside can move it out.", 403)
+    if parent is not None:
+        _check_parent(db, actor, parent, sf)
+    sf.parent_id = parent.id if parent else None
+    sf.position = _next_position(db, sf.category_id, sf.parent_id)
+    db.commit()
+
+
+def parent_choices(db: Session, user: User | None, sf: Subforum | None = None) -> list[tuple[Subforum, int]]:
+    """Subforums `user` may put `sf` (or a new one) inside, as (subforum, depth) in front-page order:
+    ones they moderate, not `sf` or anything inside it, and not too deep."""
+    if user is None:
+        return []
+    local = db.scalars(select(Subforum).where(Subforum.local.is_(True), Subforum.deleted.is_(False))
+                       .order_by(Subforum.position, Subforum.name)).all()
+    exclude, below = (set(), 0) if sf is None else _descendant_ids(db, sf)
+    if sf is not None:
+        exclude.add(sf.id)
+    kids: dict[int | None, list[Subforum]] = {}
+    for s in local:
+        kids.setdefault(live_parent(s).id if live_parent(s) else None, []).append(s)
+    cat_order = {c.id: i for i, c in enumerate(categories(db))}
+    out: list[tuple[Subforum, int]] = []
+
+    def walk(items, depth):
+        for s in items:
+            if s.id in exclude:
+                continue
+            if depth + 1 + below <= MAX_NESTING and is_moderator(db, user, s):
+                out.append((s, depth))
+            walk(kids.get(s.id, []), depth + 1)
+    walk(sorted(kids.get(None, []), key=lambda s: (s.category_id is None, cat_order.get(s.category_id, 0),
+                                                   s.position, s.name)), 0)
+    return out
 
 
 # ---- polls --------------------------------------------------------------------------------

@@ -50,6 +50,17 @@ fedibbs users can also follow and post in communities hosted on those servers.
 - Categories: admins group this server's subforums under headings on the front page and set their
   order (Admin › Categories). Subforums without a category come last, under "Other". Categories
   stay on this server; other servers don't see them.
+- Subforums inside subforums: a subforum can sit inside another (up to 4 levels deep). It's listed
+  under its parent on the front page and at the top of the parent's page, and its breadcrumbs show
+  the way down. Moderators put a new subforum inside one they moderate when creating it ("New
+  subforum here" on its page), or move one from its moderation page; only the parent's moderators
+  can take it out again. Admins arrange everything from Admin › Categories. Other servers don't
+  see the nesting: to them each is a community of its own. If a parent is deleted, its subforums
+  show on the front page until it's restored.
+- Thread tags: each subforum's moderators can offer up to 20 tags (Question, Review…), each with a
+  colour, and can require one on new threads. A thread's tag is shown before its title and links to
+  the subforum's threads with that tag; the author or a moderator can change it. Tags stay on this
+  server (other servers see the plain title), and a moved thread loses its tag.
 - Edit history: when a thread or reply is edited (here, or on its home server), the version it
   replaces is kept. The "edited" marker links to the earlier versions for the author, moderators and
   admins, or for everyone if the admin turns on `edit_history_public`.
@@ -111,6 +122,12 @@ fedibbs users can also follow and post in communities hosted on those servers.
   presets or any colour, in Settings or from the footer. The server serves it as a small stylesheet
   (`/accent/<hex>.css`) that keeps the hue but lightens or darkens it per theme so links keep at least
   4.5:1 contrast (7:1 on High contrast).
+- Remote forums on the front page: an admin can show any remote forum on the front page (**Show on
+  the front page** on its page), in a "From other servers" table that guests see too. Showing one
+  follows it from the admin's account if nobody here does yet, so its threads keep arriving.
+- **Follow all** (admins, on a server's Discover page): follows every forum the directory lists for
+  that server from the admin's account, the 200 most followed if there are more, NSFW ones only if
+  ticked. It runs in the background, one forum every half second; the page shows how far it's got.
 - Discover page (`/discover`, linked from the front page): forums on other servers, fedibbs servers
   first, then Lemmy, PieFed, Mbin and others. Servers are found in what already federates here (the
   domains of remote users and subforums), in the lists other fedibbs servers share, or added by an
@@ -179,6 +196,9 @@ fedibbs users can also follow and post in communities hosted on those servers.
   - Per-subforum moderators: lock/unlock, pin/unpin, delete with reason, ban/unban (optionally
     removing the user's content), "only mods can start threads". A ban lasts until it's lifted or
     for a set time (a day, three days, a week, a month); it ends by itself.
+  - Bulk moderation: moderators tick threads in a subforum's list and lock, unlock, pin, unpin,
+    move, tag, untag or delete them together (up to 200 at once). Each goes through the same steps
+    as doing it from the thread, so each federates and is logged.
   - Moving a thread (with its replies and reports) to another subforum on this server, by someone
     who moderates both. Other servers see the old subforum `Delete` it and the new one announce it,
     and fedibbs servers move their copy.

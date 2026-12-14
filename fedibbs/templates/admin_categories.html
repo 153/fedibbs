@@ -11,9 +11,9 @@
 </form>
 {% endmacro %}
 
-{% macro subforum_rows(sfs, current) %}
+{% macro subforum_rows(sfs, current, nested=False) %}
 {% if sfs %}
-<ul class="placement">
+<ul class="placement{% if nested %} nested{% endif %}">
   {% for sf in sfs %}
   <li id="sf-{{ sf.id }}">
     <span class="placement-name"><a href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a>
@@ -25,12 +25,18 @@
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="action" value="category">
         <select name="category_id" aria-label="Category for {{ sf.name }}">
+          <optgroup label="On the front page">
           {% for c in cats %}<option value="{{ c.id }}"{% if c.id == current %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
           <option value=""{% if current is none %} selected{% endif %}>Other (no category)</option>
+          </optgroup>
+          <optgroup label="Inside another subforum">
+          {% for o in every if o.id != sf.id %}<option value="in-{{ o.id }}"{% if current == 'in-' ~ o.id %} selected{% endif %}>{{ o.title or o.name }}</option>{% endfor %}
+          </optgroup>
         </select>
         <button class="btn small secondary">Move</button>
       </form>
     </span>
+    {% if children.get(sf.id) %}{{ subforum_rows(children[sf.id], 'in-' ~ sf.id, nested=True) }}{% endif %}
   </li>
   {% endfor %}
 </ul>
@@ -43,8 +49,9 @@
 <div class="crumbs"><a href="/admin">Admin</a> › Categories</div>
 <h1>Categories</h1>
 <p class="hint">Categories group this server's subforums under headings on the front page. Empty
-categories aren't shown there, and subforums without one appear last, under “Other”. Other servers
-don't see categories.</p>
+categories aren't shown there, and subforums without one appear last, under “Other”. A subforum can
+also go inside another one: it's then listed there instead (shown indented here). Other servers
+don't see categories or nesting.</p>
 
 <div class="card">
   <form method="post" action="/admin/categories" class="row-form">

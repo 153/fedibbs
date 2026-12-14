@@ -16,15 +16,33 @@
   <a class="sf" href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a>{% if not sf.local %}<span class="domain">@{{ sf.domain }}</span>{% endif %}
 {%- endmacro %}
 
-{% macro thread_row(t, show_sf=False, last=None, unread=None, latest=False) -%}
+{% macro tag_chip(tag, href=None) -%}
+  {%- if tag -%}
+  {%- if href %}<a class="thread-tag c-{{ tag.colour }}" href="{{ href }}" title="Threads tagged {{ tag.name }}">{{ tag.name }}</a>
+  {%- else %}<span class="thread-tag c-{{ tag.colour }}">{{ tag.name }}</span>{% endif -%}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro sf_crumbs(sf, here=False) -%}
+  {#- Home › the subforums it's inside › it (a link, unless `here`: this is its own page). -#}
+  <a href="/">Home</a>
+  {%- for p in sf_trail(sf) %} › <a href="{{ sf_path(p) }}">{{ p.title or p.name }}</a>{% endfor %} ›
+  {% if here %}{{ sf.title or sf.name }}{% else %}{{ sf_link(sf) }}{% endif %}
+{%- endmacro %}
+
+{% macro thread_row(t, show_sf=False, last=None, unread=None, latest=False, select=False) -%}
   {#- unread: True/False for a logged-in reader, None when there's no read state to show.
       A pin only means something in its own subforum, so lists across subforums (show_sf) ignore it.
       latest: the meta line gives the newest reply (`last`) instead of when the thread was started. #}
   {%- set pinned = t.pinned and not show_sf %}
-  <li class="thread-row{% if pinned %} pinned{% endif %}{% if unread %} unread{% elif unread is not none %} read{% endif %}">
+  <li class="thread-row{% if pinned %} pinned{% endif %}{% if unread %} unread{% elif unread is not none %} read{% endif %}{% if select %} selectable{% endif %}">
+    {%- if select %}
+    <input type="checkbox" class="bulk-pick" name="thread_id" value="{{ t.id }}" form="bulk" aria-label="Select “{{ t.title }}”">
+    {%- endif %}
     <div class="main">
       {%- if pinned %}<svg class="thread-icon pin" viewBox="0 0 24 24" role="img" aria-label="Pinned"><title>Pinned</title><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg>{% endif %}
       {%- if t.locked %}<svg class="thread-icon lock" viewBox="0 0 24 24" role="img" aria-label="Locked"><title>Locked</title><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{% endif %}
+      {%- if t.tag %}{{ tag_chip(t.tag, sf_path(t.subforum) ~ '?tag=' ~ t.tag.id) }}{% endif %}
       <a class="title" href="/t/{{ t.id }}">{{ t.title }}</a>
       {% if unread %}<a class="new-link" href="/t/{{ t.id }}/unread" title="Go to the first unread post">New</a>{% endif %}
       {% if pinned %}<span class="tag">Pinned</span>{% endif %}

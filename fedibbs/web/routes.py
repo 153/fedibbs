@@ -23,6 +23,7 @@ from ..config import settings
 from ..db import get_db
 from ..models import (
     Category,
+    SubforumTag,
     Avatar,
     Delivery,
     InstanceBlock,
@@ -184,6 +185,10 @@ def index(request: Request, db: Session = Depends(get_db), user: User | None = D
     ).all())
     groups = services.front_page_groups(db)
     local = [sf for _, sfs in groups for sf in sfs]
+    featured_remote = services.front_page_remote(db, show_nsfw(request, user))
+    children = services.child_subforums(db, [sf.id for sf in local])
+    if not show_nsfw(request, user):
+        children = {k: [c for c in v if not c.nsfw] for k, v in children.items()}
     subscribed_ids: set[int] = set()
     remote = []
     if user:
@@ -198,10 +203,15 @@ def index(request: Request, db: Session = Depends(get_db), user: User | None = D
                *([] if show_nsfw(request, user) else [Subforum.nsfw.is_(False), Thread.nsfw.is_(False)]))
         .order_by(Thread.last_activity_at.desc()).limit(15)
     ).all()
-    return render(request, "index.html", user, groups=groups, local=local, remote=remote, counts=counts,
+    featured_ids = {sf.id for sf in featured_remote}
+    remote = [sf for sf in remote if sf.id not in featured_ids]      # shown once, in the featured table
+    return render(request, "index.html", user, groups=groups, local=local, remote=remote, counts=counts, children=children,
+                  featured_remote=featured_remote,
                   subscribed_ids=subscribed_ids, recent=recent, unread=_unread_map(db, user, recent),
                   last_replies=services.last_replies(db, recent),
-                  unread_sf=services.subforums_with_unread(db, user, [sf.id for sf in (*local, *remote)]))
+                  unread_sf=services.subforums_with_unread(
+                      db, user, [sf.id for sf in (*local, *remote, *featured_remote,
+                                                  *(c for v in children.values() for c in v))]))
 
 
 SEARCH_PER_PAGE = 20
@@ -371,21 +381,27 @@ def logout(request: Request):
 
 
 @router.get("/new-subforum")
-def new_subforum_form(request: Request, user: User = Depends(require_user)):
-    return render(request, "subforum_new.html", user)
+def new_subforum_form(request: Request, parent: int | None = None, db: Session = Depends(get_db),
+                      user: User = Depends(require_user)):
+    return render(request, "subforum_new.html", user, parents=services.parent_choices(db, user),
+                  form={"parent_id": parent} if parent else None)
 
 
 @router.post("/new-subforum", dependencies=[Depends(verify_csrf)])
 def new_subforum(request: Request, name: str = Form(...), title: str = Form(""), description: str = Form(""),
-                 restricted: bool = Form(False), nsfw: bool = Form(False), db: Session = Depends(get_db),
-                 user: User = Depends(require_user)):
+                 restricted: bool = Form(False), nsfw: bool = Form(False), parent_id: str = Form(""),
+                 db: Session = Depends(get_db), user: User = Depends(require_user)):
+    parent = db.get(Subforum, int(parent_id)) if parent_id.isdigit() else None
     try:
-        sf = services.create_subforum(db, user, name, title, description, restricted, nsfw)
+        if parent_id and parent is None:
+            raise ServiceError("That subforum no longer exists.")
+        sf = services.create_subforum(db, user, name, title, description, restricted, nsfw, parent=parent)
     except ServiceError as e:
+        db.rollback()
         flash(request, e.message, "error")
-        return render(request, "subforum_new.html", user, status_code=400,
+        return render(request, "subforum_new.html", user, status_code=400, parents=services.parent_choices(db, user),
                       form={"name": name, "title": title, "description": description,
-                            "restricted": restricted, "nsfw": nsfw})
+                            "restricted": restricted, "nsfw": nsfw, "parent_id": parent.id if parent else None})
     return redirect(sf_path(sf))
 
 
@@ -424,7 +440,7 @@ def mark_subforum_read(request: Request, handle: str, db: Session = Depends(get_
 
 
 @router.get("/f/{handle}")
-def subforum_page(request: Request, handle: str, page: int = 1, db: Session = Depends(get_db),
+def subforum_page(request: Request, handle: str, page: int = 1, tag: str = "", db: Session = Depends(get_db),
                   user: User | None = Depends(current_user)):
     if wants_activitypub(request.headers.get("accept")) and "@" not in handle:
         return ap_views.subforum_json(db, handle.lower())
@@ -438,6 +454,10 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
         return render(request, "nsfw_gate.html", user, sf=sf)
     base = select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False),
                                 Thread.author_id.not_in(services.ignored_by(user)))
+    tags = services.subforum_tags(db, sf) if sf.local else []
+    active_tag = next((t for t in tags if str(t.id) == tag), None)
+    if active_tag is not None:
+        base = base.where(Thread.tag_id == active_tag.id)
     hidden_nsfw = 0
     if not show_nsfw(request, user) and not is_mod:
         hidden_nsfw = db.scalar(select(func.count()).select_from(base.where(Thread.nsfw.is_(True)).subquery()))
@@ -455,7 +475,19 @@ def subforum_page(request: Request, handle: str, page: int = 1, db: Session = De
                       .where(SubforumModerator.subforum_id == sf.id)).all()
     followers = db.scalar(select(func.count()).select_from(Subscription)
                           .where(Subscription.subforum_id == sf.id, Subscription.accepted.is_(True)))
+    children = services.child_subforums(db, [sf.id]).get(sf.id, []) if sf.local else []
+    if not show_nsfw(request, user):
+        children = [c for c in children if not c.nsfw]
+    child_counts = dict(db.execute(
+        select(Thread.subforum_id, func.count()).where(Thread.deleted.is_(False),
+                                                       Thread.subforum_id.in_([c.id for c in children]))
+        .group_by(Thread.subforum_id)).all()) if children else {}
+    grandchildren = services.child_subforums(db, [c.id for c in children])
     return render(request, "subforum.html", user, sf=sf, threads=threads, page=page, pages=pages, sub=sub,
+                  children=children, child_counts=child_counts, grandchildren=grandchildren,
+                  bulk=is_mod and sf.local and not sf.deleted, tags=tags, active_tag=active_tag,
+                  move_targets=services.move_targets(db, user, sf) if is_mod and sf.local else [],
+                  unread_children=services.subforums_with_unread(db, user, [c.id for c in children]),
                   last_replies=services.last_replies(db, threads),
                   unread=_unread_map(db, user, threads),
                   mods=mods, followers=followers, is_mod=is_mod, hidden_nsfw=hidden_nsfw,
@@ -586,7 +618,8 @@ def new_thread_form(request: Request, handle: str, draft: bool = False, db: Sess
     if ctx["draft_loaded"]:
         d = ctx["draft"]
         ctx.update(title=d.title or "", body=d.body, fmt=d.format or fmt)
-    return render(request, "thread_new.html", user, sf=sf, durations=services.POLL_DURATIONS, **{"fmt": fmt, **ctx})
+    return render(request, "thread_new.html", user, sf=sf, durations=services.POLL_DURATIONS,
+                  tags=services.subforum_tags(db, sf) if sf.local else [], **{"fmt": fmt, **ctx})
 
 
 @router.post("/f/{handle}/new", dependencies=[Depends(verify_csrf)])
@@ -594,9 +627,11 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
                fmt: str = Form("markdown", alias="format"), subscribe: bool = Form(False),
                action: str = Form("post"), attachment: list[UploadFile] = File([]),
                poll_options: str = Form(""), poll_multiple: bool = Form(False), poll_duration: str = Form(""),
-               nsfw: bool = Form(False), db: Session = Depends(get_db), user: User = Depends(require_user)):
+               nsfw: bool = Form(False), tag_id: str = Form(""), db: Session = Depends(get_db),
+               user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle)
     key = services.draft_key("thread", sf.id)
+    tag = db.get(SubforumTag, int(tag_id)) if tag_id.isdigit() else None
     poll = services.PollSpec(poll_options, poll_multiple, poll_duration)
     poll_form = {"poll_options": poll_options, "poll_multiple": poll_multiple, "poll_duration": poll_duration}
     try:
@@ -606,12 +641,13 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
                                              "when you post." if _chose_file(attachment) else ""))
             return redirect(f"{sf_path(sf)}/new?draft=1")
         thread = services.create_thread(db, user, sf, title, body, fmt, _read_attachments(attachment),
-                                        poll=None if poll.empty else poll, nsfw=nsfw)
+                                        poll=None if poll.empty else poll, nsfw=nsfw, tag=tag)
     except ServiceError as e:
         flash(request, e.message, "error")
         ctx = _draft_context(db, user, key, False, f"{sf_path(sf)}/new")
         return render(request, "thread_new.html", user, sf=sf, title=title, body=body, fmt=fmt,
                       subscribe=subscribe, nsfw=nsfw, status_code=e.status, durations=services.POLL_DURATIONS,
+                      tags=services.subforum_tags(db, sf) if sf.local else [], tag_id=tag.id if tag else None,
                       **poll_form, **ctx)
     services.delete_draft(db, user, key)
     if subscribe:
@@ -637,6 +673,9 @@ def mod_panel(request: Request, handle: str, db: Session = Depends(get_db), user
     open_here = db.scalar(select(func.count()).select_from(Report)
                           .where(Report.subforum_id == sf.id, Report.status == "open"))
     return render(request, "mod_panel.html", user, sf=sf, mods=mods, bans=bans, log=log, open_reports_here=open_here,
+                  parents=services.parent_choices(db, user, sf), tags=services.subforum_tags(db, sf),
+                  tag_colours=services.TAG_COLOURS,
+                  may_take_out=services.live_parent(sf) is None or services.is_moderator(db, user, sf.parent),
                   slow_choices=services.SLOW_MODE_CHOICES,
                   durations=services.DURATIONS)
 
@@ -689,6 +728,82 @@ def mod_settings(request: Request, handle: str, title: str = Form(...), descript
     if _try(request, services.update_subforum, db, user, sf, title, description, restricted, nsfw):
         flash(request, "Settings saved.")
     return redirect(f"{sf_path(sf)}/mod")
+
+
+@router.post("/f/{handle}/bulk", dependencies=[Depends(verify_csrf)])
+def bulk_moderate(request: Request, handle: str, action: str = Form(""), thread_id: list[int] = Form([]),
+                  reason: str = Form(""), to: str = Form(""), page: int = Form(1), tag_id: str = Form(""),
+                  db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """One moderation action on the threads ticked in a subforum's list."""
+    sf = get_subforum_or_404(db, handle)
+    dest = db.get(Subforum, int(to)) if to.isdigit() else None
+    try:
+        tag = db.get(SubforumTag, int(tag_id)) if tag_id.isdigit() else None
+        done, errors = services.bulk_moderate(db, user, sf, thread_id, action, reason, dest, tag)
+    except ServiceError as e:
+        flash(request, e.message, "error")
+    else:
+        verb = services.BULK_ACTIONS[action]
+        where = (f" to {dest.title or dest.name}" if action == "move" and dest
+                 else f" {tag.name}" if action == "tag" and tag else "")
+        flash(request, f"{verb} {done} thread{'' if done == 1 else 's'}{where}." if done
+              else "Nothing changed: the selected threads were already like that.")
+        for err in errors[:5]:
+            flash(request, err, "error")
+    return redirect(sf_path(sf) + (f"?page={page}" if page > 1 else ""))
+
+
+@router.post("/f/{handle}/mod/tags", dependencies=[Depends(verify_csrf)])
+def mod_tags(request: Request, handle: str, action: str = Form(...), tag_id: str = Form(""), name: str = Form(""),
+             colour: str = Form("grey"), on: bool = Form(False), db: Session = Depends(get_db),
+             user: User = Depends(require_user)):
+    """A subforum's thread tags: add, rename or recolour, reorder, delete; and whether one is needed."""
+    sf = get_subforum_or_404(db, handle)
+    if action == "add":
+        if _try(request, services.add_tag, db, user, sf, name, colour):
+            flash(request, f"Added the tag “{' '.join(name.split())}”.")
+    elif action == "require":
+        if _try(request, services.set_require_tag, db, user, sf, on):
+            flash(request, "New threads need a tag now." if on else "Tags are optional now.")
+    else:
+        tag = db.get(SubforumTag, int(tag_id)) if tag_id.isdigit() else None
+        if tag is None or tag.subforum_id != sf.id:
+            raise HTTPException(404, "No such tag.")
+        if action == "update":
+            if _try(request, services.update_tag, db, user, tag, name, colour):
+                flash(request, "Saved the tag.")
+        elif action == "delete":
+            label = tag.name
+            if _try(request, services.delete_tag, db, user, tag):
+                flash(request, f"Deleted the tag “{label}”. Its threads no longer have one.")
+        elif action in ("up", "down"):
+            _try(request, services.move_tag, db, user, tag, action)
+        else:
+            raise HTTPException(400)
+    return redirect(f"{sf_path(sf)}/mod#tags")
+
+
+@router.post("/f/{handle}/front-page", dependencies=[Depends(verify_csrf)])
+def remote_on_front_page(request: Request, handle: str, on: bool = Form(True), db: Session = Depends(get_db),
+                         user: User = Depends(require_user)):
+    """Admins: show a remote subforum on the front page, or stop."""
+    sf = get_subforum_or_404(db, handle)
+    if _try(request, services.set_on_front_page, db, user, sf, on):
+        flash(request, "It's on the front page now." if on else "It's no longer on the front page.")
+    return redirect(sf_path(sf))
+
+
+@router.post("/f/{handle}/mod/parent", dependencies=[Depends(verify_csrf)])
+def mod_parent(request: Request, handle: str, parent_id: str = Form(""), db: Session = Depends(get_db),
+               user: User = Depends(require_user)):
+    """Put this subforum inside another one (or, with none chosen, back on the front page)."""
+    sf = get_subforum_or_404(db, handle)
+    parent = db.get(Subforum, int(parent_id)) if parent_id.isdigit() else None
+    if parent_id and parent is None:
+        raise HTTPException(404, "No such subforum.")
+    if _try(request, services.set_subforum_parent, db, user, sf, parent):
+        flash(request, f"It's now inside {parent.title or parent.name}." if parent else "It's now on the front page.")
+    return redirect(f"{sf_path(sf)}/mod#placement")
 
 
 @router.post("/f/{handle}/mod/slow-mode", dependencies=[Depends(verify_csrf)])
@@ -828,8 +943,9 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
     history_links = {k for k in services.revision_counts(
         db, [x for x in edited.values() if isinstance(x, Thread)], [x for x in edited.values() if isinstance(x, Post)])
         if services.can_see_history(db, user, edited[k])}
+    tag_choices = services.subforum_tags(db, sf) if services.can_tag(db, user, thread) else []
     return render(request, "thread.html", user, thread=thread, sf=sf, posts=posts, page=page, pages=pages,
-                  is_mod=is_mod, nsfw_choice=services.nsfw_choice(user, thread), can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
+                  is_mod=is_mod, tag_choices=tag_choices, nsfw_choice=services.nsfw_choice(user, thread), can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
                   subscribed=services.is_subscribed(db, user, thread), likers=likers, liked=liked,
                   likes_received=services.likes_received(db, authors),
                   post_counts=services.post_counts(db, authors), fetching_comments=fetching_comments,
@@ -1090,6 +1206,18 @@ def move_thread(request: Request, thread_id: int, to: int = Form(...), reason: s
         raise HTTPException(404, "No such subforum.")
     if _try(request, services.move_thread, db, user, thread, dest, reason):
         flash(request, f"Moved to {dest.title or dest.name}.")
+    return redirect(f"/t/{thread.id}")
+
+
+@router.post("/t/{thread_id}/tag", dependencies=[Depends(verify_csrf)])
+def tag_thread(request: Request, thread_id: int, tag_id: str = Form(""), db: Session = Depends(get_db),
+               user: User = Depends(require_user)):
+    thread = get_thread_or_404(db, thread_id)
+    tag = db.get(SubforumTag, int(tag_id)) if tag_id.isdigit() else None
+    if tag_id and tag is None:
+        raise HTTPException(404, "No such tag.")
+    if _try(request, services.set_thread_tag, db, user, thread, tag):
+        flash(request, f"Tagged it {tag.name}." if tag else "Removed its tag.")
     return redirect(f"/t/{thread.id}")
 
 
@@ -2090,10 +2218,13 @@ def admin_categories(request: Request, db: Session = Depends(get_db), user: User
     services.require_admin(user)
     cats = services.categories(db)
     groups = {cat.id: [] for cat in cats} | {None: []}
-    for sf in db.scalars(select(Subforum).where(Subforum.local.is_(True), Subforum.deleted.is_(False))
-                         .order_by(Subforum.position, Subforum.name)):
-        groups.setdefault(sf.category_id, []).append(sf)
-    return render(request, "admin_categories.html", user, cats=cats, groups=groups)
+    every = db.scalars(select(Subforum).where(Subforum.local.is_(True), Subforum.deleted.is_(False))
+                       .order_by(Subforum.position, Subforum.name)).all()
+    for sf in every:
+        if services.live_parent(sf) is None:
+            groups.setdefault(sf.category_id, []).append(sf)
+    return render(request, "admin_categories.html", user, cats=cats, groups=groups, every=every,
+                  children=services.child_subforums(db, [sf.id for sf in every]))
 
 
 @router.post("/admin/categories", dependencies=[Depends(verify_csrf)])
@@ -2129,7 +2260,12 @@ def admin_subforum_placement(request: Request, sf_id: int, action: str = Form(..
     sf = db.get(Subforum, sf_id)
     if sf is None:
         raise HTTPException(404)
-    if action == "category":
+    if action == "category" and category_id.startswith("in-"):
+        parent = db.get(Subforum, int(category_id[3:])) if category_id[3:].isdigit() else None
+        if parent is None:
+            raise HTTPException(404)
+        _try(request, services.set_subforum_parent, db, user, sf, parent)
+    elif action == "category":
         cat = db.get(Category, int(category_id)) if category_id.isdigit() else None
         if category_id and cat is None:
             raise HTTPException(404)

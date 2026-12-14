@@ -27,6 +27,9 @@
             {% if sf.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
             <div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>
             {% if sf.description %}<div class="desc">{{ sf.description|first_line(html=True) }}</div>{% endif %}
+            {% if children.get(sf.id) %}<div class="subforum-list meta">Subforums:
+              {% for c in children[sf.id] %}<a href="{{ sf_path(c) }}"{% if c.id in unread_sf %} class="unread" title="Has threads with posts you haven't read"{% endif %}>{{ c.title or c.name }}</a>{{ ',' if not loop.last }}
+              {% endfor %}</div>{% endif %}
           </td>
           <td class="num">{{ counts.get(sf.id, 0) }}</td>
         </tr>
@@ -36,6 +39,27 @@
     {% endfor %}
     {% else %}
       <p class="empty">No subforums yet.{% if user %} <a href="/new-subforum">Create the first one.</a>{% endif %}</p>
+    {% endif %}
+
+    {% if featured_remote %}
+    <table class="forums category featured-remote">
+      <thead><tr><th scope="col">From other servers</th><th class="num" scope="col">Threads</th></tr></thead>
+      <tbody>
+      {% for sf in featured_remote %}
+        <tr>
+          <td>
+            <a class="sf-title{% if sf.id in unread_sf %} unread{% endif %}" href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a>
+            {% if sf.id in unread_sf %}<span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
+            {% if sf.id in subscribed_ids %}<span class="tag">Following</span>{% endif %}
+            {% if sf.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
+            <div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>
+            {% if sf.description %}<div class="desc">{{ sf.description|first_line(html=True) }}</div>{% endif %}
+          </td>
+          <td class="num">{{ counts.get(sf.id, 0) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
     {% endif %}
 
     {% if remote %}

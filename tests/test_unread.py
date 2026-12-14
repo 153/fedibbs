@@ -55,7 +55,7 @@ def test_threads_become_unread_on_new_replies(make_client, monkeypatch):
     page2 = bob.get(f"{thread}?page=2").text
     assert page2.count('class="tag new"') == 2
     assert bob.get(f"{thread}?page=2").text.count('class="tag new"') == 0
-    assert _row(bob.get("/f/urforum").text, "Long thread").strip() == "read"
+    assert _row(bob.get("/f/urforum").text, "Long thread").split()[0] == "read"
     assert "Long thread" not in bob.get("/unread").text
     assert "New posts" not in _index_row(bob.get("/").text, "urforum")
 
@@ -68,11 +68,11 @@ def test_threads_become_unread_on_new_replies(make_client, monkeypatch):
     # Alice's own new reply doesn't leave the thread unread for her (she sees it after posting).
     r = alice.post(f"{thread}/reply", data={"body": "mine", "csrf": atok})
     alice.get(r.headers["location"])
-    assert _row(alice.get("/f/urforum").text, "Long thread").strip() == "read"
+    assert _row(alice.get("/f/urforum").text, "Long thread").split()[0] == "read"
 
     # Mark all read, per subforum and everywhere.
     assert bob.post("/f/urforum/mark-read", data={"csrf": btok}).status_code == 303
-    assert _row(bob.get("/f/urforum").text, "Long thread").strip() == "read"
+    assert _row(bob.get("/f/urforum").text, "Long thread").split()[0] == "read"
     alice.post(f"{thread}/reply", data={"body": "later", "csrf": atok})
     assert "Long thread" in bob.get("/unread").text
     bob.post("/unread/mark-read", data={"csrf": btok})

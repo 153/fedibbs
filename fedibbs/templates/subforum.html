@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from "macros.html" import thread_row, author_link, pager, delete_subforum_form %}
+{% from "macros.html" import tag_chip, sf_crumbs, thread_row, author_link, pager, delete_subforum_form %}
 {% block title %}{{ sf.title or sf.name }} · {{ settings.instance_name }}{% endblock %}
 {% block head %}<link rel="alternate" type="application/atom+xml" title="{{ sf.title or sf.name }}: new threads" href="{{ sf_path(sf) }}/feed.atom">{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="/">Home</a> › {{ sf.title or sf.name }}</div>
+<div class="crumbs">{{ sf_crumbs(sf, here=True) }}</div>
 {% if sf.deleted %}
 <div class="card danger-zone">
   {% if sf.purged %}
@@ -51,9 +51,67 @@
     <div class="flash info fetching" role="status" data-refresh-status="{{ sf_path(sf) }}/refresh-status">
       Fetching recent threads from {{ sf.domain }}… <a href="{{ sf_path(sf) }}">Reload</a> in a moment to see them.</div>
     {% endif %}
+    {% if children %}
+    <table class="forums subforums">
+      <thead><tr><th scope="col">Subforums</th><th class="num" scope="col">Threads</th></tr></thead>
+      <tbody>
+      {% for c in children %}
+        <tr>
+          <td>
+            <a class="sf-title{% if c.id in unread_children %} unread{% endif %}" href="{{ sf_path(c) }}">{{ c.title or c.name }}</a>
+            {% if c.id in unread_children %}<span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
+            {% if c.nsfw and not sf.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
+            {% if c.description %}<div class="desc">{{ c.description|first_line(html=True) }}</div>{% endif %}
+            {% if grandchildren.get(c.id) %}<div class="subforum-list meta">Subforums:
+              {% for g in grandchildren[c.id] %}<a href="{{ sf_path(g) }}">{{ g.title or g.name }}</a>{{ ',' if not loop.last }}
+              {% endfor %}</div>{% endif %}
+          </td>
+          <td class="num">{{ child_counts.get(c.id, 0) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% if tags %}
+    <nav class="tag-filter" aria-label="Show threads tagged">
+      <a href="{{ sf_path(sf) }}"{% if not active_tag %} aria-current="page"{% endif %} class="thread-tag all">All</a>
+      {% for t in tags %}<a href="{{ sf_path(sf) }}?tag={{ t.id }}" class="thread-tag c-{{ t.colour }}"{% if active_tag and active_tag.id == t.id %} aria-current="page"{% endif %}>{{ t.name }}</a>{% endfor %}
+    </nav>
+    {% endif %}
     {% if threads %}
-      <ul class="threads" data-page-items="threads">{% for t in threads %}{{ thread_row(t, last=last_replies.get(t.id), unread=unread.get(t.id)) }}{% endfor %}</ul>
-      {{ pager(page, pages, sf_path(sf)) }}
+      {% if bulk %}
+      <form id="bulk" class="bulk-bar" method="post" action="{{ sf_path(sf) }}/bulk" data-bulk>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="page" value="{{ page }}">
+        <label class="check inline-check"><input type="checkbox" data-bulk-all> All on this page</label>
+        <span class="meta" data-bulk-count>None selected</span>
+        <select name="action" aria-label="What to do with the selected threads" required>
+          <option value="">With the selected threads…</option>
+          <option value="lock">Lock</option><option value="unlock">Unlock</option>
+          <option value="pin">Pin</option><option value="unpin">Unpin</option>
+          {% if move_targets %}<option value="move">Move to…</option>{% endif %}
+          {% if tags %}<option value="tag">Tag as…</option><option value="untag">Remove tag</option>{% endif %}
+          <option value="delete">Delete</option>
+        </select>
+        {% if tags %}
+        <select name="tag_id" aria-label="Tag them as" data-bulk-for="tag">
+          {% for t in tags %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+        </select>
+        {% endif %}
+        {% if move_targets %}
+        <select name="to" aria-label="Move them to" data-bulk-for="move">
+          <option value="">Choose where</option>
+          {% for t in move_targets %}<option value="{{ t.id }}">{{ t.title or t.name }}</option>{% endfor %}
+        </select>
+        {% endif %}
+        <input name="reason" maxlength="500" placeholder="Reason (optional, for the log)" aria-label="Reason" data-bulk-for="move delete">
+        <button class="btn small" data-bulk-go>Apply</button>
+      </form>
+      {% endif %}
+      <ul class="threads" data-page-items="threads">{% for t in threads %}{{ thread_row(t, last=last_replies.get(t.id), unread=unread.get(t.id), select=bulk) }}{% endfor %}</ul>
+      {{ pager(page, pages, sf_path(sf) ~ ('?tag=' ~ active_tag.id if active_tag else '')) }}
+    {% elif active_tag %}
+      <p class="empty">No threads tagged {{ active_tag.name }}. <a href="{{ sf_path(sf) }}">Show all threads</a></p>
     {% elif not hidden_nsfw %}
       <p class="empty">No threads yet.{% if not sf.local %} Follow this subforum to receive new threads from {{ sf.domain }}.{% endif %}</p>
     {% endif %}
@@ -86,11 +144,20 @@
         {% endif %}
       {% endif %}
       <p class="meta"><a class="feed-link" href="{{ sf_path(sf) }}/feed.atom">Atom feed</a> of new threads</p>
+      {% if not sf.local and user and user.is_admin and not sf.deleted %}
+      <form method="post" action="{{ sf_path(sf) }}/front-page" class="admin-front-page">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="on" value="{{ 'false' if sf.on_front_page else 'true' }}">
+        <p class="meta">{% if sf.on_front_page %}On this server's front page. <button class="link">Remove it</button>
+          {%- else %}<button class="link" title="Admins: list it on the front page, under From other servers">Show on the front page</button>{% endif %}</p>
+      </form>
+      {% endif %}
       {% if listed_server %}<p class="meta"><a href="/discover/{{ listed_server.domain }}">More forums on {{ listed_server.name or listed_server.domain }}</a></p>{% endif %}
       {% if sf.description %}<div class="desc">{{ sf.description|safe }}</div>{% endif %}
       {% if sf.posting_restricted_to_mods %}<p class="meta">Only moderators can start threads.</p>{% endif %}
       {% if sf.local and sf.slow_mode_seconds %}<p class="notice slow-mode">Slow mode: one post every {{ duration_text(sf.slow_mode_seconds) }} per person.</p>{% endif %}
-      {% if is_mod and sf.local %}<p><a href="{{ sf_path(sf) }}/mod">Moderation tools</a></p>{% endif %}
+      {% if is_mod and sf.local %}<p><a href="{{ sf_path(sf) }}/mod">Moderation tools</a>
+        {%- if not sf.deleted %} · <a href="/new-subforum?parent={{ sf.id }}">New subforum here</a>{% endif %}</p>{% endif %}
     </div>
     {% if mods %}
     <div class="box">

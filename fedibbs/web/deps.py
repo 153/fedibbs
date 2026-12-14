@@ -340,4 +340,9 @@ def _refresh_wait_text(seconds: int) -> str:
     return wait_text(int(seconds or 0))
 
 
-templates.env.globals.update(refresh_wait_text=_refresh_wait_text, duration_text=_duration_text, smilie_list=_SMILIES, upload_hint=_upload_hint, is_inline_image=_is_inline_image, format_size=_format_size)
+def _sf_trail(sf):
+    from ..services import subforum_trail
+    return subforum_trail(sf)
+
+
+templates.env.globals.update(sf_trail=_sf_trail, refresh_wait_text=_refresh_wait_text, duration_text=_duration_text, smilie_list=_SMILIES, upload_hint=_upload_hint, is_inline_image=_is_inline_image, format_size=_format_size)

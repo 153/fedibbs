@@ -871,6 +871,46 @@
   });
   }
   setUpLoadMore(document);
+
+  // Bulk moderation: tick threads in a subforum's list, then choose what to do with them.
+  // Rows added by "Load more" work too, as everything is looked up when needed.
+  var bulk = document.querySelector("form[data-bulk]");
+  if (bulk) {
+    var picks = function () { return Array.prototype.slice.call(document.querySelectorAll("input.bulk-pick")); };
+    var countEl = bulk.querySelector("[data-bulk-count]");
+    var allBox = bulk.querySelector("[data-bulk-all]");
+    var go = bulk.querySelector("[data-bulk-go]");
+    var actionSel = bulk.querySelector("select[name=action]");
+    var refresh = function () {
+      var all = picks(), n = all.filter(function (c) { return c.checked; }).length;
+      countEl.textContent = n ? n + " selected" : "None selected";
+      go.disabled = !n;
+      allBox.checked = n > 0 && n === all.length;
+      allBox.indeterminate = n > 0 && n < all.length;
+      all.forEach(function (c) { c.closest("li").classList.toggle("picked", c.checked); });
+      var act = actionSel.value;
+      bulk.querySelectorAll("[data-bulk-for]").forEach(function (el) {
+        var on = el.dataset.bulkFor.split(" ").indexOf(act) >= 0;
+        el.hidden = !on;
+        if (el.name === "to") el.required = on;
+      });
+    };
+    document.addEventListener("change", function (e) {
+      if (e.target.classList && e.target.classList.contains("bulk-pick")) refresh();
+    });
+    allBox.addEventListener("change", function () {
+      picks().forEach(function (c) { c.checked = allBox.checked; });
+      refresh();
+    });
+    actionSel.addEventListener("change", refresh);
+    bulk.addEventListener("submit", function (e) {
+      var n = picks().filter(function (c) { return c.checked; }).length;
+      if (actionSel.value === "delete" && !window.confirm("Delete " + n + " thread" + (n === 1 ? "" : "s") + "?")) {
+        e.preventDefault();
+      }
+    });
+    refresh();
+  }
   // ---- buttons on a cooldown ---------------------------------------------------------
   // <button disabled data-ready-in="SECONDS">: enabled again once the wait is over.
   document.querySelectorAll("button[data-ready-in]").forEach(function (btn) {
