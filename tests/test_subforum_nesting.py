@@ -122,6 +122,11 @@ def test_bulk_moderation(make_client):
         c, t = (u, utok) if i == 0 else (a, tok)
         r = c.post(f"/f/busy{n}/new", data={"title": f"Thread {i}", "body": "x", "csrf": t})
         ids.append(int(r.headers["location"].rsplit("/", 1)[1]))
+    # Closed until the moderator opens it (the icon, or ?select=1 without scripts); readers have neither.
+    assert 'class="primary bulk-closed"' in a.get(f"/f/busy{n}").text
+    assert 'data-bulk-toggle' in a.get(f"/f/busy{n}").text
+    assert 'bulk-closed' not in a.get(f"/f/busy{n}?select=1").text
+    assert 'data-bulk-toggle' not in u.get(f"/f/busy{n}").text and 'id="bulk"' not in u.get(f"/f/busy{n}").text
     page = a.get(f"/f/busy{n}").text
     assert 'form id="bulk"' in page and page.count('class="bulk-pick"') == 4
     # Not for readers who don't moderate it.
@@ -155,6 +160,40 @@ def test_bulk_moderation(make_client):
     assert "Select some threads first." in a.get(f"/f/busy{n}").text
     a.post(f"/f/busy{n}/bulk", data={"action": "move", "thread_id": [ids[1]], "csrf": tok})
     assert "Choose where to move them." in a.get(f"/f/busy{n}").text
+
+
+def test_bulk_moderation_of_replies(make_client):
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import Post, SubforumBan
+    n = _uid()
+    a = make_client()
+    tok = _admin(a, f"replymod{n}")
+    _new_sf(a, tok, f"chatty{n}")
+    r = a.post(f"/f/chatty{n}/new", data={"title": "Talk", "body": "x", "csrf": tok})
+    t = int(r.headers["location"].rsplit("/", 1)[1])
+    s1, s2 = make_client(), make_client()
+    k1, k2 = register(s1, f"spam1{n}"), register(s2, f"spam2{n}")
+    for c, k in ((s1, k1), (s1, k1), (s2, k2), (a, tok)):
+        c.post(f"/t/{t}/reply", data={"body": "buy now", "csrf": k})
+    with SessionLocal() as db:
+        ids = [p.id for p in db.query(Post).filter_by(thread_id=t).order_by(Post.id)]
+    page = a.get(f"/t/{t}").text
+    assert 'data-bulk-toggle' in page and 'class="bulk-closed"' in page and f'name="post_id" value="{ids[0]}"' in page
+    assert 'data-bulk-toggle' not in s1.get(f"/t/{t}").text
+    s1.post(f"/t/{t}/bulk", data={"action": "delete", "post_id": ids[:2], "csrf": k1})
+    with SessionLocal() as db:
+        assert not any(db.get(Post, i).deleted for i in ids)
+    # Ban the spammers (once each; the moderator can't ban themselves), then delete their replies.
+    a.post(f"/t/{t}/bulk", data={"action": "ban", "post_id": ids, "duration": "1w", "reason": "spam", "csrf": tok})
+    flashes = a.get(f"/t/{t}").text
+    assert "Banned 2 people from this subforum." in flashes and "You cannot ban yourself." in flashes
+    a.post(f"/t/{t}/bulk", data={"action": "delete", "post_id": ids[:3], "reason": "spam", "csrf": tok})
+    assert "Deleted 3 replies." in a.get(f"/t/{t}").text
+    with SessionLocal() as db:
+        assert [db.get(Post, i).deleted for i in ids] == [True, True, True, False]
+        assert db.query(SubforumBan).filter_by(subforum_id=_sf(f"chatty{n}").id).count() == 2
+    a.post(f"/t/{t}/bulk", data={"action": "approve", "post_id": ids, "csrf": tok})
+    assert "Nothing changed" in a.get(f"/t/{t}").text
 
 
 def test_thread_tags(make_client):

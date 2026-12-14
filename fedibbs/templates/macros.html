@@ -22,6 +22,13 @@
   </fieldset>
 {%- endmacro %}
 
+{% macro bulk_icon(href, open) -%}
+<a class="icon-btn bulk-toggle" href="{{ href }}{{ '' if open else '?select=1' }}" data-bulk-toggle
+   aria-expanded="{{ 'true' if open else 'false' }}" aria-controls="bulk"
+   title="Moderate several at once" aria-label="Moderate several at once">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="6" height="6" rx="1"/><path d="M4.5 7l1.2 1.2L8 5.8"/><rect x="3" y="14" width="6" height="6" rx="1"/><path d="M12 7h9M12 17h9"/></svg></a>
+{%- endmacro %}
+
 {% macro tag_field(sf, tags, chosen_id=None, typed=None, label=True) -%}
   {%- set required = sf.require_tag and not is_mod -%}
   {%- if sf.open_tags %}

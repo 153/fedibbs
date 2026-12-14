@@ -887,7 +887,7 @@
       go.disabled = !n;
       allBox.checked = n > 0 && n === all.length;
       allBox.indeterminate = n > 0 && n < all.length;
-      all.forEach(function (c) { c.closest("li").classList.toggle("picked", c.checked); });
+      all.forEach(function (c) { c.closest("li, article").classList.toggle("picked", c.checked); });
       var act = actionSel.value;
       bulk.querySelectorAll("[data-bulk-for]").forEach(function (el) {
         var on = el.dataset.bulkFor.split(" ").indexOf(act) >= 0;
@@ -903,6 +903,23 @@
       refresh();
     });
     actionSel.addEventListener("change", refresh);
+    // The toolbar and the row checkboxes stay hidden until the moderator opens them with the
+    // icon by the heading; the browser remembers whether they're open.
+    var scope = document.querySelector("[data-bulk-scope]");
+    var toggle = document.querySelector("[data-bulk-toggle]");
+    var setOpen = function (open) {
+      scope.classList.toggle("bulk-closed", !open);
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      try { localStorage.setItem("fedibbs-bulk-open", open ? "1" : "0"); } catch (err) { /* private mode */ }
+      if (!open) { picks().forEach(function (c) { c.checked = false; }); refresh(); }
+    };
+    if (scope && toggle) {
+      try { if (localStorage.getItem("fedibbs-bulk-open") === "1") setOpen(true); } catch (err) { /* ignore */ }
+      toggle.addEventListener("click", function (e) {
+        e.preventDefault();
+        setOpen(scope.classList.contains("bulk-closed"));
+      });
+    }
     bulk.addEventListener("submit", function (e) {
       var n = picks().filter(function (c) { return c.checked; }).length;
       if (actionSel.value === "delete" && !window.confirm("Delete " + n + " thread" + (n === 1 ? "" : "s") + "?")) {

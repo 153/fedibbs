@@ -219,9 +219,12 @@ fedibbs users can also follow and post in communities hosted on those servers.
   - Per-subforum moderators: lock/unlock, pin/unpin, delete with reason, ban/unban (optionally
     removing the user's content), "only mods can start threads". A ban lasts until it's lifted or
     for a set time (a day, three days, a week, a month); it ends by itself.
-  - Bulk moderation: moderators tick threads in a subforum's list and lock, unlock, pin, unpin,
-    move, tag, untag or delete them together (up to 200 at once). Each goes through the same steps
-    as doing it from the thread, so each federates and is logged.
+  - Bulk moderation: the checklist icon by a subforum's or thread's heading (moderators only)
+    opens a toolbar and a checkbox on each thread or reply; the browser remembers whether it's open.
+    In a subforum's list, moderators lock, unlock, pin, unpin, move, tag, untag or delete the ticked
+    threads together; in a thread, they delete the ticked replies, approve the held ones or ban their
+    authors from the subforum (up to 200 at once). Each goes through the same steps as doing it one
+    at a time, so each federates and is logged.
   - Moving a thread (with its replies and reports) to another subforum on this server, by someone
     who moderates both. Other servers see the old subforum `Delete` it and the new one announce it,
     and fedibbs servers move their copy.

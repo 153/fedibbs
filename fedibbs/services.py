@@ -1398,6 +1398,51 @@ def bulk_moderate(db: Session, actor: User, sf: Subforum, thread_ids, action: st
     return done, errors
 
 
+POST_BULK_ACTIONS = {"delete": "Deleted", "approve": "Approved", "ban": "Banned"}
+
+
+def bulk_moderate_posts(db: Session, actor: User, thread: Thread, post_ids, action: str, reason: str = "",
+                        duration: str = "") -> tuple[int, list[str]]:
+    """One moderation action on several of a thread's replies: delete them, approve held ones, or
+    ban their authors from the subforum. Each goes through the same function as doing it from the
+    reply. Returns how many replies (or, for bans, people) were changed, and the errors."""
+    sf = thread.subforum
+    require_moderator(db, actor, sf)
+    if action not in POST_BULK_ACTIONS:
+        raise ServiceError("Choose what to do with the selected replies.")
+    ids = list(dict.fromkeys(int(i) for i in post_ids))[:MAX_BULK]
+    if not ids:
+        raise ServiceError("Select some replies first.")
+    posts = db.scalars(select(Post).where(Post.id.in_(ids), Post.thread_id == thread.id)
+                       .order_by(Post.created_at)).all()
+    done, errors = 0, []
+    if action == "ban":
+        authors = list({p.author_id: p.author for p in posts}.values())
+        for author in authors:
+            try:
+                ban_user(db, actor, sf, author, reason, duration=duration)
+                done += 1
+            except ServiceError as e:
+                db.rollback()
+                errors.append(f"{author.name}: {e.message}")
+        return done, errors
+    for p in posts:
+        try:
+            if action == "approve":
+                if not p.held:
+                    continue
+                approve_held(db, actor, p)
+            else:
+                if p.deleted:
+                    continue
+                delete_post(db, actor, p, reason)
+            done += 1
+        except ServiceError as e:
+            db.rollback()
+            errors.append(f"The reply by {p.author.name}: {e.message}")
+    return done, errors
+
+
 def ban_user(db: Session, actor: User, sf: Subforum, target: User, reason: str = "",
              remove_content: bool = False, duration: str = "") -> None:
     """Ban `target` from `sf`, until lifted or for one of the DURATIONS. Banning someone who is

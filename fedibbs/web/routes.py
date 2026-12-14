@@ -518,7 +518,8 @@ def subforum_page(request: Request, handle: str, page: int = 1, tag: str = "", d
     grandchildren = services.child_subforums(db, [c.id for c in children], user)
     return render(request, "subforum.html", user, sf=sf, threads=threads, page=page, pages=pages, sub=sub,
                   children=children, child_counts=child_counts, grandchildren=grandchildren,
-                  bulk=is_mod and sf.local and not sf.deleted, tags=tags, active_tag=active_tag,
+                  bulk=is_mod and sf.local and not sf.deleted, bulk_open=request.query_params.get("select") == "1",
+                  tags=tags, active_tag=active_tag,
                   move_targets=services.move_targets(db, user, sf) if is_mod and sf.local else [],
                   unread_children=services.subforums_with_unread(db, user, [c.id for c in children]),
                   last_replies=services.last_replies(db, threads),
@@ -794,6 +795,27 @@ def bulk_moderate(request: Request, handle: str, action: str = Form(""), thread_
     return redirect(sf_path(sf) + (f"?page={page}" if page > 1 else ""))
 
 
+@router.post("/t/{thread_id}/bulk", dependencies=[Depends(verify_csrf)])
+def bulk_moderate_posts(request: Request, thread_id: int, action: str = Form(""), post_id: list[int] = Form([]),
+                        reason: str = Form(""), duration: str = Form(""), page: int = Form(1),
+                        db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """One moderation action on the replies ticked in a thread."""
+    thread = get_thread_or_404(db, thread_id, user)
+    try:
+        done, errors = services.bulk_moderate_posts(db, user, thread, post_id, action, reason, duration)
+    except ServiceError as e:
+        flash(request, e.message, "error")
+    else:
+        what = "person" if action == "ban" else "reply"
+        whats = "people" if action == "ban" else "replies"
+        flash(request, f"{services.POST_BULK_ACTIONS[action]} {done} {what if done == 1 else whats}"
+                       + (" from this subforum." if action == "ban" else ".") if done
+              else "Nothing changed: the selected replies were already like that.")
+        for err in errors[:5]:
+            flash(request, err, "error")
+    return redirect(f"/t/{thread.id}" + (f"?page={page}" if page > 1 else ""))
+
+
 @router.post("/f/{handle}/mod/tags", dependencies=[Depends(verify_csrf)])
 def mod_tags(request: Request, handle: str, action: str = Form(...), tag_id: str = Form(""), name: str = Form(""),
              colour: str = Form("grey"), on: bool = Form(False), mod_only: bool = Form(False),
@@ -990,7 +1012,9 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
         if services.can_see_history(db, user, edited[k])}
     can_tag = services.can_tag(db, user, thread)
     tag_choices = services.tag_choices(db, user, sf, thread.tag_id) if can_tag else []
-    return render(request, "thread.html", user, thread=thread, sf=sf, posts=posts, page=page, pages=pages,
+    return render(request, "thread.html", user, bulk=is_mod and sf.local and not thread.deleted and bool(posts),
+                  bulk_open=request.query_params.get("select") == "1", durations=services.DURATIONS,
+                  thread=thread, sf=sf, posts=posts, page=page, pages=pages,
                   is_mod=is_mod, tag_choices=tag_choices, can_tag=can_tag, nsfw_choice=services.nsfw_choice(user, thread), can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
                   subscribed=services.is_subscribed(db, user, thread), likers=likers, liked=liked,
                   likes_received=services.likes_received(db, authors),

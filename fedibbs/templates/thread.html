@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% from "macros.html" import tag_field, tag_chip, sf_crumbs, author_link, author_card_name, sf_link, pager, avatar, editor, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button, poll_box %}
+{% from "macros.html" import bulk_icon, tag_field, tag_chip, sf_crumbs, author_link, author_card_name, sf_link, pager, avatar, editor, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button, poll_box %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
 {% block head %}{% if not thread.deleted and open_to_guests(thread.subforum) %}<link rel="alternate" type="application/atom+xml" title="{{ thread.title }}: replies" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
 <div class="crumbs">{{ sf_crumbs(sf) }}</div>
 <div class="heading-row">
+  {% if bulk %}<span class="heading-tools">{{ bulk_icon('/t/' ~ thread.id, bulk_open) }}</span>{% endif %}
   <h1>{% if thread.tag %}{{ tag_chip(thread.tag, sf_path(sf) ~ '?tag=' ~ thread.tag.id) }} {% endif %}{{ thread.title }}
     {% if thread.pinned %}<span class="tag">Pinned</span>{% endif %}
     {% if thread.locked %}<span class="tag muted">Locked</span>{% endif %}
@@ -85,6 +86,24 @@
 {% endif %}
 {{ pager(page, pages, '/t/' ~ thread.id) }}
 
+<div data-bulk-scope{% if bulk and not bulk_open %} class="bulk-closed"{% endif %}>
+{% if bulk %}
+<form id="bulk" class="bulk-bar" method="post" action="/t/{{ thread.id }}/bulk" data-bulk>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="page" value="{{ page }}">
+  <label class="check inline-check"><input type="checkbox" data-bulk-all> All replies on this page</label>
+  <span class="meta" data-bulk-count>None selected</span>
+  <select name="action" aria-label="What to do with the selected replies" required>
+    <option value="">With the selected replies…</option>
+    <option value="delete">Delete them</option>
+    <option value="approve">Approve the ones waiting</option>
+    <option value="ban">Ban their authors from this subforum</option>
+  </select>
+  <select name="duration" aria-label="How long" data-bulk-for="ban">{% for key, (label, _) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+  <input name="reason" maxlength="500" placeholder="Reason (optional, for the log)" aria-label="Reason" data-bulk-for="delete ban">
+  <button class="btn small" data-bulk-go>Apply</button>
+</form>
+{% endif %}
 <div class="posts"{% if user and user.scroll_threads %} data-page-items="posts"{% endif %}>
 {% if page == 1 %}
 <article class="post op" id="op">
@@ -143,6 +162,7 @@
 {% for p in posts %}
 {% if p.author_id in ignored %}<details class="ignored-post"><summary>A reply by {{ p.author.name }}, whom you're ignoring. Show it</summary>{% endif %}
 <article class="post{% if p.deleted %} deleted{% endif %}" id="p{{ p.id }}">
+  {% if bulk and not p.deleted %}<input type="checkbox" class="bulk-pick" name="post_id" value="{{ p.id }}" form="bulk" aria-label="Select the reply by {{ p.author.name }}">{% endif %}
   <aside class="post-author">
     {{ avatar(p.author) }}
     {{ author_card_name(p.author) }}
@@ -212,6 +232,7 @@
 </article>
 {% if p.author_id in ignored %}</details>{% endif %}
 {% endfor %}
+</div>
 </div>
 
 {{ pager(page, pages, '/t/' ~ thread.id) }}
