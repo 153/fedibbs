@@ -65,6 +65,22 @@ fedibbs users can also follow and post in communities hosted on those servers.
   don't see it offered. A thread's tag is shown before its title and links to the subforum's threads
   with that tag; the author or a moderator can change it while writing, editing or from the thread
   page. Tags stay on this server (other servers see the plain title), and a moved thread loses its tag.
+- Merging and splitting threads: a moderator can merge a thread into another one (its opening post
+  becomes a reply there, everything in date order), and split chosen replies, or all from one on,
+  into a new thread, here or in another subforum they moderate. Old addresses lead to where the posts
+  are now. A thread with a poll can't be merged into another.
+- Crossposting: "Crosspost" on a thread starts a thread about it in another subforum, here or on
+  another server, with its text filled in and a link back. Each shows where else it was posted.
+  Threads in subforums kept on this server can't be crossposted.
+- A subforum's own look: moderators can give it a logo (other servers see it as the community's
+  icon) and CSS for its page and threads. The CSS can't reach the rest of the site, load anything
+  (`url()`, `@import`, fonts) or cover the page's header and footer. Readers can turn it off in
+  Settings, and an admin for the whole site (`subforum_css = false`).
+- Moderators from other servers: a subforum's moderators can add `user@other.server`, who then
+  moderates from there: deleting and restoring posts, locking, pinning and banning. They get its
+  reports too, without the reporter's name. Everything is in the moderation log. Settings, the list
+  of moderators, tags, approvals, moving, merging and splitting are only done here. It works the
+  other way too: someone here who moderates a community elsewhere gets the moderation tools for it.
 - User groups: admins make groups (Staff, Trusted, Supporters…) in Admin › Groups, each with a
   colour, and add members by name. A group can show as a badge beside its members' names on posts
   and profiles. A subforum's moderators can let only some groups start threads, or reply; moderators
@@ -321,6 +337,7 @@ as an environment variable (`FEDIBBS_<KEY>`) wins over the file and is locked in
 | `name` | `fedibbs` | Instance name |
 | `accent` | `"#e2653f"` | Accent colour of the Automatic, Light and Dark themes, the logo and the browser-tab icon |
 | `open_signups` | `true` | `false` closes registration |
+| `subforum_css` | `true` | `false` turns off moderators' own CSS for their subforums |
 | `captcha` | `true` | Sign-up asks for the characters in a distorted image (built in; no outside service) |
 | `guest_page_views` | `60` | Page views a minute for visitors who aren't logged in, per IPv4 /24 or IPv6 /64; `0` turns the limit off. Needs `proxy_headers` behind a reverse proxy |
 | `login_days` | `0` | Log people out after this many days without a visit; `0` keeps them logged in until they log out |
@@ -471,7 +488,8 @@ draws.
 
 ## Known limitations / next steps
 
-- Subforums are moderated only by local users. Remote moderators are not supported yet.
+- A subforum needs at least one moderator with an account here, and only its moderators here can
+  add others: an `Add` to the list of moderators from another server is ignored.
 - Likes only, no downvotes (an incoming `Dislike` is ignored). A user's "likes received" counts only the
   likes this server has seen, so a remote user's total can be lower here than on their home server.
 - Attachments are stored in the database, which suits small files (the default limit is 2 MB).
@@ -496,8 +514,8 @@ draws.
   servers that were offline when it was deleted aren't told again.
 - Banned addresses only cover what this server sees; anyone can change address, so they're a speed
   bump, not a wall.
-- Threads can be moved, but not merged or split. Lemmy and other servers don't support either, so
-  a merged or split thread would look different here than everywhere else.
+- Merges and splits aren't sent out, since Lemmy and other servers have nothing like them: they keep
+  showing the threads as they were. New replies there still land in the right thread here.
 - Lemmy and others will see a moved thread as deleted from one community and announced by another;
   they may not show it in the new one.
 - Discover page: only fedibbs servers share server lists; nothing is learned from Lemmy's, Mbin's

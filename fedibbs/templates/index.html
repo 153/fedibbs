@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import thread_row, sf_link, visibility_tag %}
+{% from "macros.html" import sf_logo, thread_row, sf_link, visibility_tag %}
 {% block content %}
 <div class="cols">
   <section class="primary">
@@ -21,7 +21,7 @@
       {% for sf in sfs %}
         <tr>
           <td>
-            <a class="sf-title{% if sf.id in unread_sf %} unread{% endif %}" href="{{ sf_path(sf) }}">{{ sf.title }}</a>
+            {{ sf_logo(sf) }}<a class="sf-title{% if sf.id in unread_sf %} unread{% endif %}" href="{{ sf_path(sf) }}">{{ sf.title }}</a>
             {% if sf.id in unread_sf %}<span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
             {% if sf.id in subscribed_ids %}<span class="tag">Subscribed</span>{% endif %}
             {% if sf.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
@@ -49,7 +49,7 @@
       {% for sf in featured_remote %}
         <tr>
           <td>
-            <a class="sf-title{% if sf.id in unread_sf %} unread{% endif %}" href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a>
+            {{ sf_logo(sf) }}<a class="sf-title{% if sf.id in unread_sf %} unread{% endif %}" href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a>
             {% if sf.id in unread_sf %}<span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
             {% if sf.id in subscribed_ids %}<span class="tag">Following</span>{% endif %}
             {% if sf.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}

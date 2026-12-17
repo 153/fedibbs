@@ -57,6 +57,8 @@ class User(Base):
     accent: Mapped[str | None] = mapped_column(String(6))  # six hex digits; None: the theme's own accent
     # Confirmed 18+ and wants to see subforums marked NSFW (they're hidden behind a notice otherwise).
     show_nsfw: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Show every subforum in the reader's own theme, without its moderators' CSS.
+    plain_subforums: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Keep loading a thread's replies as you scroll, instead of its page links. Off by default.
     scroll_threads: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Remote users on Lemmy and servers like it: private messages to them go as ChatMessage, one to one.
@@ -313,6 +315,10 @@ class Subforum(Base):
     # (never federated): "local" (anyone here, guests included), "members" (logged-in members) or
     # "groups" (members of its "read" groups). Moderators and admins can always read it.
     visibility: Mapped[str] = mapped_column(String(16), default="public", server_default="public")
+    # Its logo: "/subforum-logos/<id>.png" (from subforum_logos), or for remote ones their icon's URL.
+    logo_url: Mapped[str | None] = mapped_column(String(2048))
+    # Its moderators' own CSS, as typed (see subforum_css.py). Local subforums only.
+    custom_css: Mapped[str | None] = mapped_column(Text)
 
     creator: Mapped[User | None] = relationship(foreign_keys=[creator_id])
     category: Mapped[Category | None] = relationship()
@@ -325,6 +331,19 @@ class Subforum(Base):
     @property
     def delivery_inbox(self) -> str | None:
         return self.shared_inbox or self.inbox
+
+
+class SubforumLogo(Base):
+    """A local subforum's uploaded logo, already resized and re-encoded as PNG."""
+
+    __tablename__ = "subforum_logos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subforum_id: Mapped[int] = mapped_column(ForeignKey("subforums.id", ondelete="CASCADE"), index=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    subforum: Mapped[Subforum] = relationship()
 
 
 class SubforumModerator(Base):
@@ -396,6 +415,8 @@ class Thread(Base):
     # Remote threads: when we last pulled in comments made before we saw the thread.
     replies_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
     preview_id: Mapped[int | None] = mapped_column(ForeignKey("link_previews.id", ondelete="SET NULL"))
+    # Crossposted: the first thread it was crossposted from, so each can link to the others.
+    crosspost_of_id: Mapped[int | None] = mapped_column(ForeignKey("threads.id", ondelete="SET NULL"), index=True)
 
     subforum: Mapped[Subforum] = relationship()
     author: Mapped[User] = relationship()
@@ -442,6 +463,27 @@ class Post(Base):
     attachments: Mapped[list["Attachment"]] = relationship(
         order_by="Attachment.position", cascade="all, delete-orphan", passive_deletes=True, lazy="selectin",
         primaryjoin="Attachment.post_id == Post.id")
+
+
+class Moved(Base):
+    """Where a thread or reply went when a moderator merged or split threads.
+
+    A merged thread's opening post becomes a reply, and the first of the replies split off becomes a
+    thread's opening post. The new row takes over the `ap_id`, so other servers' edits, deletes and
+    replies still find it. The old row stays, emptied and marked deleted, so its number isn't used
+    again and its address can lead to the new place."""
+
+    __tablename__ = "moved"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    from_thread_id: Mapped[int | None] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), unique=True)
+    from_post_id: Mapped[int | None] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), unique=True)
+    to_thread_id: Mapped[int | None] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), index=True)
+    to_post_id: Mapped[int | None] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    to_thread: Mapped[Thread | None] = relationship(foreign_keys=[to_thread_id])
+    to_post: Mapped[Post | None] = relationship(foreign_keys=[to_post_id])
 
 
 class Poll(Base):

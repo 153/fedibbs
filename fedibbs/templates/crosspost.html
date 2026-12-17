@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "macros.html" import sf_crumbs, sf_link %}
+{% block title %}Crosspost · {{ thread.title }}{% endblock %}
+{% block content %}
+<div class="crumbs">{{ sf_crumbs(sf) }} › <a href="/t/{{ thread.id }}">{{ thread.title }}</a> › Crosspost</div>
+<section class="narrow card">
+  <h1>Crosspost this thread</h1>
+  <p class="meta">Start a thread about it in another subforum. You can change the text before posting.</p>
+  {% if already %}<p class="meta">Already posted in {% for t in already %}{{ sf_link(t.subforum) }}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+  {% if targets %}
+  <form method="get" action="/t/{{ thread.id }}/crosspost" class="row-form">
+    <select name="to" aria-label="Post it in">
+      {% for s in targets %}<option value="{{ s.id }}">{{ s.title or s.name }}{% if not s.local %} ({{ s.domain }}){% endif %}</option>{% endfor %}
+    </select>
+    <button class="btn">Continue</button>
+  </form>
+  <p class="hint">These are the subforums here that you can start threads in, and the ones you follow on other servers.</p>
+  {% else %}<p class="empty">There's no other subforum you can start threads in.</p>{% endif %}
+</section>
+{% endblock %}

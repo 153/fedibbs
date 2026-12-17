@@ -155,6 +155,10 @@ OPTIONS: list[Option] = [
            "Links, buttons and highlights in the Automatic, Light and Dark themes, and the logo and the browser-tab "
            "icon. It's darkened or lightened where needed so links stay readable. Readers can still pick their own.",
            group="Site", live=True),
+    Option("subforum_css", "subforum_css", "bool", True, "Subforums can have their own CSS",
+           "Moderators can restyle their subforum's pages (below the site's header). It can't load anything from "
+           "elsewhere. Off: every subforum looks like the rest of the site; what they wrote is kept.",
+           group="Site", live=True),
     Option("login_days", "login_days", "int", 0, "Stay logged in for (days)",
            "0 = until the person logs out. Otherwise they're logged out this many days after their last visit.",
            group="Site", live=True, low=0, high=3650),

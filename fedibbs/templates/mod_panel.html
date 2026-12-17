@@ -4,23 +4,68 @@
 {% block content %}
 <div class="crumbs">{{ sf_crumbs(sf) }} › Moderation</div>
 <h1>Moderation: {{ sf.title }}</h1>
-<p><a href="/reports?f={{ sf.name }}">Reports{% if open_reports_here %} ({{ open_reports_here }} open){% endif %}</a></p>
+{% if not sf.local %}<p class="meta">You moderate this subforum from here: what you do is sent to {{ sf.domain }}, its own server,
+  which passes it on. You can lock, pin and delete in its threads, and ban people below. Its settings and moderators are changed there.</p>{% endif %}
+<p><a href="/reports?f={{ sf.name if sf.local else sf.handle }}">Reports{% if open_reports_here %} ({{ open_reports_here }} open){% endif %}</a></p>
 
 <div class="cols">
 <section class="primary">
+  {% if sf.local %}
   <div class="card">
     <h2>Settings</h2>
     <form method="post" action="{{ sf_path(sf) }}/mod/settings">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>Title <input name="title" value="{{ sf.title }}" required maxlength="255"></label>
-      <label>Description (Markdown) <textarea name="description" rows="4" placeholder="Replaces the current description"></textarea></label>
+      <label>Description (Markdown) <textarea name="description" rows="4" maxlength="5000">{{ description_text(sf) }}</textarea></label>
       <label class="check"><input type="checkbox" name="restricted" value="true" {% if sf.posting_restricted_to_mods %}checked{% endif %}> Only moderators can start threads</label>
       <label class="check"><input type="checkbox" name="nsfw" value="true" {% if sf.nsfw %}checked{% endif %}> NSFW: this subforum is for adult content</label>
       <button class="btn">Save settings</button>
     </form>
   </div>
 
-  {% if sf.local %}
+  <div class="card" id="look">
+    <h2>Logo and CSS</h2>
+    <div class="avatar-edit">
+      {% if sf.logo_url %}<img class="sf-logo huge" src="{{ sf.logo_url }}" alt="This subforum's logo">{% endif %}
+      <div>
+        <form method="post" action="{{ sf_path(sf) }}/mod/logo" enctype="multipart/form-data">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="file" name="logo" aria-label="Logo" accept="image/png,image/jpeg,image/gif,image/webp" required>
+          <p class="hint">PNG, JPEG, GIF or WebP, up to {{ format_size(settings.upload_max_bytes) }}. It's cropped to a square and shrunk to 128×128.
+            {% if federates(sf) %}Other servers show it too.{% endif %}</p>
+          <button class="btn small">{{ 'Replace logo' if sf.logo_url else 'Upload logo' }}</button>
+        </form>
+        {% if sf.logo_url %}
+        <form method="post" action="{{ sf_path(sf) }}/mod/logo">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="remove">
+          <button class="link danger">Remove logo</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% if settings.subforum_css %}
+    <form method="post" action="{{ sf_path(sf) }}/mod/css">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>CSS for this subforum and its threads
+        <textarea name="css" rows="10" class="code" spellcheck="false" maxlength="20000" placeholder=":root { --accent: #2d7a4b; --bg: #eef5ee; }">{{ css }}</textarea></label>
+      <details class="hint"><summary>What you can use</summary>
+        <p>It styles everything below the site's header, on this server only. This page never uses it, so you can always
+          come back and fix it. Readers can turn it off in their settings.</p>
+        <ul>
+          <li><code>:root</code> is the whole area. Set the site's colours there: <code>--bg</code>, <code>--panel</code>,
+            <code>--text</code>, <code>--muted</code>, <code>--line</code>, <code>--accent</code>, <code>--accent-ink</code> (text on the accent)
+            and <code>--tag</code>; also <code>--radius</code> and <code>--font</code>.</li>
+          <li>Colours set there replace every theme's. For one theme: <code>[data-theme=dark] { --bg: #101810; }</code></li>
+          <li>Useful classes: <code>.heading-row</code>, <code>.threads</code>, <code>.thread-row</code>, <code>.post</code>,
+            <code>.post-author</code>, <code>.post-body</code>, <code>.box</code>, <code>.btn</code></li>
+          <li>Not allowed: <code>url()</code>, <code>@import</code>, <code>@font-face</code>, rules inside rules, and backslashes.</li>
+        </ul>
+      </details>
+      <button class="btn">Save CSS</button>
+    </form>
+    {% elif sf.custom_css %}<p class="hint">This subforum has CSS, but an admin turned subforum CSS off.</p>{% endif %}
+  </div>
+
   <div class="card" id="placement">
     <h2>Where it's shown</h2>
     {% if sf.parent and not sf.parent.deleted %}
@@ -186,7 +231,7 @@
     {% else %}<p class="empty">No bans.</p>{% endif %}
   </div>
 
-  {% if user.is_admin and not sf.deleted %}
+  {% if user.is_admin and sf.local and not sf.deleted %}
   <div class="card danger-zone">
     <h2>Delete this subforum</h2>
     <p class="meta">Admins only. It disappears for everyone but admins, with all its threads, and stops taking posts;
@@ -203,20 +248,22 @@
     <ul class="plain">
     {% for m in mods %}
       <li>{{ author_link(m.user) }}
-        <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/moderators">
+        {% if sf.local %}<form class="inline" method="post" action="{{ sf_path(sf) }}/mod/moderators">
           <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="target" value="{{ m.user.username }}">
+          <input type="hidden" name="target" value="{{ m.user.handle }}">
           <input type="hidden" name="action" value="remove">
           <button class="link danger">remove</button>
-        </form>
+        </form>{% endif %}
       </li>
     {% endfor %}
     </ul>
-    <form method="post" action="{{ sf_path(sf) }}/mod/moderators">
+    {% if sf.local %}<form method="post" action="{{ sf_path(sf) }}/mod/moderators">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input name="target" placeholder="local username" required>
+      <input name="target" placeholder="user{% if federates(sf) %} or user@other.server{% endif %}" aria-label="New moderator" required>
       <button class="btn small">Add moderator</button>
     </form>
+    {% if federates(sf) %}<p class="hint">Someone on another server moderates from there: they can delete, lock, pin and ban,
+      if their server lets them. Settings, tags, approvals, moving, merging and splitting are only done here.</p>{% endif %}{% endif %}
   </div>
   <div class="box">
     <h3>Recent actions</h3>

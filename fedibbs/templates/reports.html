@@ -5,10 +5,11 @@
 <div class="heading-row">
   <h1>Reports{% if sf %}: {{ sf.title or sf.name }}{% endif %}</h1>
 </div>
-{% set base = '/reports?status=' ~ status ~ ('&f=' ~ sf.name if sf else '') %}
+{% set sf_name = (sf.name if sf.local else sf.handle) if sf else '' %}
+{% set base = '/reports?status=' ~ status ~ ('&f=' ~ sf_name if sf else '') %}
 <nav class="tabs">
-  <a href="/reports{{ '?f=' ~ sf.name if sf else '' }}"{% if status == 'open' %} aria-current="page"{% endif %}>Open</a>
-  <a href="/reports?status=closed{{ '&f=' ~ sf.name if sf else '' }}"{% if status == 'closed' %} aria-current="page"{% endif %}>Handled</a>
+  <a href="/reports{{ '?f=' ~ sf_name if sf else '' }}"{% if status == 'open' %} aria-current="page"{% endif %}>Open</a>
+  <a href="/reports?status=closed{{ '&f=' ~ sf_name if sf else '' }}"{% if status == 'closed' %} aria-current="page"{% endif %}>Handled</a>
   {% if sf %}<a href="/reports{{ '?status=closed' if status == 'closed' else '' }}">All subforums</a>{% endif %}
 </nav>
 {% if not reports %}
@@ -39,7 +40,7 @@
       <a href="{{ '/p/' ~ r.post.id if r.post else '/t/' ~ r.thread.id }}">View</a>
     </div>
   {% endif %}
-  {% if r.sent_to %}<p class="hint">Sent to the moderators on {{ r.sent_to }}, who decide what happens to it there.</p>{% endif %}
+  {% if r.sent_to and not (r.id in can_delete) %}<p class="hint">Sent to the moderators on {{ r.sent_to }}, who decide what happens to it there.</p>{% endif %}
   {% if r.status == 'open' %}
   <div class="report-actions">
     {% if r.item and r.item.held and r.id in can_delete %}

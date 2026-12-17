@@ -19,6 +19,7 @@ from ..db import get_db
 from ..models import Subforum, User, utcnow
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
+templates.env.add_extension("jinja2.ext.loopcontrols")   # {% continue %}
 
 
 class LoginRequired(Exception):
@@ -356,9 +357,23 @@ def _open_to_guests(sf) -> bool:
     return all(p.visibility in ("public", "local") for p in [sf, *subforum_trail(sf)])
 
 
+def _css_url(sf, user) -> str | None:
+    """Where a subforum's own stylesheet is, if this reader gets it. The hash changes with it."""
+    import hashlib
+    from ..services import subforum_stylesheet
+    css = subforum_stylesheet(sf, user)
+    return f"{sf_path(sf)}/style.css?v={hashlib.sha256(css.encode()).hexdigest()[:10]}" if css else None
+
+
+def _description_text(sf) -> str:
+    """A subforum's description as Markdown, to edit."""
+    from ..content import html_to_markdown
+    return html_to_markdown(sf.description or "").strip()
+
+
 def _bio_text(user) -> str:
     from ..services import bio_text
     return bio_text(user)
 
 
-templates.env.globals.update(bio_text=_bio_text, sf_trail=_sf_trail, federates=_federates, open_to_guests=_open_to_guests, refresh_wait_text=_refresh_wait_text, duration_text=_duration_text, smilie_list=_SMILIES, upload_hint=_upload_hint, is_inline_image=_is_inline_image, format_size=_format_size)
+templates.env.globals.update(css_url=_css_url, description_text=_description_text, bio_text=_bio_text, sf_trail=_sf_trail, federates=_federates, open_to_guests=_open_to_guests, refresh_wait_text=_refresh_wait_text, duration_text=_duration_text, smilie_list=_SMILIES, upload_hint=_upload_hint, is_inline_image=_is_inline_image, format_size=_format_size)

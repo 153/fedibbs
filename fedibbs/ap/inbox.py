@@ -35,6 +35,7 @@ from ..models import (
     SeenActivity,
     Subforum,
     SubforumBan,
+    SubforumModerator,
     Subscription,
     Thread,
     User,
@@ -89,6 +90,47 @@ def _has_local_subscribers(db: Session, sf: Subforum) -> bool:
         select(Subscription.id).join(User, User.id == Subscription.user_id)
         .where(Subscription.subforum_id == sf.id, User.local.is_(True)).limit(1)
     ) is not None
+
+
+def _moderated_here(db: Session, sf: Subforum) -> bool:
+    """Whether someone on this server moderates it."""
+    return db.scalar(select(SubforumModerator.id).join(User, User.id == SubforumModerator.user_id)
+                     .where(SubforumModerator.subforum_id == sf.id, User.local.is_(True)).limit(1)) is not None
+
+
+def _set_moderator(db: Session, group: Subforum, user: User, on: bool) -> None:
+    """What a remote subforum's own server says about who moderates it."""
+    row = db.scalar(select(SubforumModerator).where(SubforumModerator.subforum_id == group.id,
+                                                    SubforumModerator.user_id == user.id))
+    if on and row is None:
+        db.add(SubforumModerator(subforum_id=group.id, user_id=user.id))
+    elif not on and row is not None:
+        db.delete(row)
+
+
+MAX_MODERATORS = 100
+
+
+def sync_moderators(db: Session, sf: Subforum) -> None:
+    """Read who moderates a remote subforum from its server. Only people we already know are kept:
+    what matters is whether any of them is one of ours."""
+    from .comments import _collection_ids
+    if sf.local:
+        return
+    group = fetch_json(db, sf.ap_id)
+    address = next((a for a in (id_of(group.get("moderators")), id_of(group.get("attributedTo")))
+                    if a and a != sf.ap_id and host_of(a) == host_of(sf.ap_id)), None)
+    if group.get("id") != sf.ap_id or address is None:
+        return
+    listed = fetch_json(db, address)
+    if listed.get("type") not in ("OrderedCollection", "Collection"):
+        return
+    users = [u for u in (find_actor(db, i) for i in _collection_ids(db, listed, MAX_MODERATORS)) if isinstance(u, User)]
+    for row in db.scalars(select(SubforumModerator).where(SubforumModerator.subforum_id == sf.id)).all():
+        if row.user_id not in {u.id for u in users}:
+            db.delete(row)
+    for u in users:
+        _set_moderator(db, sf, u, True)
 
 
 def _mark_seen(db: Session, ap_id: str | None) -> bool:
@@ -234,6 +276,9 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
     if author.is_suspended:
         return None
 
+    existing = _find_content(db, ap_id)
+    if isinstance(existing, Post) or (existing is not None and _is_reply(obj)):
+        return _update_held(db, existing, obj, author, sf, notify)
     html = _object_html(obj)
     source = _markdown_source(obj)
     published = _parse_time(obj.get("published")) or utcnow()
@@ -309,22 +354,18 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
         raise InboxError("this subforum was deleted", 410)
     if sf is not None and thread.subforum_id != sf.id:
         raise InboxError("reply belongs to a different subforum", 400)
+    # Resolving the parent can have stored this very reply (a thread's replies are fetched with it).
     post = db.scalar(select(Post).where(Post.ap_id == ap_id))
-    is_new = post is None
     if post is not None:
-        if post.author_id != author.id:
-            raise InboxError("cannot change the author of an existing post", 403)
-        if post.deleted and not post.held:
-            return post
-    else:
-        if check_permissions:
-            try:
-                services.check_can_reply(db, author, thread)
-            except services.ServiceError as e:
-                raise InboxError(e.message, 403)
-        post = Post(ap_id=ap_id, thread_id=thread.id, author_id=author.id, local=False,
-                    parent_id=parent.id if isinstance(parent, Post) else None, created_at=published)
-        db.add(post)
+        return _update_held(db, post, obj, author, sf, notify)
+    if check_permissions:
+        try:
+            services.check_can_reply(db, author, thread)
+        except services.ServiceError as e:
+            raise InboxError(e.message, 403)
+    post = Post(ap_id=ap_id, thread_id=thread.id, author_id=author.id, local=False,
+                parent_id=parent.id if isinstance(parent, Post) else None, created_at=published)
+    db.add(post)
     post.content_html = html
     post.object_links = aliases_from_tags(as_list(obj.get("tag")), html)
     post.source = source
@@ -332,16 +373,42 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
     post.url = obj.get("url") if isinstance(obj.get("url"), str) else ap_id
     post.updated_at = updated
     db.flush()
-    if is_new:
-        why = services.screen_remote(db, author, thread.subforum, None, html)
-        if why:
-            services.hold_remote(db, post, why)
-            return post
-        thread.reply_count += 1
-        thread.last_activity_at = max(thread.last_activity_at, published)
+    why = services.screen_remote(db, author, thread.subforum, None, html)
+    if why:
+        services.hold_remote(db, post, why)
+        return post
+    thread.reply_count += 1
+    thread.last_activity_at = max(thread.last_activity_at, published)
     if notify:
-        _notify_recent(db, post, is_new, published)
+        _notify_recent(db, post, True, published)
     return post
+
+
+def _is_reply(obj: dict) -> bool:
+    return obj.get("type") not in THREAD_TYPES and bool(id_of(obj.get("inReplyTo")))
+
+
+def _update_held(db: Session, item: Thread | Post, obj: dict, author: User, sf: Subforum | None,
+                 notify: bool) -> Thread | Post:
+    """A new version of a reply we hold, or of a post that a moderator here turned from a reply into
+    a thread or back (its server still sends it as what it was). It stays where it is."""
+    if item.author_id != author.id:
+        raise InboxError("cannot change the author of an existing post", 403)
+    if sf is not None and _subforum_of(item).id != sf.id:
+        raise InboxError("reply belongs to a different subforum", 400)
+    if item.deleted and not item.held:
+        return item
+    html = _object_html(obj)
+    item.content_html = html
+    item.object_links = aliases_from_tags(as_list(obj.get("tag")), html)
+    item.source = _markdown_source(obj)
+    _set_remote_attachments(item, obj)
+    item.url = obj.get("url") if isinstance(obj.get("url"), str) else item.ap_id
+    item.updated_at = _parse_time(obj.get("updated"))
+    db.flush()
+    if notify:
+        _notify_recent(db, item, False, _parse_time(obj.get("published")) or utcnow())
+    return item
 
 
 # ---- resolving a pasted address -------------------------------------------------------------
@@ -556,6 +623,9 @@ def handle(db: Session, activity: dict, signer: User | Subforum) -> None:
         "Create": _on_create,
         "Update": _on_update,
         "Delete": _on_delete,
+        "Lock": _on_lock,
+        "Add": _on_collection,
+        "Remove": _on_collection,
         "Like": _on_like,
         "Flag": _on_flag,
         "Block": _on_block,
@@ -597,7 +667,9 @@ def _on_flag(db: Session, act: dict, actor: User | Subforum) -> None:
         ref_id = id_of(ref)
         item = _find_content(db, ref_id)
         if item is not None:
-            if _subforum_of(item).local and not item.deleted:
+            sf = _subforum_of(item)
+            # Ours, or one that someone here moderates (its server passes its reports on to them).
+            if not item.deleted and (sf.local or (host_of(sf.ap_id) == origin and _moderated_here(db, sf))):
                 items.append(item)
             continue
         target = find_actor(db, ref_id) if ref_id else None
@@ -617,6 +689,8 @@ def _on_flag(db: Session, act: dict, actor: User | Subforum) -> None:
         if flag_id:
             report.ap_id = flag_id if n == 0 else f"{flag_id}#{n}"
         db.add(report)
+    for item in items:
+        outbound.report_to_moderators(db, item, reason, origin)
     if rows:
         log.info("report from %s about %d item(s)", origin, len(rows))
 
@@ -675,7 +749,16 @@ def _on_undo(db: Session, act: dict, actor: User | Subforum) -> None:
             outbound.announce(db, _subforum_of(item), act)
         return
     if isinstance(inner, dict) and inner.get("type") == "Block":
-        _site_ban(db, inner, actor, ban=False)
+        sf = _local_subforum(db, id_of(inner.get("target")))
+        target = find_actor(db, id_of(inner.get("object")) or "")
+        if sf is not None:
+            if isinstance(target, User):
+                _moderate(db, act, actor, sf, lambda: services.unban_user(db, actor, sf, target))
+        else:
+            _site_ban(db, inner, actor, ban=False)
+        return
+    if isinstance(inner, dict) and inner.get("type") == "Lock":
+        _on_lock(db, act, actor, lock=False)
         return
     if isinstance(inner, dict) and inner.get("type") == "Delete":
         item = _find_content(db, id_of(inner.get("object")))
@@ -684,6 +767,46 @@ def _on_undo(db: Session, act: dict, actor: User | Subforum) -> None:
             sf = _subforum_of(item)
             if sf.local and not item.held:
                 outbound.announce(db, sf, act)
+        elif item is not None:
+            _moderate(db, act, actor, _subforum_of(item), lambda: services.restore_removed(db, actor, item))
+
+
+# ---- moderators of our subforums on other servers ----------------------------------------------
+
+
+def _moderate(db: Session, act: dict, actor: User | Subforum, sf: Subforum, do) -> None:
+    """Someone on another server moderating a local subforum, from there. `do` is the service function
+    for it, which checks and logs it as it would for a moderator here; the Group then announces `act`.
+    Ignored unless they're one of its moderators."""
+    if not isinstance(actor, User) or not sf.local or sf.deleted or not services.federates(sf) \
+            or not services.is_moderator(db, actor, sf):
+        return
+    try:
+        with outbound.relaying(act):
+            do()
+    except services.ServiceError as e:
+        log.info("%s by %s in %s refused: %s", act.get("type"), actor.ap_id, sf.name, e.message)
+
+
+def _on_lock(db: Session, act: dict, actor: User | Subforum, lock: bool = True) -> None:
+    obj = act.get("object") if lock else act["object"].get("object")
+    thread = _find_content(db, id_of(obj))
+    if isinstance(thread, Thread):
+        _moderate(db, act, actor, thread.subforum, lambda: services.set_locked(db, actor, thread, lock))
+
+
+def _on_collection(db: Session, act: dict, actor: User | Subforum) -> None:
+    """Add to or Remove from one of our subforums' collections: pinned threads, or moderators. Who
+    moderates is decided here, so from elsewhere a moderator can only take themselves off."""
+    target, add = id_of(act.get("target")) or "", act.get("type") == "Add"
+    if target.endswith("/featured"):
+        thread = _find_content(db, id_of(act.get("object")))
+        if isinstance(thread, Thread) and target == f"{thread.subforum.ap_id}/featured":
+            _moderate(db, act, actor, thread.subforum, lambda: services.set_pinned(db, actor, thread, add))
+    elif target.endswith("/moderators") and not add and id_of(act.get("object")) == actor.ap_id:
+        sf = _local_subforum(db, target.removesuffix("/moderators"))
+        if sf is not None:
+            _moderate(db, act, actor, sf, lambda: services.remove_moderator(db, actor, sf, actor))
 
 
 def _find_subscription_for(db: Session, group: Subforum, follow) -> Subscription | None:
@@ -883,7 +1006,12 @@ def _on_delete(db: Session, act: dict, actor: User | Subforum) -> None:
             msg.deleted, msg.content_html, msg.source = True, "", None
         return
     item = _find_content(db, target_id)
-    if item is None or not isinstance(actor, User) or item.author_id != actor.id:
+    if item is None or not isinstance(actor, User):
+        return
+    if item.author_id != actor.id:
+        why = act.get("summary") if isinstance(act.get("summary"), str) else ""
+        remove = services.delete_thread if isinstance(item, Thread) else services.delete_post
+        _moderate(db, act, actor, _subforum_of(item), lambda: remove(db, actor, item, why[:500]))
         return
     was_held = item.held
     services.set_remote_deleted(db, item, True)
@@ -944,9 +1072,11 @@ def _on_like(db: Session, act: dict, actor: User | Subforum) -> None:
 def _on_announce(db: Session, act: dict, group: User | Subforum) -> None:
     if not isinstance(group, Subforum) or group.local:
         return  # we only process Announces from remote groups (not boosts by users)
-    if not _has_local_subscribers(db, group):
-        return
     inner = act.get("object")
+    if not _has_local_subscribers(db, group) and not _moderated_here(db, group) and not (
+            isinstance(inner, dict) and urls.is_local(id_of(inner.get("object")))
+            and (id_of(inner.get("target")) or "").endswith("/moderators")):
+        return
     if isinstance(inner, str):
         # Could be an Announce of a bare object (Mastodon-style boost) or an activity id.
         try:
@@ -1037,6 +1167,10 @@ def _apply_group_activity(db: Session, inner: dict, group: Subforum) -> None:
             item = _find_content(db, id_of(obj))
             if isinstance(item, Thread) and item.subforum_id == group.id:
                 item.pinned = kind == "Add"
+        elif target.endswith("/moderators") and host_of(target) == host_of(group.ap_id):
+            user = find_actor(db, id_of(obj) or "")
+            if isinstance(user, User):
+                _set_moderator(db, group, user, kind == "Add")
         return
 
     if kind == "Block":
@@ -1107,8 +1241,17 @@ def _site_ban(db: Session, block: dict, actor: User, ban: bool) -> None:
 
 
 def _on_block(db: Session, act: dict, actor: User | Subforum) -> None:
-    if isinstance(actor, User):
+    if not isinstance(actor, User):
+        return
+    sf = _local_subforum(db, id_of(act.get("target")))
+    if sf is None:
         _site_ban(db, act, actor, ban=True)
+        return
+    target = find_actor(db, id_of(act.get("object")) or "")
+    if isinstance(target, User):
+        why = act.get("summary") if isinstance(act.get("summary"), str) else ""
+        _moderate(db, act, actor, sf, lambda: services.ban_user(
+            db, actor, sf, target, why[:500], act.get("removeData") is True, until=_block_end(act)))
 
 
 def _on_resolve(db: Session, act: dict, actor: User | Subforum) -> None:
@@ -1127,7 +1270,15 @@ def backfill(subforum_id: int, limit: int = 20) -> int:
     stored = 0
     with SessionLocal() as db:
         sf = db.get(Subforum, subforum_id)
-        if sf is None or sf.local or not sf.outbox_url:
+        if sf is None or sf.local:
+            return 0
+        try:
+            sync_moderators(db, sf)
+            db.commit()
+        except FetchError as e:
+            db.rollback()
+            log.info("could not read the moderators of %s: %s", sf.ap_id, e)
+        if not sf.outbox_url:
             return 0
         try:
             outbox = fetch_json(db, sf.outbox_url)

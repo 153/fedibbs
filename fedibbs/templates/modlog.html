@@ -13,7 +13,7 @@
       <td>{{ e.action.replace('_', ' ') }}</td>
       <td class="break">{{ e.target }}</td>
       <td>{{ e.reason or '' }}</td>
-      <td>{{ e.moderator.username if e.moderator else '' }}</td>
+      <td>{{ (e.moderator.username if e.moderator.local else e.moderator.handle) if e.moderator else '' }}</td>
     </tr>
   {% endfor %}
   </tbody>

@@ -294,6 +294,7 @@ def upsert_actor(db: Session, data: dict) -> User | Subforum:
         sf.public_key_pem = _public_key_pem(data)
         sf.posting_restricted_to_mods = bool(data.get("postingRestrictedToMods"))
         sf.nsfw = data.get("sensitive") is True
+        sf.logo_url = _image_url(data.get("icon"))
         sf.fetched_at = utcnow()
         db.flush()
         return sf

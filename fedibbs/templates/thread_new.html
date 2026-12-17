@@ -9,6 +9,12 @@
   {{ draft_notice(draft, draft_loaded, draft_next) }}
   <form method="post" action="{{ sf_path(sf) }}/new" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if crosspost %}
+    <input type="hidden" name="crosspost" value="{{ crosspost.id }}">
+    <p class="hint">A crosspost of <a href="/t/{{ crosspost.id }}">{{ crosspost.title }}</a>. Change what you like: it's a thread
+      of its own, with its own replies, and the two link to each other.
+      {%- if crosspost.attachments or crosspost.poll %} Its files and poll aren't copied.{% endif %}</p>
+    {% endif %}
     {% if sf.local %}{{ tag_field(sf, tags, tag_id, tag_name) }}{% endif %}
     <label>Title <input name="title" required maxlength="300" value="{{ title or '' }}"></label>
     <label for="body">Body</label>

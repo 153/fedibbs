@@ -158,11 +158,12 @@ def check_can_reply(db: Session, user: User, thread: Thread) -> None:
     _check_group_rule(db, user, thread.subforum, "reply", "reply")
 
 
-def require_moderator(db: Session, user: User, sf: Subforum) -> None:
+def require_moderator(db: Session, user: User, sf: Subforum, remote_ok: bool = False) -> None:
+    """`remote_ok`: for what a moderator can also do in a subforum on another server, by sending it there."""
     if not is_moderator(db, user, sf):
         raise ServiceError("Moderator permission required.", 403)
-    if not sf.local:
-        raise ServiceError("Moderating remote subforums happens on their home instance.", 400)
+    if not sf.local and not remote_ok:
+        raise ServiceError(f"That can only be done on {sf.domain}, the subforum's own server.", 400)
 
 
 def require_admin(user: User) -> None:
@@ -261,17 +262,69 @@ def update_subforum(db: Session, actor: User, sf: Subforum, title: str, descript
                     restricted: bool, nsfw: bool | None = None) -> None:
     require_moderator(db, actor, sf)
     sf.title = _clean_text(title, 255, "Title")
-    description = _clean_text(description, 5000, "Description", required=False)
-    sf.description = render_markdown(description) if description else ""
+    description = _clean_text(description.replace("\r\n", "\n"), 5000, "Description", required=False)
+    if description != html_to_markdown(sf.description or "").strip():   # what the form showed: unchanged
+        sf.description = render_markdown(description) if description else ""
     sf.posting_restricted_to_mods = restricted
     if nsfw is not None:
         sf.nsfw = nsfw
     db.commit()
-    # Followers learn about the change via an Update of the Group actor.
+    _subforum_updated(db, sf)
+
+
+def _subforum_updated(db: Session, sf: Subforum) -> None:
+    """Followers learn about a change to the subforum itself via an Update of the Group actor."""
     from .ap.serialize import subforum_actor
     act = outbound._activity("Update", sf.ap_id, {k: v for k, v in subforum_actor(sf).items() if k != "@context"}, sf)
     outbound.announce(db, sf, act)
     db.commit()
+
+
+def set_subforum_logo(db: Session, actor: User, sf: Subforum, png: bytes | None) -> None:
+    """Replace (or with None, remove) a local subforum's logo. `png` is already processed."""
+    from .models import SubforumLogo
+    require_moderator(db, actor, sf)
+    db.execute(delete(SubforumLogo).where(SubforumLogo.subforum_id == sf.id))
+    sf.logo_url = None
+    if png is not None:
+        logo = SubforumLogo(subforum_id=sf.id, data=png)
+        db.add(logo)
+        db.flush()
+        sf.logo_url = f"/subforum-logos/{logo.id}.png"
+    modlog(db, "change_logo", sf.ap_id, actor, sf, None if png is not None else "Removed.")
+    db.commit()
+    _subforum_updated(db, sf)
+
+
+def set_subforum_css(db: Session, actor: User, sf: Subforum, css: str) -> None:
+    """Save the CSS a subforum's moderators give its pages (empty: none)."""
+    from .subforum_css import CssError, compile_css
+    require_moderator(db, actor, sf)
+    if not settings.subforum_css and css.strip():
+        raise ServiceError("Subforum CSS is turned off on this server.", 403)
+    css = css.replace("\r\n", "\n").strip()
+    try:
+        compile_css(css)
+    except CssError as e:
+        raise ServiceError(f"Not saved: {e}") from None
+    if css == (sf.custom_css or ""):
+        return
+    sf.custom_css = css or None
+    modlog(db, "change_css", sf.ap_id, actor, sf, None if css else "Removed.")
+    db.commit()
+
+
+def subforum_stylesheet(sf: Subforum | None, viewer: User | None) -> str | None:
+    """The stylesheet for `sf`'s pages as `viewer` sees them, or None for the site's own look."""
+    from .subforum_css import CssError, compile_css
+    if sf is None or not sf.local or not sf.custom_css or not settings.subforum_css:
+        return None
+    if viewer is not None and viewer.plain_subforums:
+        return None
+    try:
+        return compile_css(sf.custom_css)
+    except CssError:      # the rules got stricter since it was saved
+        return None
 
 
 # ---- threads & posts --------------------------------------------------------------
@@ -570,10 +623,13 @@ def _reject_held(db: Session, actor: User, item: Thread | Post, reason: str, own
 
 def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str,
                   fmt: str = "markdown", attachments=(), poll: PollSpec | None = None,
-                  nsfw: bool = False, tag: SubforumTag | None = None) -> Thread:
+                  nsfw: bool = False, tag: SubforumTag | None = None, crosspost_of: Thread | None = None) -> Thread:
     """`nsfw` marks the thread as adult content; threads in an NSFW subforum always are.
-    `tag`: one of the subforum's tags (needed if the subforum requires one, moderators aside)."""
+    `tag`: one of the subforum's tags (needed if the subforum requires one, moderators aside).
+    `crosspost_of`: the thread it's a crosspost of; the two pages then link to each other."""
     check_can_post_thread(db, author, sf)
+    if crosspost_of is not None:
+        check_can_crosspost(db, author, crosspost_of)
     _check_tag_choice(db, author, sf, tag)
     title = _clean_text(title, MAX_TITLE, "Title")
     body = _clean_text(body, MAX_BODY, "Body", required=False)
@@ -588,6 +644,7 @@ def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str
         created_at=now, last_activity_at=now, held=hold is not None, deleted=hold is not None,
         nsfw=nsfw or sf.nsfw,
         tag_id=tag.id if tag else None,
+        crosspost_of_id=(crosspost_of.crosspost_of_id or crosspost_of.id) if crosspost_of else None,
     )
     author.post_format = fmt
     db.add(thread)
@@ -605,6 +662,65 @@ def create_thread(db: Session, author: User, sf: Subforum, title: str, body: str
     outbound.thread_created(db, thread)
     db.commit()
     return thread
+
+
+# ---- crossposting ------------------------------------------------------------------------------
+
+
+def check_can_crosspost(db: Session, user: User, thread: Thread) -> None:
+    _check_can_see(db, user, thread.subforum)
+    if thread.deleted or thread.subforum.deleted:
+        raise ServiceError("This thread was deleted.", 404)
+    if not federates(thread.subforum):
+        raise ServiceError("Threads in a subforum that isn't public can't be crossposted.", 403)
+
+
+def crosspost_targets(db: Session, user: User, thread: Thread) -> list[Subforum]:
+    """Where `user` could crosspost a thread: this server's subforums they can start threads in,
+    then the remote ones they follow."""
+    followed = select(Subscription.subforum_id).where(Subscription.user_id == user.id, Subscription.accepted.is_(True))
+    out = []
+    for sf in db.scalars(select(Subforum).where(
+            Subforum.id != thread.subforum_id, Subforum.deleted.is_(False),
+            or_(Subforum.local.is_(True), Subforum.id.in_(followed)))
+            .order_by(Subforum.local.desc(), func.lower(Subforum.title), Subforum.name)):
+        try:
+            check_can_post_thread(db, user, sf)
+        except ServiceError:
+            continue
+        out.append(sf)
+    return out
+
+
+def crosspost_text(user: User, thread: Thread, fmt: str) -> str:
+    """What the new thread's text starts as: a link to the original, then its text, quoted if it's
+    someone else's (who is then told about it, as with any quote)."""
+    from .content import html_to_text, quote_for_reply
+    link, sf = thread.url or thread.ap_id, thread.subforum
+    bbcode = normalize_format(fmt) == "bbcode"
+    title = re.sub(r"[\[\]]", "", thread.title) if bbcode else re.sub(r"([\\\[\]*_`<>])", r"\\\1", thread.title)
+    where = sf.title or sf.name
+    where = re.sub(r"[\[\]]", "", where) if bbcode else re.sub(r"([\\\[\]*_`<>])", r"\\\1", where)
+    text = (f"Crossposted from [url={link}]{title}[/url] in {where}.\n\n" if bbcode
+            else f"Crossposted from [{title}](<{link}>) in {where}.\n\n")
+    if thread.source is not None and normalize_format(thread.source_format) == normalize_format(fmt):
+        body = thread.source
+    else:
+        body = html_to_text(thread.content_html or "")
+    if not body.strip():
+        return text
+    if thread.author_id == user.id:
+        return text + body
+    author = thread.author
+    return text + quote_for_reply(author.username if author.local else author.handle, body, fmt)
+
+
+def crossposts(db: Session, user: User | None, thread: Thread) -> list[Thread]:
+    """The other threads this one was crossposted to or from, that `user` can read."""
+    first = thread.crosspost_of_id or thread.id
+    return db.scalars(select(Thread).where(
+        or_(Thread.id == first, Thread.crosspost_of_id == first), Thread.id != thread.id,
+        Thread.deleted.is_(False), in_live_subforum(), readable(db, user)).order_by(Thread.created_at).limit(20)).all()
 
 
 def create_reply(db: Session, author: User, thread: Thread, body: str, parent: Post | None = None,
@@ -698,7 +814,7 @@ def delete_thread(db: Session, actor: User, thread: Thread, reason: str = "") ->
         _reject_held(db, actor, thread, reason, own)
         return
     if not own:
-        require_moderator(db, actor, sf)
+        require_moderator(db, actor, sf, remote_ok=True)
     if thread.deleted:
         return
     thread.deleted = True
@@ -706,7 +822,8 @@ def delete_thread(db: Session, actor: User, thread: Thread, reason: str = "") ->
         modlog(db, "delete_thread", thread.ap_id, actor, sf, reason)
         close_reports_about(db, thread, actor)
     db.commit()
-    outbound.deleted(db, sf, thread.ap_id, actor, reason or None)
+    # Lemmy takes a Delete with a `summary`, even an empty one, as a moderator's; without, as the author's.
+    outbound.deleted(db, sf, thread.ap_id, actor, (reason or None) if own else reason)
     db.commit()
 
 
@@ -717,7 +834,7 @@ def delete_post(db: Session, actor: User, post: Post, reason: str = "") -> None:
         _reject_held(db, actor, post, reason, own)
         return
     if not own:
-        require_moderator(db, actor, sf)
+        require_moderator(db, actor, sf, remote_ok=True)
     if post.deleted:
         return
     post.deleted = True
@@ -725,7 +842,24 @@ def delete_post(db: Session, actor: User, post: Post, reason: str = "") -> None:
         modlog(db, "delete_post", post.ap_id, actor, sf, reason)
         close_reports_about(db, post, actor)
     db.commit()
-    outbound.deleted(db, sf, post.ap_id, actor, reason or None)
+    outbound.deleted(db, sf, post.ap_id, actor, (reason or None) if own else reason)
+    db.commit()
+
+
+def restore_removed(db: Session, actor: User, item: Thread | Post) -> None:
+    """A moderator (on another server: there's no button for it here) takes back a moderator's
+    deletion. What its author deleted, and what was merged or split off, stays deleted."""
+    sf = _thread_of(item).subforum
+    require_moderator(db, actor, sf)
+    kind = "thread" if isinstance(item, Thread) else "post"
+    removed = db.scalar(select(ModLogEntry.id).where(ModLogEntry.target == item.ap_id, ModLogEntry.subforum_id == sf.id,
+                                                     ModLogEntry.action == f"delete_{kind}").limit(1))
+    if not item.deleted or item.held or removed is None:
+        return
+    item.deleted = False
+    modlog(db, f"restore_{kind}", item.ap_id, actor, sf)
+    db.commit()
+    outbound.restored(db, sf, item.ap_id, actor)
     db.commit()
 
 
@@ -911,20 +1045,24 @@ def report_content(db: Session, reporter: User, item: Thread | Post, reason: str
     db.flush()
     if not sf.local:
         outbound.flagged(db, reporter, item, report.ap_id, reason)
+    else:
+        outbound.report_to_moderators(db, item, reason)
     db.commit()
     return report, True
 
 
 def _moderated_subforum_ids(user: User):
-    return select(SubforumModerator.subforum_id).join(Subforum, Subforum.id == SubforumModerator.subforum_id) \
-        .where(SubforumModerator.user_id == user.id, Subforum.local.is_(True))
+    return select(SubforumModerator.subforum_id).where(SubforumModerator.user_id == user.id)
 
 
 def _visible_reports(user: User):
-    """Reports `user` may see and handle: all of them for admins, their subforums' for moderators."""
+    """Reports `user` may see and handle: all of them for admins, their subforums' for moderators.
+    (Posts held in a subforum on another server are held by this one, so they're for its admins.)"""
     q = select(Report)
     if not (user.is_admin and user.local):
-        q = q.where(Report.subforum_id.in_(_moderated_subforum_ids(user)))
+        ours = select(Subforum.id).where(Subforum.local.is_(True))
+        q = q.where(Report.subforum_id.in_(_moderated_subforum_ids(user)),
+                    or_(Report.kind != "held", Report.subforum_id.in_(ours)))
     return q
 
 
@@ -960,7 +1098,14 @@ def can_handle_report(db: Session, user: User, report: Report) -> bool:
     if user.is_admin:
         return True
     sf = report.subforum
-    return sf is not None and sf.local and is_moderator(db, user, sf)
+    return sf is not None and (sf.local or report.kind != "held") and is_moderator(db, user, sf)
+
+
+def can_delete_reported(db: Session, user: User, report: Report) -> bool:
+    item, sf = report.item, report.subforum
+    if item is None or sf is None:
+        return False
+    return item.held or (not item.deleted and is_moderator(db, user, sf))
 
 
 def handle_report(db: Session, user: User, report: Report, action: str, reason: str = "") -> None:
@@ -978,7 +1123,7 @@ def handle_report(db: Session, user: User, report: Report, action: str, reason: 
         if item is None:
             raise ServiceError("This report isn't about a post.")
         sf = _thread_of(item).subforum
-        if not sf.local and not item.held:
+        if not sf.local and not item.held and not is_moderator(db, user, sf):
             raise ServiceError("That post is in a subforum on another server; its moderators decide.")
         reason = reason.strip()[:500] or f"Reported: {report.reason[:200]}"
         if isinstance(item, Thread):
@@ -1179,7 +1324,7 @@ def delete_user_note(db: Session, user: User, note: UserNote) -> None:
 
 
 def set_locked(db: Session, actor: User, thread: Thread, lock: bool) -> None:
-    require_moderator(db, actor, thread.subforum)
+    require_moderator(db, actor, thread.subforum, remote_ok=True)
     if thread.locked == lock:
         return
     thread.locked = lock
@@ -1190,7 +1335,7 @@ def set_locked(db: Session, actor: User, thread: Thread, lock: bool) -> None:
 
 
 def set_pinned(db: Session, actor: User, thread: Thread, pin: bool) -> None:
-    require_moderator(db, actor, thread.subforum)
+    require_moderator(db, actor, thread.subforum, remote_ok=True)
     if thread.pinned == pin:
         return
     thread.pinned = pin
@@ -1233,7 +1378,7 @@ def delete_subforum(db: Session, actor: User, sf: Subforum, reason: str = "", pe
 
 def _purge_subforum(db: Session, sf: Subforum) -> None:
     from sqlalchemy import text
-    from .models import Attachment, Draft, Upload
+    from .models import Attachment, Draft, SubforumLogo, Upload
     from .search import TABLE
     thread_ids = list(db.scalars(select(Thread.id).where(Thread.subforum_id == sf.id)))
     if thread_ids:
@@ -1250,10 +1395,11 @@ def _purge_subforum(db: Session, sf: Subforum) -> None:
         if upload_ids:
             still_used = set(db.scalars(select(Attachment.upload_id).where(Attachment.upload_id.in_(upload_ids))))
             db.execute(delete(Upload).where(Upload.id.in_(set(upload_ids) - still_used)))
-    for model in (Subscription, SubforumModerator, SubforumBan, SubforumRead, Report):
+    for model in (Subscription, SubforumModerator, SubforumBan, SubforumRead, Report, SubforumLogo):
         db.execute(delete(model).where(model.subforum_id == sf.id))
     db.execute(delete(Draft).where(Draft.key == f"thread:{sf.id}"))
     sf.purged, sf.description, sf.category_id = True, "", None
+    sf.logo_url = sf.custom_css = None
 
 
 def restore_subforum(db: Session, actor: User, sf: Subforum) -> None:
@@ -1352,8 +1498,238 @@ def move_thread(db: Session, actor: User, thread: Thread, dest: Subforum, reason
     db.commit()
 
 
+# ---- merging and splitting threads -------------------------------------------------------------
+# A reply and an opening post live in different tables, so one that changes place is copied to a new
+# row, which takes over its ActivityPub id and everything attached to it (see models.Moved). Other
+# servers have no way to represent either operation: they keep showing the threads as they were.
+
+
+def moved_to(db: Session, item: Thread | Post) -> Thread | Post | None:
+    """What a merged thread or split-off reply became (however often it moved), or None if it didn't."""
+    from .models import Moved
+    found = None
+    for _ in range(50):
+        col = Moved.from_post_id if isinstance(item, Post) else Moved.from_thread_id
+        row = db.scalar(select(Moved).where(col == item.id))
+        nxt = (row.to_thread or row.to_post) if row is not None else None
+        if nxt is None:
+            break
+        found = item = nxt
+    return found
+
+
+def split_markers(db: Session, user: User | None, posts) -> dict[int, Thread | None]:
+    """{id of a reply that was split off: the thread it started (None if `user` can't read it)}."""
+    out = {}
+    for p in posts:
+        if p.deleted and not p.held:
+            dest = moved_to(db, p)
+            if dest is not None:
+                thread = _thread_of(dest)
+                out[p.id] = thread if not thread.deleted and can_read_subforum(db, user, thread.subforum) else None
+    return out
+
+
+def merged_titles(db: Session, posts) -> dict[int, str]:
+    """{id of a reply that was a thread's opening post until it was merged: that thread's title}."""
+    from .models import Moved
+    ids = [p.id for p in posts]
+    rows = db.execute(select(Moved.to_post_id, Thread.title).join(Thread, Thread.id == Moved.from_thread_id)
+                      .where(Moved.to_post_id.in_(ids))).all() if ids else []
+    return {post_id: title for post_id, title in rows}
+
+
+def _take_over(db: Session, old: Thread | Post, new: Thread | Post) -> None:
+    """Give `new` (not yet added) the place of `old`: its ActivityPub id, text and everything attached."""
+    from .models import Attachment, Moved, Notification
+    for name in ("author_id", "local", "ap_id", "url", "content_html", "source", "source_format", "object_links",
+                 "created_at", "updated_at", "preview_id"):
+        setattr(new, name, getattr(old, name))
+    was_post, is_post = isinstance(old, Post), isinstance(new, Post)
+    old.ap_id, old.url, old.deleted = f"{old.ap_id}#moved-{'p' if was_post else 't'}{old.id}", None, True
+    db.add(new)
+    db.flush()
+    thread_id, post_id = _thread_of(new).id, new.id if is_post else None
+    # Rows that name one or the other...
+    for model in (Attachment, Revision, Like):
+        cond = model.post_id == old.id if was_post else and_(model.thread_id == old.id, model.post_id.is_(None))
+        db.execute(update(model).where(cond).values(thread_id=None if is_post else new.id, post_id=post_id)
+                   .execution_options(synchronize_session=False))
+    # ...and rows that name the thread as well as the reply.
+    for model in (Bookmark, Notification, Report):
+        cond = model.post_id == old.id if was_post else and_(model.thread_id == old.id, model.post_id.is_(None))
+        values = {"thread_id": thread_id, "post_id": post_id}
+        if model is Report:
+            values["subforum_id"] = _thread_of(new).subforum_id
+        db.execute(update(model).where(cond).values(**values).execution_options(synchronize_session=False))
+    db.add(Moved(from_post_id=old.id if was_post else None, from_thread_id=None if was_post else old.id,
+                 to_post_id=post_id, to_thread_id=None if is_post else new.id))
+    db.flush()
+    # Not through the ORM, which would save the old text as an earlier version of the post.
+    db.execute(update(type(old)).where(type(old).id == old.id).values(
+        content_html="", source=None, object_links=None, preview_id=None)
+        .execution_options(synchronize_session=False))
+    db.expire(old)
+    db.expire(new, ["attachments"])
+
+
+def _rehome_replies(db: Session, posts, thread: Thread) -> None:
+    """Put replies, and what's attached to them, in another thread."""
+    from sqlalchemy import text
+    from .models import Notification
+    from .search import TABLE
+    for p in posts:
+        p.thread = thread
+    db.flush()
+    ids = [p.id for p in posts]
+    for start in range(0, len(ids), 500):
+        chunk = ids[start:start + 500]
+        for model in (Bookmark, Notification, Report):
+            values = {"thread_id": thread.id}
+            if model is Report:
+                values["subforum_id"] = thread.subforum_id
+            db.execute(update(model).where(model.post_id.in_(chunk)).values(**values)
+                       .execution_options(synchronize_session=False))
+        db.execute(text(f"UPDATE {TABLE} SET thread_id = :t WHERE kind = 'p' "
+                        f"AND item_id IN ({','.join(map(str, chunk))})"), {"t": thread.id})
+
+
+def _recount(db: Session, thread: Thread) -> None:
+    n, newest = db.execute(select(func.count(), func.max(Post.created_at)).where(
+        Post.thread_id == thread.id, Post.deleted.is_(False))).one()
+    thread.reply_count = n
+    thread.last_activity_at = max(thread.created_at, newest or thread.created_at)
+
+
+def _change_audience(db: Session, actor: User, src: Subforum, dest: Subforum, items) -> None:
+    """Posts that went between a subforum that federates and one kept on this server: other servers
+    are told to delete them, or get them for the first time."""
+    if federates(src) == federates(dest):
+        return
+    for item in items:
+        if federates(src):
+            outbound.deleted(db, src, item.ap_id, actor, None)
+        elif not item.local:
+            outbound.announce_object(db, item)
+        elif isinstance(item, Thread):
+            outbound.thread_created(db, item)
+        else:
+            outbound.post_created(db, item)
+    db.commit()
+
+
+def split_thread(db: Session, actor: User, thread: Thread, post_ids, title: str, dest: Subforum | None = None,
+                 and_after: bool = False, reason: str = "") -> Thread:
+    """Move replies out of a thread into a new one, in the same subforum or another the actor
+    moderates. The earliest becomes its opening post. `and_after`: the earliest chosen reply and
+    everything posted after it. Returns the new thread."""
+    from .models import ThreadRead, ThreadSubscription
+    src = thread.subforum
+    dest = dest or src
+    require_moderator(db, actor, src)
+    if dest.id != src.id:
+        require_moderator(db, actor, dest)
+    if thread.deleted:
+        raise ServiceError("Deleted threads (and threads waiting for approval) can't be split.")
+    title = _clean_text(title, MAX_TITLE, "The new thread's title")
+    ids = {int(i) for i in post_ids}
+    live = db.scalars(select(Post).where(Post.thread_id == thread.id, Post.deleted.is_(False))
+                      .order_by(Post.created_at, Post.id)).all()
+    chosen = [p for p in live if p.id in ids]
+    if not chosen:
+        raise ServiceError("Select the replies to split off first (deleted ones stay where they are).")
+    if and_after:
+        chosen = live[live.index(chosen[0]):]
+    first, rest = chosen[0], chosen[1:]
+    going = {p.id for p in chosen}
+    for p in db.scalars(select(Post).where(Post.thread_id == thread.id, Post.parent_id.is_not(None))).all():
+        if p.parent_id == first.id or (p.parent_id in going) != (p.id in going):
+            p.parent = None       # what it answered is in the other thread now, or is the opening post
+    new = Thread(subforum=dest, title=title, nsfw=thread.nsfw or dest.nsfw, last_activity_at=first.created_at)
+    _take_over(db, first, new)
+    _rehome_replies(db, rest, new)
+    # Whoever followed or had read the thread keeps following, and has read, what was in it.
+    for user_id in db.scalars(select(ThreadSubscription.user_id).where(ThreadSubscription.thread_id == thread.id)).all():
+        db.add(ThreadSubscription(user_id=user_id, thread_id=new.id))
+    for row in db.scalars(select(ThreadRead).where(ThreadRead.thread_id == thread.id)).all():
+        db.add(ThreadRead(user_id=row.user_id, thread_id=new.id, read_at=row.read_at))
+    _recount(db, thread)
+    _recount(db, new)
+    n = len(chosen)
+    reason = reason.strip()[:500]
+    modlog(db, "split_thread", thread.ap_id, actor, src,
+           f"{n} repl{'y' if n == 1 else 'ies'} split off into {urls.thread(new.id)}" + (f": {reason}" if reason else ""))
+    if dest.id != src.id:
+        modlog(db, "split_thread", new.ap_id, actor, dest,
+               f"Split from a thread in {src.name}" + (f": {reason}" if reason else ""))
+    db.commit()
+    _change_audience(db, actor, src, dest, [new, *rest])
+    return new
+
+
+def merge_thread(db: Session, actor: User, source: Thread, target: Thread, reason: str = "") -> Post:
+    """Merge `source` into `target`: its opening post and replies become replies there, in order of
+    when they were posted. The actor must moderate both subforums. Returns what its opening post became."""
+    from .models import ThreadSubscription
+    src, dest = source.subforum, target.subforum
+    require_moderator(db, actor, src)
+    require_moderator(db, actor, dest)
+    if source.id == target.id:
+        raise ServiceError("A thread can't be merged into itself.")
+    if source.deleted or target.deleted:
+        raise ServiceError("Deleted threads (and threads waiting for approval) can't be merged.")
+    if source.poll is not None:
+        raise ServiceError(f"“{source.title}” has a poll, which a reply can't have. "
+                           "Merge the other thread into it instead.")
+    replies = db.scalars(select(Post).where(Post.thread_id == source.id)).all()
+    nsfw = source.is_nsfw
+    new = Post(thread=target)
+    _take_over(db, source, new)
+    _rehome_replies(db, replies, target)
+    source.pinned, source.reply_count = False, 0
+    db.execute(update(Thread).where(Thread.crosspost_of_id == source.id).values(crosspost_of_id=target.id))
+    if target.crosspost_of_id == target.id:
+        target.crosspost_of_id = None
+    if nsfw:
+        target.nsfw = True
+    following = set(db.scalars(select(ThreadSubscription.user_id).where(ThreadSubscription.thread_id == target.id)))
+    for sub in db.scalars(select(ThreadSubscription).where(ThreadSubscription.thread_id == source.id)).all():
+        if sub.user_id in following:
+            db.delete(sub)
+        else:
+            sub.thread_id = target.id
+    _recount(db, target)
+    reason = reason.strip()[:500]
+    modlog(db, "merge_thread", new.ap_id, actor, src,
+           f"Merged into {urls.thread(target.id)}" + (f": {reason}" if reason else ""))
+    if dest.id != src.id:
+        modlog(db, "merge_thread", new.ap_id, actor, dest,
+               f"Merged from {src.name}" + (f": {reason}" if reason else ""))
+    db.commit()
+    _change_audience(db, actor, src, dest, [new, *(p for p in replies if not p.deleted)])
+    return new
+
+
+def thread_from_reference(db: Session, user: User, value: str) -> Thread:
+    """The thread a moderator typed: its number, or an address of it (or of a reply in it)."""
+    value = (value or "").strip()
+    base = re.escape(settings.base_url)
+    item = None
+    if m := re.match(rf"(?:#|{base}/t/|/t/)?(\d{{1,15}})(?![\w.:])", value):
+        item = db.get(Thread, int(m.group(1)))
+    elif m := re.match(rf"(?:{base})?/p/(\d{{1,15}})(?!\w)", value):
+        item = db.get(Post, int(m.group(1)))
+    elif value:
+        item = (db.scalar(select(Thread).where(or_(Thread.ap_id == value, Thread.url == value)))
+                or db.scalar(select(Post).where(or_(Post.ap_id == value, Post.url == value))))
+    thread = _thread_of(moved_to(db, item) or item) if item is not None else None
+    if thread is None or not can_read_subforum(db, user, thread.subforum):
+        raise ServiceError("No such thread here: paste its address, or the number at the end of it.", 404)
+    return thread
+
+
 BULK_ACTIONS = {"lock": "Locked", "unlock": "Unlocked", "pin": "Pinned", "unpin": "Unpinned",
-                "move": "Moved", "delete": "Deleted", "tag": "Tagged", "untag": "Removed the tag from"}
+                "move": "Moved", "merge": "Merged", "delete": "Deleted", "tag": "Tagged", "untag": "Removed the tag from"}
 MAX_BULK = 200
 
 
@@ -1376,6 +1752,13 @@ def bulk_moderate(db: Session, actor: User, sf: Subforum, thread_ids, action: st
         raise ServiceError("Choose a tag.")
     threads = db.scalars(select(Thread).where(Thread.id.in_(ids), Thread.subforum_id == sf.id)).all()
     done, errors = 0, []
+    target = None
+    if action == "merge":
+        # Into the oldest, or the one with a poll (which can't become a reply).
+        threads = sorted((t for t in threads if not t.deleted), key=lambda t: (t.poll is None, t.created_at, t.id))
+        if len(threads) < 2:
+            raise ServiceError("Select at least two threads to merge.")
+        target = threads.pop(0)
     for t in threads:
         before = (t.locked, t.pinned, t.deleted, t.subforum_id, t.held, t.tag_id)
         try:
@@ -1385,6 +1768,8 @@ def bulk_moderate(db: Session, actor: User, sf: Subforum, thread_ids, action: st
                 set_pinned(db, actor, t, action == "pin")
             elif action == "move":
                 move_thread(db, actor, t, dest, reason)
+            elif action == "merge":
+                merge_thread(db, actor, t, target, reason)
             elif action in ("tag", "untag"):
                 set_thread_tag(db, actor, t, tag if action == "tag" else None)
             else:
@@ -1444,15 +1829,15 @@ def bulk_moderate_posts(db: Session, actor: User, thread: Thread, post_ids, acti
 
 
 def ban_user(db: Session, actor: User, sf: Subforum, target: User, reason: str = "",
-             remove_content: bool = False, duration: str = "") -> None:
-    """Ban `target` from `sf`, until lifted or for one of the DURATIONS. Banning someone who is
-    already banned changes the ban's reason and length."""
-    require_moderator(db, actor, sf)
+             remove_content: bool = False, duration: str = "", until=None) -> None:
+    """Ban `target` from `sf`, until lifted, for one of the DURATIONS or `until` a time. Banning
+    someone who is already banned changes the ban's reason and length."""
+    require_moderator(db, actor, sf, remote_ok=True)
     if target.id == actor.id:
         raise ServiceError("You cannot ban yourself.")
     if is_moderator(db, target, sf):
         raise ServiceError("Remove their moderator role first.")
-    until = until_from(duration)
+    until = until or until_from(duration)
     ban = db.scalar(select(SubforumBan).where(SubforumBan.subforum_id == sf.id, SubforumBan.user_id == target.id))
     if ban is None:
         ban = SubforumBan(subforum_id=sf.id, user_id=target.id)
@@ -1475,7 +1860,7 @@ def ban_user(db: Session, actor: User, sf: Subforum, target: User, reason: str =
 
 
 def unban_user(db: Session, actor: User, sf: Subforum, target: User) -> None:
-    require_moderator(db, actor, sf)
+    require_moderator(db, actor, sf, remote_ok=True)
     ban = db.scalar(select(SubforumBan).where(SubforumBan.subforum_id == sf.id, SubforumBan.user_id == target.id))
     if ban is None:
         return
@@ -1487,9 +1872,13 @@ def unban_user(db: Session, actor: User, sf: Subforum, target: User) -> None:
 
 
 def add_moderator(db: Session, actor: User, sf: Subforum, target: User) -> None:
+    """Make someone a moderator of a local subforum. Someone on another server moderates from there:
+    their server sends us what they do (see inbox._moderate)."""
     require_moderator(db, actor, sf)
-    if not target.local:
-        raise ServiceError("Only local users can moderate local subforums (for now).")
+    if not target.local and not federates(sf):
+        raise ServiceError("Only people with an account here can moderate a subforum that isn't public.")
+    if target.is_suspended:
+        raise ServiceError(f"{target.name} is suspended here.")
     if db.scalar(select(SubforumModerator.id).where(
             SubforumModerator.subforum_id == sf.id, SubforumModerator.user_id == target.id)) is not None:
         return
@@ -1508,9 +1897,10 @@ def remove_moderator(db: Session, actor: User, sf: Subforum, target: User) -> No
     if row is None:
         return
     count = db.scalar(select(func.count()).select_from(SubforumModerator)
-                      .where(SubforumModerator.subforum_id == sf.id))
-    if count <= 1 and not actor.is_admin:
-        raise ServiceError("A subforum needs at least one moderator.")
+                      .join(User, User.id == SubforumModerator.user_id)
+                      .where(SubforumModerator.subforum_id == sf.id, User.local.is_(True)))
+    if target.local and count <= 1 and not (actor.is_admin and actor.local):
+        raise ServiceError("A subforum needs at least one moderator with an account here.")
     db.delete(row)
     modlog(db, "remove_moderator", target.ap_id, actor, sf)
     db.commit()

@@ -244,6 +244,38 @@ def test_two_instances_federate(instances):
              and not thread_link(bob.get(remote_sf).text, "Wandering thread"), what="move on B")
     assert "move me" in bob.get(thread_link(bob.get(remote_ot).text, "Wandering thread")).text
 
+    # 4f. Alice makes Bob a moderator: he moderates her subforum from B, and gets its reports there.
+    assert "Moderation tools" not in bob.get(remote_sf).text
+    r = alice.post("/f/general/mod/moderators", data={"target": f"bob@{b.domain}", "csrf": atok})
+    assert r.status_code == 303 and "Moderators updated." in alice.get("/f/general/mod").text
+    wait_for(lambda: "Moderation tools" in bob.get(remote_sf).text, what="Add(moderator) on B")
+    assert f"its own server" in bob.get(f"{remote_sf}/mod").text
+    r = alice.post("/f/general/new", data={"title": "Rowdy thread", "body": "grr", "csrf": atok})
+    a_rowdy = r.headers["location"]
+    alice.post(f"{a_rowdy}/reply", data={"body": "shouting here", "csrf": atok})
+    wait_for(lambda: thread_link(bob.get(remote_sf).text, "Rowdy thread"), what="Rowdy thread on B")
+    b_rowdy = thread_link(bob.get(remote_sf).text, "Rowdy thread")
+    wait_for(lambda: "shouting here" in bob.get(b_rowdy).text, what="rowdy reply on B")
+    carol = a.client()
+    ctok = register(carol, "carol")
+    carol.post(f"{a_rowdy}/report", data={"reason": "Too loud for me", "csrf": ctok})
+    wait_for(lambda: "Too loud for me" in bob.get("/reports").text, what="report passed on to B")
+    assert "carol" not in bob.get("/reports").text
+    bob.post(f"{b_rowdy}/lock", data={"lock": "true", "csrf": btok})
+    wait_for(lambda: "This thread is locked" in carol.get(a_rowdy).text, what="Bob's lock on A")
+    bob.post(f"{b_rowdy}/pin", data={"pin": "true", "csrf": btok})
+    wait_for(lambda: "thread-row pinned" in alice.get("/f/general").text, what="Bob's pin on A")
+    bob.post(f"{b_rowdy}/pin", data={"pin": "false", "csrf": btok})
+    wait_for(lambda: "thread-row pinned" not in alice.get("/f/general").text, what="Bob's unpin on A")
+    reply = re.search(r'id="p(\d+)">(?:(?!<article).)*?shouting here', bob.get(b_rowdy).text, re.S).group(1)
+    bob.post(f"/p/{reply}/delete", data={"csrf": btok})
+    wait_for(lambda: "shouting here" not in carol.get(a_rowdy).text, what="Bob's Delete on A")
+    bob.post(f"{remote_sf}/mod/ban", data={"target": f"carol@{a.domain}", "reason": "loud", "csrf": btok})
+    wait_for(lambda: "You are banned" in carol.get("/f/general").text, what="Bob's Block on A")
+    assert f"bob@{b.domain}" in alice.get("/modlog").text
+    alice.post("/f/general/mod/moderators", data={"target": f"bob@{b.domain}", "action": "remove", "csrf": atok})
+    wait_for(lambda: "Moderation tools" not in bob.get(remote_sf).text, what="Remove(moderator) on B")
+
     # 5. Moderation federates: lock, pin, delete, ban.
     alice.post(f"{a_thread}/lock", data={"lock": "true", "csrf": atok})
     wait_for(lambda: "This thread is locked" in bob.get(b_thread).text, what="Lock on B")

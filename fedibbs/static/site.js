@@ -933,6 +933,7 @@
     var allBox = bulk.querySelector("[data-bulk-all]");
     var go = bulk.querySelector("[data-bulk-go]");
     var actionSel = bulk.querySelector("select[name=action]");
+    var nouns = (bulk.dataset.bulkNoun || "thread threads").split(" ");
     var refresh = function () {
       var all = picks(), n = all.filter(function (c) { return c.checked; }).length;
       countEl.textContent = n ? n + " selected" : "None selected";
@@ -944,7 +945,7 @@
       bulk.querySelectorAll("[data-bulk-for]").forEach(function (el) {
         var on = el.dataset.bulkFor.split(" ").indexOf(act) >= 0;
         el.hidden = !on;
-        if (el.name === "to") el.required = on;
+        if (el.name === "to" || el.name === "title") el.required = on;
       });
     };
     document.addEventListener("change", function (e) {
@@ -974,7 +975,7 @@
     }
     bulk.addEventListener("submit", function (e) {
       var n = picks().filter(function (c) { return c.checked; }).length;
-      if (actionSel.value === "delete" && !window.confirm("Delete " + n + " thread" + (n === 1 ? "" : "s") + "?")) {
+      if (actionSel.value === "delete" && !window.confirm("Delete " + n + " " + (n === 1 ? nouns[0] : nouns[1]) + "?")) {
         e.preventDefault();
       }
     });

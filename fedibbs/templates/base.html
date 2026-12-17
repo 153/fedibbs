@@ -11,6 +11,8 @@
   {% if settings.site_accent != 'e2653f' %}<link rel="stylesheet" href="/site-accent/{{ settings.site_accent }}.css">{% endif %}
   {% if accent %}<link rel="stylesheet" id="accent-css" href="/accent/{{ accent }}.css">{% endif %}
   <script src="{{ static_url('site.js') }}" defer></script>
+  {% set own_css = css_url(css_from, user) if css_from else None %}
+  {% if own_css %}<link rel="stylesheet" href="{{ own_css }}">{% endif %}
   {% block head %}{% endblock %}
 </head>
 <body{% if user %} data-signed-in="1"{% endif %}>
@@ -74,7 +76,7 @@
     </nav>
   </div>
 </header>
-<main class="wrap">
+<main class="wrap{% if own_css %} themed{% endif %}">
   {% if user and user.is_silenced %}
     <div class="flash error">Your account is silenced{% if user.silenced_until %} until {{ user.silenced_until.strftime('%Y-%m-%d %H:%M') }} UTC{% endif %}:
       you can read, but not post or send messages.</div>
@@ -82,7 +84,9 @@
   {% for kind, msg in flashes %}
     <div class="flash {{ kind }}" role="status">{{ msg }}</div>
   {% endfor %}
+  {% if own_css %}<div class="sf-style">{% endif %}
   {% block content %}{% endblock %}
+  {% if own_css %}</div>{% endif %}
 </main>
 <footer class="wrap site-footer">
   <div class="footer-style">

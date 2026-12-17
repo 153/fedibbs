@@ -69,6 +69,10 @@
   </div>
 {%- endmacro %}
 
+{% macro sf_logo(sf, cls="") -%}
+  {%- if sf.logo_url %}<img class="sf-logo {{ cls }}" src="{{ sf.logo_url }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif -%}
+{%- endmacro %}
+
 {% macro sf_link(sf) -%}
   <a class="sf" href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a>{% if not sf.local %}<span class="domain">@{{ sf.domain }}</span>{% endif %}
 {%- endmacro %}

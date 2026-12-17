@@ -27,6 +27,7 @@ from ..models import (
     UserGroupMember,
     SubforumGroupRule,
     SubforumTag,
+    SubforumLogo,
     Avatar,
     Delivery,
     InstanceBlock,
@@ -516,7 +517,7 @@ def subforum_page(request: Request, handle: str, page: int = 1, tag: str = "", d
                                                        Thread.subforum_id.in_([c.id for c in children]))
         .group_by(Thread.subforum_id)).all()) if children else {}
     grandchildren = services.child_subforums(db, [c.id for c in children], user)
-    return render(request, "subforum.html", user, sf=sf, threads=threads, page=page, pages=pages, sub=sub,
+    return render(request, "subforum.html", user, sf=sf, css_from=sf, threads=threads, page=page, pages=pages, sub=sub,
                   children=children, child_counts=child_counts, grandchildren=grandchildren,
                   bulk=is_mod and sf.local and not sf.deleted, bulk_open=request.query_params.get("select") == "1",
                   tags=tags, active_tag=active_tag,
@@ -643,12 +644,40 @@ def refresh_status(handle: str, db: Session = Depends(get_db)):
     return JSONResponse({"running": running}, headers={"Cache-Control": "no-store"})
 
 
+def _crosspost_source(db: Session, user: User, thread_id: int) -> Thread | None:
+    if not thread_id:
+        return None
+    thread = get_thread_or_404(db, thread_id, user)
+    services.check_can_crosspost(db, user, thread)
+    return thread
+
+
+@router.get("/t/{thread_id}/crosspost")
+def crosspost_form(request: Request, thread_id: int, to: int = 0, db: Session = Depends(get_db),
+                   user: User = Depends(require_user)):
+    """Choose where to crosspost a thread; then the usual form for a new thread there, filled in."""
+    thread = _crosspost_source(db, user, thread_id)
+    if thread is None:
+        raise HTTPException(404, "No such thread.")
+    targets = services.crosspost_targets(db, user, thread)
+    chosen = next((sf for sf in targets if sf.id == to), None)
+    if chosen is not None:
+        return redirect(f"{sf_path(chosen)}/new?crosspost={thread.id}")
+    return render(request, "crosspost.html", user, thread=thread, sf=thread.subforum, targets=targets,
+                  already=services.crossposts(db, user, thread))
+
+
 @router.get("/f/{handle}/new")
-def new_thread_form(request: Request, handle: str, draft: bool = False, db: Session = Depends(get_db),
-                    user: User = Depends(require_user)):
+def new_thread_form(request: Request, handle: str, draft: bool = False, crosspost: int = 0,
+                    db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """`crosspost`: a thread to start from, whose page then links to the new one."""
     sf = get_subforum_or_404(db, handle, user)
     ctx = _draft_context(db, user, services.draft_key("thread", sf.id), draft, f"{sf_path(sf)}/new")
     fmt = user.post_format or "markdown"
+    source = _crosspost_source(db, user, crosspost)
+    if source is not None:
+        ctx.update(crosspost=source, title=source.title, body=services.crosspost_text(user, source, fmt),
+                   nsfw=source.is_nsfw)
     if ctx["draft_loaded"]:
         d = ctx["draft"]
         ctx.update(title=d.title or "", body=d.body, fmt=d.format or fmt)
@@ -663,8 +692,10 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
                action: str = Form("post"), attachment: list[UploadFile] = File([]),
                poll_options: str = Form(""), poll_multiple: bool = Form(False), poll_duration: str = Form(""),
                nsfw: bool = Form(False), tag_id: str = Form(""), tag_name: str | None = Form(None),
+               crosspost: int = Form(0),
                db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle, user)
+    source = _crosspost_source(db, user, crosspost)
     key = services.draft_key("thread", sf.id)
     tag = None
     poll = services.PollSpec(poll_options, poll_multiple, poll_duration)
@@ -674,16 +705,17 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
             services.save_draft(db, user, key, body, fmt, title=title)
             flash(request, "Draft saved." + (" Attachments aren't saved with drafts; attach the files again "
                                              "when you post." if _chose_file(attachment) else ""))
-            return redirect(f"{sf_path(sf)}/new?draft=1")
+            return redirect(f"{sf_path(sf)}/new?draft=1" + (f"&crosspost={source.id}" if source else ""))
         tag = _form_tag(db, user, sf, tag_id, tag_name)
         thread = services.create_thread(db, user, sf, title, body, fmt, _read_attachments(attachment),
-                                        poll=None if poll.empty else poll, nsfw=nsfw, tag=tag)
+                                        poll=None if poll.empty else poll, nsfw=nsfw, tag=tag,
+                                        crosspost_of=source)
     except ServiceError as e:
         db.rollback()                        # a tag typed for it isn't kept
         tag = None if tag is None or tag_name is not None else db.get(SubforumTag, int(tag_id))
         flash(request, e.message, "error")
         ctx = _draft_context(db, user, key, False, f"{sf_path(sf)}/new")
-        return render(request, "thread_new.html", user, sf=sf, title=title, body=body, fmt=fmt,
+        return render(request, "thread_new.html", user, sf=sf, title=title, body=body, fmt=fmt, crosspost=source,
                       subscribe=subscribe, nsfw=nsfw, status_code=e.status, durations=services.POLL_DURATIONS,
                       tags=services.tag_choices(db, user, sf) if sf.local else [], tag_id=tag.id if tag else None,
                       tag_name=tag_name, is_mod=services.is_moderator(db, user, sf),
@@ -701,8 +733,13 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
 
 @router.get("/f/{handle}/mod")
 def mod_panel(request: Request, handle: str, db: Session = Depends(get_db), user: User = Depends(require_user)):
-    sf = get_subforum_or_404(db, handle, user)
-    if not services.is_moderator(db, user, sf) or not sf.local:
+    return _mod_panel(request, db, user, get_subforum_or_404(db, handle, user))
+
+
+def _mod_panel(request: Request, db: Session, user: User, sf: Subforum, css: str | None = None,
+               status_code: int = 200):
+    """`css`: what was typed, when it couldn't be saved."""
+    if not services.is_moderator(db, user, sf):
         raise HTTPException(403, "Moderators only.")
     mods = db.scalars(select(SubforumModerator).where(SubforumModerator.subforum_id == sf.id)).all()
     bans = db.scalars(select(SubforumBan).where(SubforumBan.subforum_id == sf.id)
@@ -718,8 +755,57 @@ def mod_panel(request: Request, handle: str, db: Session = Depends(get_db), user
                   rule_ids={k: {g.id for g in services.rule_groups(db, sf, k)} for k in ("post", "reply", "read")},
                   tag_colours=services.TAG_COLOURS,
                   may_take_out=services.live_parent(sf) is None or services.is_moderator(db, user, sf.parent),
-                  slow_choices=services.SLOW_MODE_CHOICES,
-                  durations=services.DURATIONS)
+                  slow_choices=services.SLOW_MODE_CHOICES, css=sf.custom_css or "" if css is None else css,
+                  durations=services.DURATIONS, status_code=status_code)
+
+
+@router.post("/f/{handle}/mod/logo", dependencies=[Depends(verify_csrf)])
+def mod_logo(request: Request, handle: str, logo: UploadFile | None = File(None), action: str = Form("upload"),
+             db: Session = Depends(get_db), user: User = Depends(require_user)):
+    from ..avatars import process_avatar
+    sf = get_subforum_or_404(db, handle, user)
+    if action == "remove":
+        if _try(request, services.set_subforum_logo, db, user, sf, None):
+            flash(request, "Logo removed.")
+    else:
+        services.require_moderator(db, user, sf)
+        raw = logo.file.read(settings.upload_max_bytes + 1) if logo is not None else b""
+        if _try(request, lambda: services.set_subforum_logo(db, user, sf, process_avatar(raw))):
+            flash(request, "Logo saved.")
+    return redirect(f"{sf_path(sf)}/mod#look")
+
+
+@router.post("/f/{handle}/mod/css", dependencies=[Depends(verify_csrf)])
+def mod_css(request: Request, handle: str, css: str = Form(""), db: Session = Depends(get_db),
+            user: User = Depends(require_user)):
+    sf = get_subforum_or_404(db, handle, user)
+    try:
+        services.set_subforum_css(db, user, sf, css)
+    except ServiceError as e:
+        if not services.is_moderator(db, user, sf):
+            raise
+        flash(request, e.message, "error")
+        return _mod_panel(request, db, user, sf, css=css, status_code=e.status)
+    flash(request, "CSS saved." if css.strip() else "This subforum has no CSS of its own now.")
+    return redirect(f"{sf_path(sf)}/mod#look")
+
+
+@router.get("/f/{handle}/style.css", include_in_schema=False)
+def subforum_stylesheet(handle: str, db: Session = Depends(get_db), user: User | None = Depends(current_user)):
+    css = services.subforum_stylesheet(get_subforum_or_404(db, handle, user), None)
+    if css is None:
+        raise HTTPException(404, "This subforum has no CSS of its own.")
+    return Response(css, media_type="text/css", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/subforum-logos/{logo_id}.png", include_in_schema=False)
+def subforum_logo(logo_id: int, db: Session = Depends(get_db), user: User | None = Depends(current_user)):
+    logo = db.get(SubforumLogo, logo_id)
+    if logo is None or not services.can_read_subforum(db, user, logo.subforum):
+        raise HTTPException(404, "No such logo.")
+    # A new id per upload, so it can be cached for good.
+    return Response(logo.data, media_type="image/png",
+                    headers=_FOREVER if logo.subforum.visibility == "public" else {"Cache-Control": "private, max-age=86400"})
 
 
 def _resolve_target_user(db: Session, handle: str) -> User:
@@ -731,6 +817,10 @@ def _resolve_target_user(db: Session, handle: str) -> User:
         if u is None:
             raise ServiceError(f"No local user named {handle}.")
         return u
+    name, domain = handle.split("@", 1)
+    known = db.scalar(select(User).where(func.lower(User.username) == name.lower(), User.domain == domain.lower()))
+    if known is not None:      # so someone can be removed or banned when their server is down
+        return known
     try:
         actor = resolve_handle_or_url(db, handle)
     except FetchError as e:
@@ -798,10 +888,16 @@ def bulk_moderate(request: Request, handle: str, action: str = Form(""), thread_
 @router.post("/t/{thread_id}/bulk", dependencies=[Depends(verify_csrf)])
 def bulk_moderate_posts(request: Request, thread_id: int, action: str = Form(""), post_id: list[int] = Form([]),
                         reason: str = Form(""), duration: str = Form(""), page: int = Form(1),
+                        title: str = Form(""), to: str = Form(""), and_after: bool = Form(False),
                         db: Session = Depends(get_db), user: User = Depends(require_user)):
     """One moderation action on the replies ticked in a thread."""
     thread = get_thread_or_404(db, thread_id, user)
     try:
+        if action == "split":
+            dest = db.get(Subforum, int(to)) if to.isdigit() else None
+            new = services.split_thread(db, user, thread, post_id, title, dest, and_after, reason)
+            flash(request, f"Split {new.reply_count + 1} repl{'ies' if new.reply_count else 'y'} off into this thread.")
+            return redirect(f"/t/{new.id}")
         done, errors = services.bulk_moderate_posts(db, user, thread, post_id, action, reason, duration)
     except ServiceError as e:
         flash(request, e.message, "error")
@@ -941,12 +1037,23 @@ def post_on_remote(post_id: int, db: Session = Depends(get_db), user: User | Non
     return RedirectResponse(remote_copy_url(db, post, post.thread.subforum), status_code=303)
 
 
+def _item_json(item: Thread | Post) -> Response:
+    return ap_views.thread_json(item) if isinstance(item, Thread) else ap_views.post_json(item)
+
+
+def _item_path(item: Thread | Post) -> str:
+    return f"/t/{item.id}" if isinstance(item, Thread) else f"/p/{item.id}"
+
+
 @router.get("/t/{thread_id}")
 def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = "", draft: bool = False,
                 poll: str = "", db: Session = Depends(get_db), user: User | None = Depends(current_user)):
     thread = get_thread_or_404(db, thread_id, user)
+    moved = services.moved_to(db, thread) if thread.deleted else None
     if wants_activitypub(request.headers.get("accept")):
-        return ap_views.thread_json(thread)
+        return _item_json(moved or thread)
+    if moved is not None:   # merged into another thread
+        return redirect(_item_path(moved))
     sf = thread.subforum
     if sf.deleted and not _is_admin(user):
         raise HTTPException(410, "This subforum was deleted.")
@@ -958,7 +1065,7 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
     if thread.deleted and not is_mod and not own_held:
         raise HTTPException(410, "This thread was deleted.")
     base = select(Post).where(Post.thread_id == thread.id)
-    if not is_mod:   # replies waiting for approval are only shown to their authors and moderators
+    if not (is_mod and sf.local):   # replies waiting for approval are only shown to their authors and moderators
         base = base.where(Post.held.is_(False) | (Post.author_id == (user.id if user else -1)))
     total = db.scalar(select(func.count()).select_from(base.subquery()))
     pages = _pages(total + 1, settings.posts_per_page)
@@ -1014,7 +1121,7 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
     tag_choices = services.tag_choices(db, user, sf, thread.tag_id) if can_tag else []
     return render(request, "thread.html", user, bulk=is_mod and sf.local and not thread.deleted and bool(posts),
                   bulk_open=request.query_params.get("select") == "1", durations=services.DURATIONS,
-                  thread=thread, sf=sf, posts=posts, page=page, pages=pages,
+                  thread=thread, sf=sf, css_from=sf, posts=posts, page=page, pages=pages,
                   is_mod=is_mod, tag_choices=tag_choices, can_tag=can_tag, nsfw_choice=services.nsfw_choice(user, thread), can_reply=can_reply, reply_block=reply_block, fmt=fmt, quote_text=quote_text,
                   subscribed=services.is_subscribed(db, user, thread), likers=likers, liked=liked,
                   likes_received=services.likes_received(db, authors),
@@ -1022,7 +1129,9 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
                   new_keys=new_keys, history_links=history_links,
                   bookmarked=services.bookmarked_keys(db, user, thread), ignored=services.ignored_ids(db, user),
                   move_targets=services.move_targets(db, user, sf) if is_mod and not thread.deleted else [],
-                  poll=poll_ctx, **ctx)
+                  poll=poll_ctx, split_off=services.split_markers(db, user, posts),
+                  merged_titles=services.merged_titles(db, posts), crossposts=services.crossposts(db, user, thread),
+                  can_crosspost=user is not None and not thread.deleted and services.federates(sf), **ctx)
 
 
 def _poll_context(db: Session, user: User | None, thread: Thread, view: str) -> dict:
@@ -1286,6 +1395,20 @@ def move_thread(request: Request, thread_id: int, to: int = Form(...), reason: s
     return redirect(f"/t/{thread.id}")
 
 
+@router.post("/t/{thread_id}/merge", dependencies=[Depends(verify_csrf)])
+def merge_thread(request: Request, thread_id: int, into: str = Form(""), reason: str = Form(""),
+                 db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """Merge this thread into another, given by its address or number."""
+    thread = get_thread_or_404(db, thread_id, user)
+    try:
+        post = services.merge_thread(db, user, thread, services.thread_from_reference(db, user, into), reason)
+    except ServiceError as e:
+        flash(request, e.message, "error")
+        return redirect(f"/t/{thread.id}")
+    flash(request, f"Merged “{thread.title}” into this thread.")
+    return redirect(f"/p/{post.id}")
+
+
 @router.post("/t/{thread_id}/tag", dependencies=[Depends(verify_csrf)])
 def tag_thread(request: Request, thread_id: int, tag_id: str = Form(""), tag_name: str | None = Form(None),
                db: Session = Depends(get_db), user: User = Depends(require_user)):
@@ -1350,8 +1473,11 @@ def first_unread(thread_id: int, db: Session = Depends(get_db), user: User | Non
 def post_page(request: Request, post_id: int, db: Session = Depends(get_db),
               user: User | None = Depends(current_user)):
     post = get_post_or_404(db, post_id, user)
+    moved = services.moved_to(db, post) if post.deleted else None
     if wants_activitypub(request.headers.get("accept")):
-        return ap_views.post_json(post)
+        return _item_json(moved or post)
+    if moved is not None:   # split off into another thread
+        return redirect(_item_path(moved))
     index = db.scalar(select(func.count()).select_from(Post).where(
         Post.thread_id == post.thread_id,
         or_(Post.created_at < post.created_at, (Post.created_at == post.created_at) & (Post.id < post.id))))
@@ -1505,11 +1631,12 @@ def change_password(request: Request, current: str = Form(""), new: str = Form("
 @router.post("/settings/display", dependencies=[Depends(verify_csrf)])
 def save_display_settings(request: Request, time_format: str = Form("relative"), wants_nsfw: bool = Form(False, alias="show_nsfw"),
                           theme: str = Form(""), accent: str = Form(""), accent_custom: str = Form(""),
-                          scroll_threads: bool = Form(False),
+                          scroll_threads: bool = Form(False), plain_subforums: bool = Form(False),
                           db: Session = Depends(get_db), user: User = Depends(require_user)):
     user.time_format = "absolute" if time_format == "absolute" else None
     user.show_nsfw = wants_nsfw
     user.scroll_threads = scroll_threads
+    user.plain_subforums = plain_subforums
     user.theme = themes.valid(theme)   # "" (or anything else): the site's default
     user.accent = themes.valid_accent(accent_custom if accent == "custom" else accent)   # "": the theme's own
     db.commit()
@@ -2143,8 +2270,7 @@ def reports_page(request: Request, status: str = "open", f: str = "", page: int 
     pages = _pages(total, REPORTS_PER_PAGE)
     page = min(max(1, page), pages)
     reports, _ = services.list_reports(db, user, status, sf, (page - 1) * REPORTS_PER_PAGE, REPORTS_PER_PAGE)
-    can_delete = {r.id for r in reports if r.item is not None and r.subforum is not None
-                  and ((r.subforum.local and not r.item.deleted) or r.item.held)}
+    can_delete = {r.id for r in reports if services.can_delete_reported(db, user, r)}
     return render(request, "reports.html", user, reports=reports, status=status, sf=sf, page=page, pages=pages,
                   total=total, can_delete=can_delete,
                   note_counts=services.note_counts(db, user, [r.target_user_id for r in reports]))

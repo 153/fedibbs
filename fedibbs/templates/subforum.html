@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import bulk_icon, visibility_tag, tag_chip, sf_crumbs, thread_row, author_link, pager, delete_subforum_form %}
+{% from "macros.html" import sf_logo, bulk_icon, visibility_tag, tag_chip, sf_crumbs, thread_row, author_link, pager, delete_subforum_form %}
 {% block title %}{{ sf.title or sf.name }} · {{ settings.instance_name }}{% endblock %}
 {% block head %}{% if open_to_guests(sf) %}<link rel="alternate" type="application/atom+xml" title="{{ sf.title or sf.name }}: new threads" href="{{ sf_path(sf) }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
@@ -24,7 +24,7 @@
 <div class="cols">
   <section class="primary{% if bulk and not bulk_open %} bulk-closed{% endif %}" data-bulk-scope>
     <div class="heading-row">
-      <h1>{{ sf.title or sf.name }} {{ visibility_tag(sf) }}</h1>
+      <h1>{{ sf_logo(sf, "large") }}{{ sf.title or sf.name }} {{ visibility_tag(sf) }}</h1>
       <span>
       {% if bulk and threads %}
       {{ bulk_icon(sf_path(sf), bulk_open) }}
@@ -61,7 +61,7 @@
       {% for c in children %}
         <tr>
           <td>
-            <a class="sf-title{% if c.id in unread_children %} unread{% endif %}" href="{{ sf_path(c) }}">{{ c.title or c.name }}</a>
+            {{ sf_logo(c) }}<a class="sf-title{% if c.id in unread_children %} unread{% endif %}" href="{{ sf_path(c) }}">{{ c.title or c.name }}</a>
             {% if c.id in unread_children %}<span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
             {% if c.nsfw and not sf.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
             {% if c.visibility != sf.visibility %}{{ visibility_tag(c) }}{% endif %}
@@ -94,6 +94,7 @@
           <option value="lock">Lock</option><option value="unlock">Unlock</option>
           <option value="pin">Pin</option><option value="unpin">Unpin</option>
           {% if move_targets %}<option value="move">Move to…</option>{% endif %}
+          <option value="merge">Merge into the oldest</option>
           {% if tags %}<option value="tag">Tag as…</option><option value="untag">Remove tag</option>{% endif %}
           <option value="delete">Delete</option>
         </select>
@@ -108,7 +109,7 @@
           {% for t in move_targets %}<option value="{{ t.id }}">{{ t.title or t.name }}</option>{% endfor %}
         </select>
         {% endif %}
-        <input name="reason" maxlength="500" placeholder="Reason (optional, for the log)" aria-label="Reason" data-bulk-for="move delete">
+        <input name="reason" maxlength="500" placeholder="Reason (optional, for the log)" aria-label="Reason" data-bulk-for="move merge delete">
         <button class="btn small" data-bulk-go>Apply</button>
       </form>
       {% endif %}
@@ -161,8 +162,8 @@
       {% if sf.description %}<div class="desc">{{ sf.description|safe }}</div>{% endif %}
       {% if sf.posting_restricted_to_mods %}<p class="meta">Only moderators can start threads.</p>{% endif %}
       {% if sf.local and sf.slow_mode_seconds %}<p class="notice slow-mode">Slow mode: one post every {{ duration_text(sf.slow_mode_seconds) }} per person.</p>{% endif %}
-      {% if is_mod and sf.local %}<p><a href="{{ sf_path(sf) }}/mod">Moderation tools</a>
-        {%- if not sf.deleted %} · <a href="/new-subforum?parent={{ sf.id }}">New subforum here</a>{% endif %}</p>{% endif %}
+      {% if is_mod %}<p><a href="{{ sf_path(sf) }}/mod">Moderation tools</a>
+        {%- if sf.local and not sf.deleted %} · <a href="/new-subforum?parent={{ sf.id }}">New subforum here</a>{% endif %}</p>{% endif %}
     </div>
     {% if mods %}
     <div class="box">

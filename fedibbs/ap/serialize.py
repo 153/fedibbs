@@ -56,6 +56,8 @@ def user_actor(user: User) -> dict:
 
 def subforum_actor(sf: Subforum) -> dict:
     ap_id = sf.ap_id
+    logo = {"icon": {"type": "Image", "mediaType": "image/png", "url": settings.base_url + sf.logo_url}} \
+        if sf.logo_url else {}
     return with_context({
         "type": "Group",
         "id": ap_id,
@@ -74,6 +76,7 @@ def subforum_actor(sf: Subforum) -> dict:
         "postingRestrictedToMods": sf.posting_restricted_to_mods,
         "published": iso(sf.created_at),
         "sensitive": sf.nsfw,
+        **logo,
     })
 
 
@@ -188,7 +191,7 @@ def thread_object(thread: Thread) -> dict:
         "commentsEnabled": not thread.locked,
         "stickied": thread.pinned,
     }
-    if thread.local:
+    if thread.ap_id == urls.thread(thread.id):   # not if it was split off: then it has a reply's address
         obj["replies"] = f"{thread.ap_id}/replies"
     if thread.poll is not None:
         _add_poll(obj, thread)

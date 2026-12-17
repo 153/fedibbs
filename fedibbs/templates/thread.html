@@ -36,6 +36,7 @@
 {% endif %}
 {% if user %}
 <a href="/t/{{ thread.id }}/unread">First unread post</a>
+{% if can_crosspost %}<a href="/t/{{ thread.id }}/crosspost" title="Post it in another subforum too">Crosspost</a>{% endif %}
 <form class="inline thread-sub" method="post" action="/t/{{ thread.id }}/subscribe">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="on" value="{{ 'false' if subscribed else 'true' }}">
@@ -45,7 +46,11 @@
 {% endif %}
 </div>
 
-{% if is_mod and sf.local %}
+{% if crossposts %}
+<p class="crossposts meta">Also posted in
+  {% for t in crossposts %}<a href="/t/{{ t.id }}">{{ t.subforum.title or t.subforum.name }}</a> ({{ t.reply_count }} {{ 'reply' if t.reply_count == 1 else 'replies' }}){{ ', ' if not loop.last }}{% endfor %}</p>
+{% endif %}
+{% if is_mod %}
 <div class="modbar">
   <span>Moderation:</span>
   <form class="inline" method="post" action="/t/{{ thread.id }}/lock">
@@ -71,6 +76,20 @@
     </form>
   </details>
   {% endif %}
+  {% if sf.local and not thread.deleted %}
+  <details class="inline-menu">
+    <summary class="link">Merge</summary>
+    <form method="post" action="/t/{{ thread.id }}/merge">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Merge this thread into
+        <input name="into" required placeholder="The other thread's address" autocomplete="off"></label>
+      <p class="hint">This opening post and its replies become replies there, in date order, and this address leads
+        there. Other servers keep showing two threads.</p>
+      <input name="reason" maxlength="500" placeholder="Reason (optional)" aria-label="Reason">
+      <button class="btn small">Merge thread</button>
+    </form>
+  </details>
+  {% endif %}
   {% if not thread.deleted %}
   <form class="inline" method="post" action="/t/{{ thread.id }}/delete">
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -88,7 +107,7 @@
 
 <div data-bulk-scope{% if bulk and not bulk_open %} class="bulk-closed"{% endif %}>
 {% if bulk %}
-<form id="bulk" class="bulk-bar" method="post" action="/t/{{ thread.id }}/bulk" data-bulk>
+<form id="bulk" class="bulk-bar" method="post" action="/t/{{ thread.id }}/bulk" data-bulk data-bulk-noun="reply replies">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="page" value="{{ page }}">
   <label class="check inline-check"><input type="checkbox" data-bulk-all> All replies on this page</label>
@@ -97,10 +116,17 @@
     <option value="">With the selected replies…</option>
     <option value="delete">Delete them</option>
     <option value="approve">Approve the ones waiting</option>
+    <option value="split">Split them into a new thread</option>
     <option value="ban">Ban their authors from this subforum</option>
   </select>
+  <input name="title" maxlength="300" placeholder="The new thread's title" aria-label="The new thread's title" data-bulk-for="split">
+  {% if move_targets %}<select name="to" aria-label="Subforum for the new thread" data-bulk-for="split">
+    <option value="{{ sf.id }}">in {{ sf.title or sf.name }}</option>
+    {% for t in move_targets %}<option value="{{ t.id }}">in {{ t.title or t.name }}</option>{% endfor %}
+  </select>{% endif %}
+  <label class="check inline-check" data-bulk-for="split"><input type="checkbox" name="and_after" value="true"> And every reply after the first one selected</label>
   <select name="duration" aria-label="How long" data-bulk-for="ban">{% for key, (label, _) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
-  <input name="reason" maxlength="500" placeholder="Reason (optional, for the log)" aria-label="Reason" data-bulk-for="delete ban">
+  <input name="reason" maxlength="500" placeholder="Reason (optional, for the log)" aria-label="Reason" data-bulk-for="delete ban split">
   <button class="btn small" data-bulk-go>Apply</button>
 </form>
 {% endif %}
@@ -145,7 +171,7 @@
           <button class="link{% if 'op' in bookmarked %} on{% endif %}" title="{{ 'Remove from your bookmarks' if 'op' in bookmarked else 'Save to your bookmarks' }}">{{ 'Bookmarked' if 'op' in bookmarked else 'Bookmark' }}</button>
         </form>
       {% endif %}
-      {% if is_mod and sf.local and thread.author_id != user.id %}
+      {% if is_mod and thread.author_id != user.id %}
         <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="target" value="{{ thread.author.handle }}">
@@ -160,6 +186,10 @@
 {% endif %}
 
 {% for p in posts %}
+{% if p.id in split_off %}
+<p class="split-note meta" id="p{{ p.id }}">{% if split_off[p.id] %}Replies from here were split off into <a href="/t/{{ split_off[p.id].id }}">{{ split_off[p.id].title }}</a>.{% else %}Replies from here were split off into another thread.{% endif %}</p>
+{% continue %}
+{% endif %}
 {% if p.author_id in ignored %}<details class="ignored-post"><summary>A reply by {{ p.author.name }}, whom you're ignoring. Show it</summary>{% endif %}
 <article class="post{% if p.deleted %} deleted{% endif %}" id="p{{ p.id }}">
   {% if bulk and not p.deleted %}<input type="checkbox" class="bulk-pick" name="post_id" value="{{ p.id }}" form="bulk" aria-label="Select the reply by {{ p.author.name }}">{% endif %}
@@ -179,6 +209,7 @@
       {% elif not sf.local and not p.held and not p.deleted %} · <a href="/p/{{ p.id }}/remote" rel="nofollow" title="This reply on {{ sf.domain }}, the forum's server">on {{ sf.domain }}</a>{% endif %}
       {% if not p.deleted %}<button type="button" class="link copy-link" data-copy-text="{{ p.ap_id }}" title="Copy this reply's address ({{ p.ap_id }}), which works in any fediverse search" hidden>copy link</button>{% endif %}
     </div>
+    {% if p.id in merged_titles and not p.deleted %}<p class="meta merged-note">Opened the thread “{{ merged_titles[p.id] }}”, since merged into this one.</p>{% endif %}
     {% if p.held %}
       <p class="held-note">Waiting for a moderator's approval: only {{ 'you' if user and p.author_id == user.id else 'its author' }} and the moderators can see it.{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">Review it in the reports queue.</a>{% endif %}</p>
       <div class="content">{{ p.content_html|local_links(p.object_links) }}</div>
@@ -207,7 +238,7 @@
       {% if can_reply %}<a href="/t/{{ thread.id }}?page={{ page }}&amp;reply_to={{ p.id }}#reply">Reply</a>
         <a class="quote-link" data-quote="{{ p.id }}" href="/t/{{ thread.id }}?page={{ page }}&amp;quote={{ p.id }}#reply">Quote</a>{% endif %}
       {% if p.author_id == user.id and p.local %}<a href="/p/{{ p.id }}/edit">Edit</a>{% endif %}
-      {% if p.author_id == user.id or (is_mod and sf.local) %}
+      {% if p.author_id == user.id or is_mod %}
         <form class="inline" method="post" action="/p/{{ p.id }}/delete">
           <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button>
         </form>
@@ -218,7 +249,7 @@
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="on" value="{{ 'false' if bk else 'true' }}">
         <button class="link{% if bk %} on{% endif %}" title="{{ 'Remove from your bookmarks' if bk else 'Save to your bookmarks' }}">{{ 'Bookmarked' if bk else 'Bookmark' }}</button>
       </form>
-      {% if is_mod and sf.local and p.author_id != user.id %}
+      {% if is_mod and p.author_id != user.id %}
         <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="target" value="{{ p.author.handle }}">

@@ -9,6 +9,9 @@ Federation model (FEP-1b12 / Lemmy):
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -73,9 +76,28 @@ def announce(db: Session, sf: Subforum, inner: dict, extra_inboxes: list[str] = 
     worker.wake()
 
 
+_relaying: ContextVar[list | None] = ContextVar("relaying", default=None)
+
+
+@contextmanager
+def relaying(activity: dict):
+    """While someone on another server moderates a local subforum: the Group announces the activity
+    their server sent, once, rather than one we'd make up in their name (which nobody would accept)."""
+    token = _relaying.set([activity])
+    try:
+        yield
+    finally:
+        _relaying.reset(token)
+
+
 def publish(db: Session, sf: Subforum, activity: dict, actor: User, extra_inboxes: list[str] = ()) -> None:
     """Send an activity performed by a local user in subforum `sf`."""
     if _kept_here(sf):
+        return
+    received = _relaying.get()
+    if received is not None:
+        if received:
+            announce(db, sf, received.pop(), extra_inboxes)
         return
     if sf.local:
         announce(db, sf, activity, extra_inboxes)
@@ -177,9 +199,15 @@ def announce_object(db: Session, item: Thread | Post) -> None:
 
 
 def deleted(db: Session, sf: Subforum, object_ap_id: str, actor: User, reason: str | None = None) -> None:
-    extra = {"summary": reason} if reason else {}
+    extra = {"summary": reason} if reason is not None else {}
     act = _activity("Delete", actor.ap_id, object_ap_id, sf, **extra)
     publish(db, sf, act, actor)
+
+
+def restored(db: Session, sf: Subforum, object_ap_id: str, actor: User) -> None:
+    """A moderator taking back a moderator's deletion."""
+    inner = {k: v for k, v in _activity("Delete", actor.ap_id, object_ap_id, sf, summary="").items() if k != "@context"}
+    publish(db, sf, _activity("Undo", actor.ap_id, inner, sf), actor)
 
 
 def liked(db: Session, user: User, item: Thread | Post, like_id: str, on: bool) -> None:
@@ -317,7 +345,7 @@ def banned(db: Session, sf: Subforum, target: User, actor: User, ban: bool, reas
 
 def moderator_changed(db: Session, sf: Subforum, target: User, actor: User, added: bool) -> None:
     act = _activity("Add" if added else "Remove", actor.ap_id, target.ap_id, sf, target=f"{sf.ap_id}/moderators")
-    publish(db, sf, act, actor)
+    publish(db, sf, act, actor, [target.delivery_inbox] if not target.local and target.delivery_inbox else [])
 
 
 # ---- reports -----------------------------------------------------------------------
@@ -338,6 +366,26 @@ def flagged(db: Session, reporter: User, item: Thread | Post, flag_id: str, reas
         "audience": sf.ap_id,
     }
     enqueue(db, act, reporter, [sf.inbox or sf.delivery_inbox or ""])
+    worker.wake()
+
+
+def report_to_moderators(db: Session, item: Thread | Post, reason: str, from_host: str | None = None) -> None:
+    """A report about a post in a local subforum, for its moderators on other servers. It comes from
+    this server rather than from whoever reported it. `from_host`: the server the report came from,
+    which already has it."""
+    from ..models import SubforumModerator
+    from .fetch import host_of
+    sf = item.subforum if isinstance(item, Thread) else item.thread.subforum
+    if not sf.local or _kept_here(sf):
+        return
+    mods = db.scalars(select(User).join(SubforumModerator, SubforumModerator.user_id == User.id)
+                      .where(SubforumModerator.subforum_id == sf.id, User.local.is_(False))).all()
+    inboxes = [u.delivery_inbox for u in mods if u.delivery_inbox and host_of(u.ap_id) != from_host]
+    if not inboxes:
+        return
+    enqueue(db, {"@context": CONTEXT, "type": "Flag", "id": urls.activity("flag"), "actor": urls.instance_actor(),
+                 "to": [sf.ap_id], "object": item.ap_id, "summary": reason, "content": reason, "audience": sf.ap_id},
+            None, inboxes)
     worker.wake()
 
 

@@ -434,7 +434,7 @@ ol.search-hits { list-style: none; padding: 0; margin: 0; background: var(--pane
 details.inline-menu { display: inline-block; position: relative; }
 details.inline-menu > summary { list-style: none; cursor: pointer; display: inline; }
 details.inline-menu > summary::-webkit-details-marker { display: none; }
-details.inline-menu[open] > form { position: absolute; z-index: 5; right: 0; top: 1.6em; min-width: 240px;
+details.inline-menu[open] > form { position: absolute; z-index: 20; right: 0; top: 1.6em; min-width: 240px;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px;
   display: flex; flex-direction: column; gap: 6px; box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
 summary.link { color: var(--accent); }
@@ -726,3 +726,19 @@ fieldset.visibility.bare { border: 0; padding: 0; margin: 0 0 10px; }
 .post { position: relative; }
 .post > .bulk-pick { position: absolute; top: 10px; right: 10px; width: auto; margin: 0; }
 .post.picked { outline: 2px solid var(--accent); }
+
+/* ---- subforum logos, and moderators' own CSS (see subforum_css.py) ---- */
+.sf-logo { width: 22px; height: 22px; border-radius: 5px; object-fit: cover; vertical-align: -5px; margin-right: 7px; }
+.sf-logo.large { width: 40px; height: 40px; border-radius: 8px; vertical-align: -9px; margin-right: 10px; }
+.sf-logo.huge { width: 96px; height: 96px; border-radius: 12px; margin: 0; flex: none; }
+textarea.code { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: .88rem; tab-size: 2; }
+/* Subforum CSS only reaches inside .sf-style; main keeps anything it positions from covering the
+   rest of the page. The variables it sets apply from here down, so what's inherited is set again. */
+main.themed { contain: paint; }
+.sf-style { background: var(--bg); color: var(--text); font-family: var(--font); }
+
+/* ---- merged and split threads ---- */
+.split-note { border-left: 3px solid var(--line); padding: 4px 12px; margin: 0 0 14px; }
+.merged-note { margin: 0 0 8px; }
+.inline-menu form .hint { margin: 0; font-size: .85rem; white-space: normal; }
+.crossposts { margin: 0 0 12px; }

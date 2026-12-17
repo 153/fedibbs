@@ -67,6 +67,11 @@
     <label class="check"><input type="checkbox" name="show_nsfw" value="true"{% if user.show_nsfw %} checked{% endif %}>
       I'm 18 or older and want to see NSFW content</label>
     <p class="hint">Off: subforums marked NSFW are left out of the discover page, recent activity and search, and open behind a notice.</p>
+    {% if settings.subforum_css %}
+    <label class="check"><input type="checkbox" name="plain_subforums" value="true"{% if user.plain_subforums %} checked{% endif %}>
+      Show every subforum in my theme</label>
+    <p class="hint">Off: subforums whose moderators gave them a look of their own are shown that way.</p>
+    {% endif %}
     <label class="check"><input type="checkbox" name="scroll_threads" value="true"{% if user.scroll_threads %} checked{% endif %}>
       In threads, load the next page of replies as I scroll</label>
     <p class="hint">Off: threads are read a page at a time. Lists of threads load more as you scroll either way.</p>
