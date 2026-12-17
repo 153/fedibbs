@@ -200,6 +200,8 @@ def _try(request: Request, fn, *args, **kwargs) -> bool:
 
 @router.get("/")
 def index(request: Request, db: Session = Depends(get_db), user: User | None = Depends(current_user)):
+    if wants_activitypub(request.headers.get("accept")):
+        return ap_views.get_site_actor()
     counts = dict(db.execute(
         select(Thread.subforum_id, func.count()).where(Thread.deleted.is_(False)).group_by(Thread.subforum_id)
     ).all())

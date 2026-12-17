@@ -1,4 +1,5 @@
-"""HTTP Signatures (draft-cavage-http-signatures-12), as used across the fediverse."""
+"""HTTP Signatures (draft-cavage-http-signatures-12), as used across the fediverse, and checking
+their successor, HTTP Message Signatures (RFC 9421), which Mastodon has begun to send."""
 
 from __future__ import annotations
 
@@ -13,6 +14,8 @@ from urllib.parse import urlsplit
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
+
+from ..config import settings
 
 MAX_CLOCK_SKEW_SECONDS = 12 * 3600
 
@@ -98,6 +101,8 @@ def verify_request(
     sig_header = headers.get("signature")
     if not sig_header:
         raise SignatureError("missing Signature header")
+    if headers.get("signature-input"):
+        return _verify_message_signature(method, path_and_query, headers, body, get_public_key)
     params = parse_signature_header(sig_header)
     key_id = params["keyId"]
     signed_headers = params.get("headers", "date").lower().split()
@@ -147,6 +152,74 @@ def verify_request(
     except ValueError:
         raise SignatureError("signature is not base64")
 
+    return _check(key_id, signature, signing_string, get_public_key)
+
+
+# ---- RFC 9421 ------------------------------------------------------------------
+
+_ITEM = r'"[^"]*"'
+_SIG_PARAM = r';\s*[a-z*][a-z0-9_.*-]*(?:=(?:"[^"]*"|[^;,\s"]+))?'
+_INPUT_RE = re.compile(rf'(?:^|,)\s*([a-z*][a-z0-9_.*-]*)=(\(\s*((?:{_ITEM}\s*)*)\)((?:{_SIG_PARAM})*))')
+_SIG_PARAM_RE = re.compile(r';\s*([a-z*][a-z0-9_.*-]*)=(?:"([^"]*)"|([^;,\s"]+))')
+_SIG_RE = re.compile(r'(?:^|,)\s*([a-z*][a-z0-9_.*-]*)=:([A-Za-z0-9+/=]*):')
+
+
+def _verify_message_signature(method: str, path_and_query: str, headers: Mapping[str, str], body: bytes | None,
+                              get_public_key: Callable[[str, bool], str | None]) -> str:
+    """The one signature on a request, made with an RSA key (what actors here are known to have)."""
+    signatures = dict(_SIG_RE.findall(headers["signature"]))
+    found = [m for m in _INPUT_RE.finditer(headers["signature-input"]) if m[1] in signatures]
+    if not found:
+        raise SignatureError("malformed Signature-Input header")
+    label, signature_params, items, raw_params = found[0].groups()
+    components = re.findall(r'"([^"]*)"', items)
+    params = {k: quoted or bare for k, quoted, bare in _SIG_PARAM_RE.findall(raw_params)}
+    key_id = params.get("keyid")
+    if not key_id:
+        raise SignatureError("signature has no keyid")
+    if params.get("alg", "rsa-v1_5-sha256") != "rsa-v1_5-sha256":
+        raise SignatureError(f"unsupported signature algorithm: {params['alg']}")
+
+    now = datetime.now(timezone.utc).timestamp()
+    try:
+        created, expires = int(params["created"]), int(params.get("expires", "0"))
+    except (KeyError, ValueError):
+        raise SignatureError("signature has no valid creation time")
+    if abs(now - created) > MAX_CLOCK_SKEW_SECONDS or (expires and expires < now):
+        raise SignatureError("signature expired")
+
+    if "@method" not in components or not {"@target-uri", "@path", "@request-target"} & set(components):
+        raise SignatureError("the request's method and address aren't signed")
+    if "@target-uri" not in components and not {"@authority", "host"} & set(components):
+        raise SignatureError("the request's host isn't signed")
+    if body:
+        if "content-digest" not in components:
+            raise SignatureError("Content-Digest header not signed")
+        expected = f"sha-256=:{base64.b64encode(hashlib.sha256(body).digest()).decode()}:"
+        if not any(d.strip() == expected for d in headers.get("content-digest", "").split(",")):
+            raise SignatureError("Content-Digest mismatch")
+
+    base = urlsplit(settings.base_url)
+    path, _, query = path_and_query.partition("?")
+    derived = {"@method": method.upper(), "@target-uri": f"{base.scheme}://{base.netloc}{path_and_query}",
+               "@authority": base.netloc.lower(), "@scheme": base.scheme, "@path": path, "@query": f"?{query}",
+               "@request-target": path_and_query}
+    lines = []
+    for c in components:
+        value = derived.get(c) if c.startswith("@") else headers.get(c)
+        if value is None:
+            raise SignatureError(f"signed component missing: {c}")
+        lines.append(f'"{c}": {value.strip()}')
+    lines.append(f'"@signature-params": {signature_params}')
+    try:
+        signature = base64.b64decode(signatures[label])
+    except ValueError:
+        raise SignatureError("signature is not base64")
+    return _check(key_id, signature, "\n".join(lines).encode(), get_public_key)
+
+
+def _check(key_id: str, signature: bytes, signing_string: bytes,
+           get_public_key: Callable[[str, bool], str | None]) -> str:
     for refresh in (False, True):
         pem = get_public_key(key_id, refresh)
         if not pem:

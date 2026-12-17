@@ -27,6 +27,10 @@ MAX_ATTEMPTS = 10  # 30s * 2^9 ~ 4h before the last try; ~8.5h total
 BASE_DELAY = timedelta(seconds=30)
 
 
+# What Lemmy answers when a Group here announces something Lemmy's own user did: it has that already.
+ALREADY_THERE = "cant accept local object from remote instance"
+
+
 def enqueue(db: Session, activity: dict, signer: User | Subforum | None, inboxes: Iterable[str]) -> int:
     """Queue `activity` for every distinct remote inbox. Returns number queued."""
     payload = json.dumps(activity)
@@ -55,7 +59,8 @@ def _signing_key(db: Session, d: Delivery) -> tuple[str, str]:
         if s and s.private_key_pem:
             return f"{s.ap_id}#main-key", s.private_key_pem
     private_pem, _ = instance_keys(db)
-    return f"{urls.instance_actor()}#main-key", private_pem
+    sender = json.loads(d.payload).get("actor")
+    return f"{sender if sender == urls.report_actor() else urls.instance_actor()}#main-key", private_pem
 
 
 def _send(delivery_id: int) -> None:
@@ -78,7 +83,7 @@ def _send(delivery_id: int) -> None:
         permanent = False
         try:
             resp = client().post(d.inbox, content=body, headers=headers)
-            if resp.status_code < 300:
+            if resp.status_code < 300 or (resp.status_code == 400 and ALREADY_THERE in resp.text):
                 d.status = "done"
             else:
                 error = f"HTTP {resp.status_code}: {resp.text[:200]}"

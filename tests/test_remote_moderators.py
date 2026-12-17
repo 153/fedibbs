@@ -168,7 +168,7 @@ def test_telling_remote_moderators(env):
                for p in sent)
     e.client.post(f"/p/{e.post.id}/report", data={"reason": "look at this", "csrf": e.tok})
     flags = [p for p in (json.loads(d.payload) for d in e.db.query(Delivery).filter_by(inbox=inbox)) if p["type"] == "Flag"]
-    assert len(flags) == 1 and flags[0]["actor"].endswith("/actor") and flags[0]["content"] == "look at this"
+    assert len(flags) == 1 and flags[0]["actor"].endswith("/actor/reports") and flags[0]["content"] == "look at this"
     assert f"rmadmin{e.n}" not in json.dumps(flags)
     # One that came from their own server isn't sent back to it.
     e.send("Flag", e.thread.ap_id, e.fan, content="mine")

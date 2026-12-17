@@ -15,7 +15,7 @@ from .. import REPOSITORY, __version__, urls
 from ..config import settings
 from ..db import SessionLocal
 from ..services import federates
-from ..models import Post, Subforum, Thread, User
+from ..models import Post, Subforum, Thread, User, utcnow
 from . import AP_CONTENT_TYPE, id_of, serialize
 from .fetch import FetchError, actor_for_key, find_actor, hostname_of, instance_keys, is_domain_blocked
 from .inbox import InboxError, handle
@@ -49,6 +49,15 @@ def webfinger(resource: str = ""):
         if not name:
             raise HTTPException(404)
         name = name.lower()
+        # This server's own accounts. Mastodon looks the first one up before it answers our requests,
+        # which that account signs.
+        for actor in (serialize.instance_actor(""), serialize.report_actor("")):
+            if name == actor["preferredUsername"] or resource == actor["id"]:
+                return JSONResponse(
+                    {"subject": f"acct:{actor['preferredUsername']}@{settings.domain}", "aliases": [actor["id"]],
+                     "links": [{"rel": "self", "type": AP_CONTENT_TYPE, "href": actor["id"]}]},
+                    media_type="application/jrd+json",
+                )
         user = db.scalar(select(User).where(User.local.is_(True), User.username == name))
         sf = db.scalar(select(Subforum).where(Subforum.local.is_(True), Subforum.name == name))
         if sf is not None and not federates(sf):          # kept on this server: unknown elsewhere
@@ -130,6 +139,21 @@ def get_instance_actor():
     with SessionLocal() as db:
         _, pub = instance_keys(db)
     return APResponse(serialize.instance_actor(pub))
+
+
+def get_site_actor():
+    """What / answers an ActivityPub server."""
+    with SessionLocal() as db:
+        _, pub = instance_keys(db)
+        since = db.scalar(select(func.min(User.created_at)).where(User.local.is_(True))) or utcnow()
+    return APResponse(serialize.site_actor(pub, since), headers={"Vary": "Accept"})
+
+
+@router.get("/actor/reports")
+def get_report_actor():
+    with SessionLocal() as db:
+        _, pub = instance_keys(db)
+    return APResponse(serialize.report_actor(pub))
 
 
 @router.get("/emojis/{name}")

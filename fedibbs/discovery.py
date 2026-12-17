@@ -197,6 +197,28 @@ def _nodeinfo(db: Session, inst: KnownInstance) -> dict:
     raise FetchError("no NodeInfo")
 
 
+def learn_software(db: Session, domain: str) -> None:
+    """Find out in the background what software a server that's begun following something here runs,
+    if it isn't known: it decides what's sent to it (see outbound.GROUP_AWARE)."""
+    if not settings.run_delivery or db.scalar(select(KnownInstance.software).where(KnownInstance.domain == domain)):
+        return
+
+    def run():
+        with SessionLocal() as db:
+            try:
+                info = _nodeinfo(db, KnownInstance(domain=domain))
+                inst = db.scalar(select(KnownInstance).where(KnownInstance.domain == domain))
+                if inst is None:
+                    inst = KnownInstance(domain=domain, source="seen", next_crawl_at=utcnow())
+                    db.add(inst)
+                _apply_nodeinfo(inst, info)
+                db.commit()
+            except Exception as e:
+                log.info("could not learn what %s runs: %s", domain, e)
+
+    threading.Thread(target=run, daemon=True, name="fedibbs-nodeinfo").start()
+
+
 def _apply_nodeinfo(inst: KnownInstance, info: dict) -> None:
     software = info.get("software") if isinstance(info.get("software"), dict) else {}
     meta = info.get("metadata") if isinstance(info.get("metadata"), dict) else {}

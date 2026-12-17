@@ -39,6 +39,10 @@ def instance_actor() -> str:
     return f"{base()}/actor"
 
 
+def report_actor() -> str:
+    return f"{base()}/actor/reports"
+
+
 def shared_inbox() -> str:
     return f"{base()}/inbox"
 

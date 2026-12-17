@@ -16,10 +16,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import urls
-from ..models import Post, Subforum, Subscription, Thread, User
-from . import AS_PUBLIC, CONTEXT
+from ..models import KnownInstance, Post, Subforum, Subscription, Thread, User
+from . import AS_PUBLIC, CONTEXT, id_of
 from .delivery import enqueue, worker
-from .serialize import add_custom_emoji, post_object, thread_object
+from .serialize import add_custom_emoji, iso, post_object, thread_object
 
 
 def html_to_emoji_text(html: str) -> str:
@@ -72,8 +72,47 @@ def announce(db: Session, sf: Subforum, inner: dict, extra_inboxes: list[str] = 
         "cc": [f"{sf.ap_id}/followers"],
         "object": inner,
     }
-    enqueue(db, act, sf, [*follower_inboxes(db, sf), *extra_inboxes])
+    followers = follower_inboxes(db, sf)
+    enqueue(db, act, sf, [*followers, *extra_inboxes])
+    if inner.get("type") in ("Create", "Delete"):
+        thread = db.scalar(select(Thread).where(Thread.ap_id == id_of(inner.get("object"))))
+        if thread is not None:
+            _boost(db, sf, thread, inner["type"] == "Create", followers)
     worker.wake()
+
+
+# ---- servers without groups (Mastodon, Misskey…) ----------------------------------------------
+#
+# They ignore a Group announcing somebody's activity, which is all that Lemmy and the like need. For
+# them the Group also boosts each new thread, as Lemmy does, and people here send what they do
+# themselves: their edits and deletions, and replies to the people they answer or mention.
+
+GROUP_AWARE = {"fedibbs", "lemmy", "piefed", "mbin", "kbin", "nodebb"}
+
+
+def _without_groups(db: Session, inboxes: list[str]) -> list[str]:
+    """Those of `inboxes` on servers not known to understand groups."""
+    from .fetch import host_of
+    hosts = {host_of(i) for i in inboxes}
+    aware = set(db.scalars(select(KnownInstance.domain).where(KnownInstance.domain.in_(hosts),
+                                                              KnownInstance.software.in_(GROUP_AWARE))))
+    return [i for i in inboxes if host_of(i) not in aware]
+
+
+def _boost(db: Session, sf: Subforum, thread: Thread, on: bool, followers: list[str]) -> None:
+    boost = {
+        "type": "Announce",
+        "id": f"{urls.base()}/activities/boost/{sf.id}-{thread.id}",
+        "actor": sf.ap_id,
+        "published": iso(thread.created_at),
+        "to": [AS_PUBLIC],
+        "cc": [f"{sf.ap_id}/followers"],
+        "object": thread.ap_id,
+    }
+    act = {"@context": CONTEXT, **boost} if on else {
+        "@context": CONTEXT, "type": "Undo", "id": urls.activity("undo"), "actor": sf.ap_id,
+        "to": [AS_PUBLIC], "cc": [f"{sf.ap_id}/followers"], "object": boost}
+    enqueue(db, act, sf, _without_groups(db, followers))
 
 
 _relaying: ContextVar[list | None] = ContextVar("relaying", default=None)
@@ -101,6 +140,12 @@ def publish(db: Session, sf: Subforum, activity: dict, actor: User, extra_inboxe
         return
     if sf.local:
         announce(db, sf, activity, extra_inboxes)
+        kind, obj = activity["type"], activity["object"]
+        own = isinstance(obj, dict) and obj.get("attributedTo") == actor.ap_id and kind in ("Create", "Update")
+        if own or kind in ("Like", "Undo"):
+            to = [*extra_inboxes, *(follower_inboxes(db, sf) if kind == "Update" else [])]
+            enqueue(db, activity, actor, _without_groups(db, to))
+            worker.wake()
     else:
         enqueue(db, activity, actor, [sf.delivery_inbox or "", *extra_inboxes])
         worker.wake()
@@ -187,7 +232,7 @@ def post_updated(db: Session, post: Post, actor: User) -> None:
     note = post_object(post)
     sf = post.thread.subforum
     act = _activity("Update", actor.ap_id, note, sf, to=note["to"], cc=note["cc"])
-    publish(db, sf, act, actor, _mention_inboxes(db, post.content_html))
+    publish(db, sf, act, actor, _reply_extra_inboxes(db, post))
 
 
 def announce_object(db: Session, item: Thread | Post) -> None:
@@ -202,6 +247,13 @@ def deleted(db: Session, sf: Subforum, object_ap_id: str, actor: User, reason: s
     extra = {"summary": reason} if reason is not None else {}
     act = _activity("Delete", actor.ap_id, object_ap_id, sf, **extra)
     publish(db, sf, act, actor)
+    item = next(filter(None, (db.scalar(select(m).where(m.ap_id == object_ap_id)) for m in (Thread, Post))), None)
+    if sf.local and not _kept_here(sf) and item is not None and item.deleted and item.author.local:
+        # A moderator's deletion too: elsewhere only the author's counts. (A moved one isn't deleted.)
+        to = follower_inboxes(db, sf) + (_reply_extra_inboxes(db, item) if isinstance(item, Post)
+                                         else _mention_inboxes(db, item.content_html))
+        enqueue(db, _activity("Delete", item.author.ap_id, object_ap_id, sf), item.author, _without_groups(db, to))
+        worker.wake()
 
 
 def restored(db: Session, sf: Subforum, object_ap_id: str, actor: User) -> None:
@@ -383,7 +435,7 @@ def report_to_moderators(db: Session, item: Thread | Post, reason: str, from_hos
     inboxes = [u.delivery_inbox for u in mods if u.delivery_inbox and host_of(u.ap_id) != from_host]
     if not inboxes:
         return
-    enqueue(db, {"@context": CONTEXT, "type": "Flag", "id": urls.activity("flag"), "actor": urls.instance_actor(),
+    enqueue(db, {"@context": CONTEXT, "type": "Flag", "id": urls.activity("flag"), "actor": urls.report_actor(),
                  "to": [sf.ap_id], "object": item.ap_id, "summary": reason, "content": reason, "audience": sf.ap_id},
             None, inboxes)
     worker.wake()

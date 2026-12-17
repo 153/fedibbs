@@ -95,6 +95,31 @@ def instance_actor(public_pem: str) -> dict:
     })
 
 
+def site_actor(public_pem: str, since: datetime) -> dict:
+    """What Lemmy reads at a server's address itself, to know the site (its name, for one)."""
+    return {**instance_actor(public_pem), "id": f"{urls.base()}/", "published": iso(since),
+            "icon": {"type": "Image", "url": f"{urls.base()}/icon/{settings.site_accent}-180.png", "mediaType": "image/png"},
+            "publicKey": _public_key(f"{urls.base()}/", pem=public_pem)}
+
+
+def report_actor(public_pem: str) -> dict:
+    """Who passes reports on to moderators elsewhere: Lemmy takes them only from a person or a bot."""
+    ap_id = urls.report_actor()
+    return with_context({
+        "type": "Service",
+        "id": ap_id,
+        "preferredUsername": "reports.bot",
+        "name": f"Reports from {settings.instance_name}",
+        "inbox": urls.shared_inbox(),
+        "outbox": f"{urls.instance_actor()}/outbox",
+        "url": urls.base(),
+        "publicKey": _public_key(ap_id, pem=public_pem),
+        "endpoints": {"sharedInbox": urls.shared_inbox()},
+        "manuallyApprovesFollowers": True,
+        "discoverable": False,
+    })
+
+
 def _add_mentions(obj: dict, html: str) -> None:
     """Mention tags (so other servers notify the people mentioned) and cc them."""
     hrefs = mentioned_urls(html)
@@ -231,6 +256,9 @@ def post_object(post: Post) -> dict:
         "distinguished": False,
     }
     _add_mentions(obj, post.content_html)
+    if not parent_author.local and parent_author.ap_id in cc:   # so that Mastodon tells them of the answer
+        mention = {"type": "Mention", "href": parent_author.ap_id, "name": f"@{parent_author.handle}"}
+        obj["tag"] = [mention, *(t for t in obj.get("tag", []) if t["href"] != parent_author.ap_id)]
     _add_object_links(obj, post)
     add_custom_emoji(obj)
     _add_attachment(obj, post)

@@ -205,7 +205,8 @@ fedibbs users can also follow and post in communities hosted on those servers.
   this server's threads are sent out as an update from the author.
 - Federation:
   - WebFinger and NodeInfo
-  - HTTP Signatures for incoming and outgoing requests; GET requests are signed by an instance actor
+  - HTTP Signatures for incoming and outgoing requests; GET requests are signed by an instance actor.
+    Incoming requests may use HTTP Message Signatures (RFC 9421) instead, as Mastodon has begun to
   - Follow / Accept / Undo
   - Create / Update / Delete
   - Like / Undo(Like), sent to the subforum like Lemmy's votes
@@ -228,6 +229,10 @@ fedibbs users can also follow and post in communities hosted on those servers.
   - Flag (reports): sent to a remote subforum like Lemmy does; received from Lemmy (about posts in
     our subforums) and Mastodon (about posts here or about local accounts)
   - Announce relay
+  - For followers on Mastodon and other servers without groups, the subforum also boosts each new
+    thread, as Lemmy's communities do. Mastodon shows it as a title and a link. Replies aren't
+    boosted: they go to the people they answer or mention. Edits and deletions of threads go to
+    everyone following. A server's software is looked up when it first follows something here.
   - Backfill of a remote subforum's outbox when you follow it
   - Backfill of a remote thread's earlier comments when someone opens it, from its `replies`
     collection (fedibbs lists every thread's replies at `/t/<id>/replies`) or, for Lemmy posts,
@@ -525,6 +530,10 @@ draws.
 - SQLite is fine for a small to medium instance. Moving to Postgres means changing the engine URL;
   the migrations are Alembic's, but they have only been run on SQLite.
 - No email yet, so there is no "forgot password" link on the login page: an admin makes reset links.
-- Checked against Lemmy's own sample activities (every post, comment, vote, lock, pin, deletion,
-  ban and report shape it sends, and the ones fedibbs sends back), but not yet against a live Lemmy,
-  Mbin or Mastodon server.
+- Tested in both directions against real Lemmy (0.19.22), Mastodon (5.0.2) and Mbin (1.11.2)
+  servers on a private network, not yet against other software. Two things Lemmy doesn't do: its own
+  communities don't accept pins from moderators on other servers (one made here shows only here), and
+  it sends reports only to the community's and the author's servers, so someone here who moderates a
+  Lemmy community doesn't get the reports its users make.
+- Reports passed on to moderators on other servers come from an account called `reports.bot`, not
+  from whoever made them.

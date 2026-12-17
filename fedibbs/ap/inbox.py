@@ -319,7 +319,7 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
         options = _poll_options(obj)
         if options is not None:
             html = _strip_poll_fallback(html)
-        thread.title = (title or excerpt(html, 80) or "(untitled)")[:300]
+        thread.title = (title or _title_from(html) or "(untitled)")[:300]
         thread.content_html = html
         thread.object_links = aliases_from_tags(as_list(obj.get("tag")), html)
         _apply_poll(thread, obj, options)
@@ -358,7 +358,8 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
     post = db.scalar(select(Post).where(Post.ap_id == ap_id))
     if post is not None:
         return _update_held(db, post, obj, author, sf, notify)
-    if check_permissions:
+    # Whether or not it's addressed to the subforum: Mastodon addresses only whoever is answered.
+    if check_permissions or thread.subforum.local:
         try:
             services.check_can_reply(db, author, thread)
         except services.ServiceError as e:
@@ -382,6 +383,15 @@ def store_object(db: Session, obj: dict, author: User, sf: Subforum | None, *, d
     if notify:
         _notify_recent(db, post, True, published)
     return post
+
+
+def _title_from(html: str) -> str:
+    """A title for a thread begun by mentioning the subforum in a post without one: its first line."""
+    text = html
+    while (rest := _LEADING_MENTION.sub(r"\1", text, count=1)) != text:
+        text = rest
+    first = next((t for t in (excerpt(line, 80) for line in re.split(r"</p>|<br\s*/?>", text)) if t), "")
+    return first or excerpt(html, 80)
 
 
 def _is_reply(obj: dict) -> bool:
@@ -719,6 +729,8 @@ def _on_follow(db: Session, act: dict, actor: User | Subforum) -> None:
     sub.follow_ap_id = act.get("id")
     db.flush()
     outbound.accept_follow(db, sf, actor, act)
+    from ..discovery import learn_software
+    learn_software(db, host_of(actor.ap_id))
 
 
 def _on_undo(db: Session, act: dict, actor: User | Subforum) -> None:
@@ -791,8 +803,18 @@ def _moderate(db: Session, act: dict, actor: User | Subforum, sf: Subforum, do) 
 def _on_lock(db: Session, act: dict, actor: User | Subforum, lock: bool = True) -> None:
     obj = act.get("object") if lock else act["object"].get("object")
     thread = _find_content(db, id_of(obj))
-    if isinstance(thread, Thread):
-        _moderate(db, act, actor, thread.subforum, lambda: services.set_locked(db, actor, thread, lock))
+    if not isinstance(thread, Thread):
+        return
+    if _from_home(actor, thread.subforum):
+        thread.locked = lock
+        return
+    _moderate(db, act, actor, thread.subforum, lambda: services.set_locked(db, actor, thread, lock))
+
+
+def _from_home(actor: User | Subforum, sf: Subforum) -> bool:
+    """Whether someone on a remote subforum's own server did this. Mbin sends its moderators' locks
+    and pins straight from them, without the Group announcing them."""
+    return isinstance(actor, User) and not sf.local and host_of(actor.ap_id) == host_of(sf.ap_id)
 
 
 def _on_collection(db: Session, act: dict, actor: User | Subforum) -> None:
@@ -801,7 +823,10 @@ def _on_collection(db: Session, act: dict, actor: User | Subforum) -> None:
     target, add = id_of(act.get("target")) or "", act.get("type") == "Add"
     if target.endswith("/featured"):
         thread = _find_content(db, id_of(act.get("object")))
-        if isinstance(thread, Thread) and target == f"{thread.subforum.ap_id}/featured":
+        if isinstance(thread, Thread) and _from_home(actor, thread.subforum):
+            if host_of(target) == host_of(thread.subforum.ap_id):
+                thread.pinned = add
+        elif isinstance(thread, Thread) and target == f"{thread.subforum.ap_id}/featured":
             _moderate(db, act, actor, thread.subforum, lambda: services.set_pinned(db, actor, thread, add))
     elif target.endswith("/moderators") and not add and id_of(act.get("object")) == actor.ap_id:
         sf = _local_subforum(db, target.removesuffix("/moderators"))
