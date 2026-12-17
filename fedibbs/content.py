@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 import re
+from html.parser import HTMLParser
 from urllib.parse import quote as urlquote
 
 import nh3
@@ -403,6 +404,102 @@ def html_to_text(html_text: str) -> str:
     text = html.unescape(_TAG_RE.sub("", text))
     text = re.sub(r"[ \t]+\n", "\n", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+class _ToMarkdown(HTMLParser):
+    """Writes the HTML that render_markdown() makes back as Markdown."""
+    MARKS = {"strong": "**", "b": "**", "em": "*", "i": "*", "s": "~~", "del": "~~"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out = [""]      # a stack of buffers: the document, then each open block or link
+        self.hrefs, self.lists = [], []
+        self.pre = self.code = False
+
+    def _block(self, text: str) -> None:
+        text = text.strip("\n")
+        if text.strip():
+            self.out[-1] = self.out[-1].rstrip("\n") + ("\n\n" if self.out[-1].strip() else "") + text + "\n\n"
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in self.MARKS:
+            self.out[-1] += self.MARKS[tag]
+        elif tag == "br":
+            self.out[-1] += "\\\n"
+        elif tag == "hr":
+            self._block("---")
+        elif tag == "img":
+            self.out[-1] += f"![{a.get('alt') or ''}]({a.get('src') or ''})"
+        elif tag == "code" and not self.pre:
+            self.code = True
+            self.out[-1] += "`"
+        elif tag == "a":
+            self.hrefs.append(a.get("href") or "")
+            self.out.append("")
+        elif tag in ("p", "pre", "blockquote", "li", "ul", "ol") or re.fullmatch("h[1-6]", tag):
+            self.pre = self.pre or tag == "pre"
+            if tag in ("ul", "ol"):
+                self.lists.append([tag, 0])
+            self.out.append("")
+
+    def handle_endtag(self, tag):
+        if tag in self.MARKS:
+            self.out[-1] += self.MARKS[tag]
+        elif tag == "code" and not self.pre:
+            self.code = False
+            self.out[-1] += "`"
+        elif len(self.out) == 1:
+            return
+        elif tag == "a":
+            text, href = self.out.pop(), self.hrefs.pop()
+            self.out[-1] += f"<{href}>" if text == _md_escape(href) else f"[{text}]({href})"
+        elif tag == "pre":
+            self.pre = False
+            self._block("```\n" + self.out.pop().strip("\n") + "\n```")
+        elif tag == "blockquote":
+            self._block("\n".join("> " + l if l else ">" for l in self.out.pop().strip("\n").split("\n")))
+        elif tag == "li":
+            text = self.out.pop().strip("\n")
+            kind = self.lists[-1] if self.lists else ["ul", 0]
+            kind[1] += 1
+            bullet = f"{kind[1]}. " if kind[0] == "ol" else "- "
+            pad = "\n" + " " * len(bullet)
+            self.out[-1] = self.out[-1].rstrip("\n") + "\n" + bullet + text.replace("\n", pad)
+        elif tag in ("ul", "ol"):
+            self.lists.pop()
+            text = self.out.pop()
+            if self.lists and self.out[-1].strip() and not self.out[-1].endswith("\n\n"):
+                self.out[-1] = self.out[-1].rstrip("\n") + "\n" + text.strip("\n") + "\n"   # nested, no gap
+            else:
+                self._block(text)
+        elif tag == "p":
+            text = re.sub(r"(?m)^(#{1,6}(?=\s|$)|[-+](?=\s|$)|>)", r"\\\1", self.out.pop())
+            self._block(re.sub(r"(?m)^(\d+)([.)])(?=\s|$)", r"\1\\\2", text))
+        elif re.fullmatch("h[1-6]", tag):
+            self._block("#" * int(tag[1]) + " " + self.out.pop().strip())
+
+    def handle_data(self, data):
+        if self.pre or self.code:
+            self.out[-1] += data
+        elif data.strip() or "\n" not in data or (self.out[-1] and not self.out[-1].endswith("\n")):
+            # (other line breaks are only the ones between blocks)
+            if self.out[-1].endswith("\\\n"):
+                data = data.lstrip("\n")
+            self.out[-1] += _md_escape(data)
+
+
+def _md_escape(text: str) -> str:
+    return re.sub(r"([\\*`\[\]<]|(?<!\w)_|_(?!\w))", r"\\\1", text)
+
+
+def html_to_markdown(html_text: str | None) -> str:
+    """Markdown for rendered HTML whose source wasn't kept. Covers everyday formatting; the
+    text of anything else (tables, spoilers) is kept without its formatting."""
+    parser = _ToMarkdown()
+    parser.feed(html_text or "")
+    parser.close()
+    return "".join(parser.out).strip()
 
 
 def quote_for_reply(name: str, body: str, fmt: str) -> str:

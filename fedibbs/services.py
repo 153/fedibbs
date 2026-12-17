@@ -17,7 +17,7 @@ from . import search as _search  # noqa: F401  (keeps the search index up to dat
 from . import filters, urls
 from .ap import outbound
 from .config import settings
-from .content import normalize_format, render, render_markdown
+from .content import html_to_markdown, normalize_format, render, render_markdown
 from .models import (
     InstanceBlock,
     Like,
@@ -1876,11 +1876,23 @@ def mark_all_read(db: Session, user: User) -> None:
     db.commit()
 
 
+MAX_BIO = 5000
+
+
+def bio_text(user: User) -> str:
+    """The Markdown to edit a local user's bio with. Bios saved before the source was kept
+    are turned back into Markdown from their HTML."""
+    return user.bio_source or html_to_markdown(user.bio)
+
+
 def update_profile(db: Session, user: User, display_name: str, bio: str) -> None:
     if not user.local:
         raise ServiceError("Only local users can edit their profile.", 403)
     user.display_name = display_name.strip()[:255] or None
-    user.bio = render_markdown(bio.strip()[:5000]) if bio.strip() else None
+    bio = bio.replace("\r\n", "\n").strip()[:MAX_BIO]
+    if bio != bio_text(user):   # an untouched bio stays exactly as it was
+        user.bio_source = bio or None
+        user.bio = render_markdown(bio) if bio else None
     outbound.profile_updated(db, user)
     db.commit()
 
@@ -2001,7 +2013,7 @@ def delete_account(db: Session, user: User, password: str, confirm: str, remove_
                           (UserIgnore, UserIgnore.user_id), (UserIgnore, UserIgnore.ignored_id),
                           (Avatar, Avatar.user_id)):
         db.execute(delete(model).where(column == user.id))
-    user.display_name = user.bio = user.avatar_url = None
+    user.display_name = user.bio = user.bio_source = user.avatar_url = None
     user.signature_source = user.signature_format = user.signature_html = None
     user.password_hash = None
     user.registration_ip = user.last_ip = None

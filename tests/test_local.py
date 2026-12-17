@@ -1,5 +1,6 @@
 """Single-instance tests: forum features, moderation, AP serialization, signatures."""
 
+import html
 import json
 import re
 
@@ -764,6 +765,53 @@ def test_signatures(make_client):
     c.post("/settings/signature", data={"body": "  ", "csrf": tok})
     assert 'class="signature' not in c.get(f"/t/{tid}").text
     assert "signature" not in c.get("/u/signer", headers=AP).json()
+
+
+def test_bio_is_loaded_for_editing(make_client):
+    from sqlalchemy import select, update
+
+    from fedibbs.db import SessionLocal
+    from fedibbs.models import User
+
+    def box(page):
+        return html.unescape(re.search(r'<textarea name="bio"[^>]*>(.*?)</textarea>', page, re.S).group(1))
+
+    c = make_client()
+    tok = register(c, "biographer")
+    assert box(c.get("/settings").text) == ""
+    bio = "I like **chess** & <tea>.\n\n- one\n- two"
+    c.post("/settings", data={"display_name": "Bea", "bio": bio.replace("\n", "\r\n"), "csrf": tok})
+    assert box(c.get("/settings").text) == bio
+    assert "<strong>chess</strong>" in c.get("/u/biographer").text
+
+    # A bio from before its source was kept is turned back into Markdown, and saving the form
+    # without touching it leaves it alone.
+    old = '<p>Old <em>bio</em>, <a href="https://example.com/">my site</a></p>'
+    with SessionLocal() as db:
+        db.execute(update(User).where(User.username == "biographer").values(bio=old, bio_source=None))
+        db.commit()
+    text = box(c.get("/settings").text)
+    assert text == "Old *bio*, [my site](https://example.com/)"
+    c.post("/settings", data={"display_name": "Beatrix", "bio": text, "csrf": tok})
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.username == "biographer"))
+        assert (user.display_name, user.bio) == ("Beatrix", old)
+
+    c.post("/settings", data={"display_name": "Beatrix", "bio": "", "csrf": tok})
+    assert box(c.get("/settings").text) == ""
+    assert "my site" not in c.get("/u/biographer").text
+
+
+def test_html_to_markdown_round_trips():
+    from fedibbs.content import html_to_markdown, render_markdown
+    for source in ("plain", "a **b** *c* ~~d~~ `e_f*`", "one\n\ntwo", "line\\\nbreak", "soft\nbreak",
+                   "## Head\n\ntext", "- a\n- b\n  - c\n- d", "1. a\n2. b", "> quoted\n>\n> more\n\nafter",
+                   "```\nx = 1\n\n*y*\n```", "![alt](https://example.com/a.png)", "<https://example.com/a_b>",
+                   "[x *y*](https://example.com)", "snake_case 2 \\* 3 \\<b>", "a\n\n---\n\nb",
+                   "*a*\n**b**", "1\\. not a list", "\\# not a heading", "- a\n\n  - b\n\n- c"):
+        rendered = render_markdown(source)
+        again = render_markdown(html_to_markdown(rendered))
+        assert re.sub(r"\s+", " ", again) == re.sub(r"\s+", " ", rendered), source
 
 
 def test_remote_signature_parsing():

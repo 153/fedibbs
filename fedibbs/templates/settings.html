@@ -124,7 +124,7 @@
   <form method="post" action="/settings">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Display name <input name="display_name" value="{{ user.display_name or '' }}" maxlength="255"></label>
-    <label>Bio (Markdown, replaces current) <textarea name="bio" rows="5"></textarea></label>
+    <label>Bio (Markdown) <textarea name="bio" rows="5" maxlength="5000">{{ bio_text(user) }}</textarea></label>
     <button class="btn">Save</button>
   </form>
 </section>

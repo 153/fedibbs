@@ -47,7 +47,8 @@ class User(Base):
     inbox: Mapped[str | None] = mapped_column(String(2048))
     shared_inbox: Mapped[str | None] = mapped_column(String(2048))
     display_name: Mapped[str | None] = mapped_column(String(255))
-    bio: Mapped[str | None] = mapped_column(Text)
+    bio: Mapped[str | None] = mapped_column(Text)  # rendered HTML
+    bio_source: Mapped[str | None] = mapped_column(Text)  # local users: its Markdown; None if saved before 0031
     # Local users: "/avatars/<id>.png" (served from the avatars table). Remote users: their icon URL.
     avatar_url: Mapped[str | None] = mapped_column(String(2048))
     post_format: Mapped[str | None] = mapped_column(String(16))  # last format used: markdown/bbcode
