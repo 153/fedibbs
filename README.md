@@ -159,8 +159,8 @@ fedibbs users can also follow and post in communities hosted on those servers.
   presets or any colour, in Settings or from the footer. The server serves it as a small stylesheet
   (`/accent/<hex>.css`) that keeps the hue but lightens or darkens it per theme so links keep at least
   4.5:1 contrast (7:1 on High contrast).
-- Languages: the interface is in English and German (the German is a draft that a fluent speaker should
-  still check). Readers get their browser's language, or pick one in the footer or in Settings, which is
+- Languages: the interface is in English, French, German and Indonesian (all but the English are drafts
+  that a fluent speaker should still check). Readers get their browser's language, or pick one in the footer or in Settings, which is
   saved on the account (a cookie for visitors); `language` sets what everyone else sees. Posts aren't
   translated, and the Admin pages, the moderation log's reasons and the command line are English only.
 - Site accent colour: admins set `accent` in Admin › Site settings. It replaces the orange-red of
@@ -345,7 +345,7 @@ as an environment variable (`FEDIBBS_<KEY>`) wins over the file and is locked in
 | `db` | `fedibbs.db` | SQLite file |
 | `name` | `fedibbs` | Instance name |
 | `accent` | `"#e2653f"` | Accent colour of the Automatic, Light and Dark themes, the logo and the browser-tab icon |
-| `language` | `en` | Language for readers who haven't picked one and whose browser asks for none there is: `en` or `de` |
+| `language` | `en` | Language for readers who haven't picked one and whose browser asks for none there is: `en`, `de`, `fr` or `id` |
 | `open_signups` | `true` | `false` closes registration |
 | `subforum_css` | `true` | `false` turns off moderators' own CSS for their subforums |
 | `captcha` | `true` | Sign-up asks for the characters in a distorted image (built in; no outside service) |
@@ -441,10 +441,10 @@ posts for approval, moving a thread, and federated lock, pin, delete and ban.
 ## Translating
 
 Each language is one gettext file, `fedibbs/translations/<code>/messages.po`, which any text editor or
-a program like Poedit can open. To start a new one, say French:
+a program like Poedit can open. To start a new one, say Spanish:
 
 ```sh
-.venv/bin/python -m fedibbs translations --add fr
+.venv/bin/python -m fedibbs translations --add es
 ```
 
 Fill in the `msgstr` lines, keeping `%(name)s` parts and HTML tags as they are, and restart the server.

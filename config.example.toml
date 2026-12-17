@@ -20,7 +20,7 @@ name = "fedibbs"          # instance name shown on the site
 db = "fedibbs.db"         # SQLite database file
 open_signups = true       # false closes registration
 captcha = true            # sign-up asks people to type the characters from an image (blocks most bots)
-language = "en"           # for readers who haven't picked one, if their browser wants none we have: en or de
+language = "en"           # for readers who haven't picked one, if their browser wants none we have: en, de, fr or id
 default_theme = "auto"    # auto, light, dark, paper, terminal, amber or contrast; readers can pick their own
 subforum_css = true       # moderators can give their subforum's pages CSS of their own
 guest_page_views = 60     # page views a minute per network for visitors not logged in (slows scrapers); 0 = off

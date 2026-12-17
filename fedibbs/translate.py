@@ -20,6 +20,9 @@ ROOT = Path(__file__).resolve().parent
 METHODS = [("**.py", "python"), ("templates/**.html", "jinja2"), ("static/**.js", "javascript")]
 OPTIONS = {"templates/**.html": {"extensions": "jinja2.ext.loopcontrols", "encoding": "utf-8", "silent": "false"},
            "**.py": {"encoding": "utf-8"}, "static/**.js": {"encoding": "utf-8"}}
+# Where Babel's own rule asks translators for more forms than the interface needs: its French has a
+# third one for exact millions.
+PLURALS = {"fr": "nplurals=2; plural=(n > 1)"}
 KEYWORDS = {"_": None, "N_": None, "ngettext": (1, 2)}
 
 
@@ -49,6 +52,8 @@ def update(add: str | None = None) -> list[tuple[str, int, int]]:
         else:
             catalog = Catalog(locale=locale, project="fedibbs", fuzzy=False,
                               revision_date=datetime.now(timezone.utc), last_translator="", language_team="")
+            if code in PLURALS:
+                catalog.mime_headers = [("Plural-Forms", PLURALS[code])]
         template.creation_date = catalog.creation_date      # so a run that changes nothing writes nothing
         catalog.update(template, no_fuzzy_matching=True)
         catalog.obsolete.clear()

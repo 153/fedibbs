@@ -49,6 +49,8 @@ def languages() -> dict[str, str]:
 
 
 def _own_name(code: str) -> str:
+    if code == "id":        # Babel's "Indonesia" is also the country
+        return "Bahasa Indonesia"
     name = Locale.parse(code, sep="-").get_display_name(code.replace("-", "_")) or code
     return name[:1].upper() + name[1:]
 

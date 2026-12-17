@@ -23,9 +23,9 @@ def test_language_is_chosen_from_header_cookie_and_account(make_client):
     page = c.get("/login").text
     assert '<html lang="en"' in page and "Log in" in page and "js-text" not in page
 
-    page = c.get("/login", headers={"accept-language": "fr, de-AT;q=0.8, en;q=0.5"}).text
+    page = c.get("/login", headers={"accept-language": "xx, de-AT;q=0.8, en;q=0.5"}).text
     assert '<html lang="de"' in page and "Anmelden" in page
-    assert c.get("/login", headers={"accept-language": "fr"}).text.count('<html lang="en"') == 1
+    assert c.get("/login", headers={"accept-language": "xx"}).text.count('<html lang="en"') == 1
 
     # The footer's switch: a cookie for visitors, which beats the browser.
     r = c.post("/language", data={"language": "de", "back": "/login", "csrf": csrf_of(page)})
@@ -93,6 +93,16 @@ def test_values_are_escaped_and_missing_texts_stay_english():
         assert i18n.ngettext("%(num)s day ago", "%(num)s days ago", 1) == "vor 1 Tag"
         assert i18n.ngettext("%(num)s day ago", "%(num)s days ago", 3) == "vor 3 Tagen"
     assert i18n._("Log in") == "Log in"
+
+
+def test_each_language_counts_its_own_way():
+    def replies(code):
+        with i18n.using(code):
+            return [i18n.ngettext("%(num)s reply", "%(num)s replies", n) for n in (0, 1, 2)]
+    assert replies("de") == ["0 Antworten", "1 Antwort", "2 Antworten"]
+    assert replies("fr") == ["0 réponse", "1 réponse", "2 réponses"]
+    assert replies("id") == ["0 balasan", "1 balasan", "2 balasan"]
+    assert i18n.languages()["id"] == "Bahasa Indonesia"
 
 
 @pytest.mark.parametrize("code", [c for c in i18n.languages() if c != i18n.SOURCE])

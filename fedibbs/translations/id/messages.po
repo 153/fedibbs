@@ -1,0 +1,5570 @@
+# Indonesian interface of fedibbs.
+# Draft written by an AI model, not yet checked by a fluent speaker: corrections welcome.
+#
+# Terms: Anda; subforum = subforum, thread = utas, post = kiriman, reply = balasan, tag = label,
+# lock = kunci, ban = cekal, suspend = tangguhkan, silence = bisukan, block (a domain) = blokir, handle =
+# alamat.
+msgid ""
+msgstr ""
+"Project-Id-Version:  fedibbs\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-17 19:59+0800\n"
+"PO-Revision-Date: 2026-12-17 11:59+0000\n"
+"Last-Translator: \n"
+"Language: id\n"
+"Language-Team: id\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: app.py
+msgid "Slow down a little"
+msgstr "Pelan-pelan sedikit"
+
+#: app.py
+#, python-format
+msgid "This server allows %(num)s page views a minute for visitors who aren't logged in. Try again in %(time)s."
+msgstr ""
+"Server ini mengizinkan %(num)s tampilan halaman per menit untuk pengunjung yang belum masuk. Coba lagi "
+"dalam %(time)s."
+
+#: avatars.py
+msgid "Uploads are turned off on this server."
+msgstr "Pengunggahan dimatikan di server ini."
+
+#: avatars.py
+msgid "Choose an image to upload."
+msgstr "Pilih gambar untuk diunggah."
+
+#: avatars.py
+#, python-format
+msgid "That image is too large (%(limit)s maximum)."
+msgstr "Gambar itu terlalu besar (maksimum %(limit)s)."
+
+#: avatars.py
+msgid "Use a PNG, JPEG, GIF or WebP image."
+msgstr "Gunakan gambar PNG, JPEG, GIF, atau WebP."
+
+#: avatars.py
+msgid "That image's dimensions are too large."
+msgstr "Dimensi gambar itu terlalu besar."
+
+#: avatars.py
+msgid "That file isn't a readable image."
+msgstr "Berkas itu bukan gambar yang dapat dibaca."
+
+#: discovery.py
+msgid "Enter a server's domain, like forum.example."
+msgstr "Masukkan domain server, misalnya forum.example."
+
+#: discovery.py
+msgid "That's this server."
+msgstr "Itu server ini."
+
+#: discovery.py
+#, python-format
+msgid "%(domain)s is blocked."
+msgstr "%(domain)s diblokir."
+
+#: ratelimit.py services.py
+#, python-format
+msgid "%(num)s second"
+msgid_plural "%(num)s seconds"
+msgstr[0] "%(num)s detik"
+
+#: ratelimit.py services.py
+#, python-format
+msgid "%(num)s minute"
+msgid_plural "%(num)s minutes"
+msgstr[0] "%(num)s menit"
+
+#: ratelimit.py
+#, python-format
+msgid "Too many wrong passwords. Try again in %(num)s minute."
+msgid_plural "Too many wrong passwords. Try again in %(num)s minutes."
+msgstr[0] "Terlalu banyak kata sandi salah. Coba lagi dalam %(num)s menit."
+
+#: services.py
+msgid "Until lifted"
+msgstr "Sampai dicabut"
+
+#: services.py
+msgid "1 day"
+msgstr "1 hari"
+
+#: services.py
+msgid "3 days"
+msgstr "3 hari"
+
+#: services.py
+msgid "1 week"
+msgstr "1 minggu"
+
+#: services.py
+msgid "2 weeks"
+msgstr "2 minggu"
+
+#: services.py
+msgid "30 days"
+msgstr "30 hari"
+
+#: services.py
+msgid "90 days"
+msgstr "90 hari"
+
+#: services.py
+msgid "Unknown duration."
+msgstr "Durasi tidak dikenal."
+
+#: services.py
+#, python-format
+msgid "Your account is silenced until %(time)s UTC: you can read, but not post."
+msgstr "Akun Anda dibisukan sampai %(time)s UTC: Anda bisa membaca, tetapi tidak bisa mengirim."
+
+#: services.py
+msgid "Your account is silenced: you can read, but not post."
+msgstr "Akun Anda dibisukan: Anda bisa membaca, tetapi tidak bisa mengirim."
+
+#: services.py
+msgid "This subforum is only on its own server."
+msgstr "Subforum ini hanya ada di servernya sendiri."
+
+#: services.py web/routes.py
+msgid "No such subforum."
+msgstr "Subforum itu tidak ada."
+
+#: services.py web/routes.py
+msgid "This subforum was deleted."
+msgstr "Subforum ini telah dihapus."
+
+#: services.py
+msgid "Your account is suspended."
+msgstr "Akun Anda ditangguhkan."
+
+#: services.py templates/subforum.html
+msgid "You are banned from this subforum."
+msgstr "Anda dicekal dari subforum ini."
+
+#: services.py
+msgid "Only moderators can start threads here."
+msgstr "Hanya moderator yang dapat memulai utas di sini."
+
+#: services.py web/routes.py
+msgid "This thread was deleted."
+msgstr "Utas ini telah dihapus."
+
+#: services.py
+msgid "This thread is locked."
+msgstr "Utas ini dikunci."
+
+#: services.py
+msgid "Moderator permission required."
+msgstr "Perlu izin moderator."
+
+#: services.py
+#, python-format
+msgid "That can only be done on %(domain)s, the subforum's own server."
+msgstr "Itu hanya dapat dilakukan di %(domain)s, server milik subforum itu sendiri."
+
+#: services.py
+msgid "Admin permission required."
+msgstr "Perlu izin admin."
+
+#: services.py
+msgid "account deleted"
+msgstr "akun dihapus"
+
+#: services.py
+msgid "add admin"
+msgstr "admin ditambahkan"
+
+#: services.py
+msgid "remove admin"
+msgstr "admin dicopot"
+
+#: services.py
+msgid "add moderator"
+msgstr "moderator ditambahkan"
+
+#: services.py
+msgid "approve"
+msgstr "disetujui"
+
+#: services.py
+msgid "ban"
+msgstr "dicekal"
+
+#: services.py
+msgid "block domain"
+msgstr "domain diblokir"
+
+#: services.py
+msgid "hold domain"
+msgstr "domain ditahan"
+
+#: services.py
+msgid "change css"
+msgstr "CSS diubah"
+
+#: services.py
+msgid "change logo"
+msgstr "logo diubah"
+
+#: services.py
+msgid "delete post"
+msgstr "kiriman dihapus"
+
+#: services.py
+msgid "delete subforum"
+msgstr "subforum dihapus"
+
+#: services.py
+msgid "delete thread"
+msgstr "utas dihapus"
+
+#: services.py
+msgid "ip ban"
+msgstr "IP dicekal"
+
+#: services.py
+msgid "ip unban"
+msgstr "cekal IP dicabut"
+
+#: services.py
+msgid "lock"
+msgstr "dikunci"
+
+#: services.py
+msgid "unlock"
+msgstr "dibuka kuncinya"
+
+#: services.py
+msgid "mark nsfw"
+msgstr "ditandai NSFW"
+
+#: services.py
+msgid "unmark nsfw"
+msgstr "tanda NSFW dihapus"
+
+#: services.py
+msgid "merge thread"
+msgstr "utas digabungkan"
+
+#: services.py
+msgid "move thread"
+msgstr "utas dipindahkan"
+
+#: services.py
+msgid "pin"
+msgstr "disematkan"
+
+#: services.py
+msgid "unpin"
+msgstr "dilepas sematannya"
+
+#: services.py
+msgid "purge subforum"
+msgstr "subforum dihapus permanen"
+
+#: services.py
+msgid "reject"
+msgstr "ditolak"
+
+#: services.py
+msgid "remove moderator"
+msgstr "moderator dicopot"
+
+#: services.py
+msgid "restore subforum"
+msgstr "subforum dipulihkan"
+
+#: services.py
+msgid "restore post"
+msgstr "kiriman dipulihkan"
+
+#: services.py
+msgid "restore thread"
+msgstr "utas dipulihkan"
+
+#: services.py
+msgid "silence"
+msgstr "dibisukan"
+
+#: services.py
+msgid "unsilence"
+msgstr "pembisuan dicabut"
+
+#: services.py
+msgid "slow mode"
+msgstr "mode lambat"
+
+#: services.py
+msgid "split thread"
+msgstr "utas dipecah"
+
+#: services.py
+msgid "suspend"
+msgstr "ditangguhkan"
+
+#: services.py
+msgid "unsuspend"
+msgstr "penangguhan dicabut"
+
+#: services.py
+msgid "unban"
+msgstr "cekal dicabut"
+
+#: services.py
+msgid "unblock domain"
+msgstr "blokir domain dicabut"
+
+#: services.py
+#, python-format
+msgid "%(what)s cannot be empty."
+msgstr "%(what)s tidak boleh kosong."
+
+#: services.py
+#, python-format
+msgid "%(what)s is too long (max %(limit)s characters)."
+msgstr "%(what)s terlalu panjang (maksimum %(limit)s karakter)."
+
+#: services.py
+msgid "Username must be 2-32 characters: a-z, 0-9 and _."
+msgstr "Nama pengguna harus 2-32 karakter: a-z, 0-9, dan _."
+
+#: services.py
+msgid "That name is taken."
+msgstr "Nama itu sudah dipakai."
+
+#: services.py
+msgid "Subforum name must be 2-32 characters: a-z, 0-9 and _."
+msgstr "Nama subforum harus 2-32 karakter: a-z, 0-9, dan _."
+
+#: services.py templates/edit.html templates/mod_panel.html templates/subforum_new.html templates/thread_new.html
+msgid "Title"
+msgstr "Judul"
+
+#: services.py
+msgid "Description"
+msgstr "Deskripsi"
+
+#: services.py
+msgid "Subforum CSS is turned off on this server."
+msgstr "CSS subforum dimatikan di server ini."
+
+#: services.py
+#, python-format
+msgid "Not saved: %(problem)s"
+msgstr "Tidak disimpan: %(problem)s"
+
+#: services.py web/routes.py
+#, python-format
+msgid "A post can have up to %(num)s attachment."
+msgid_plural "A post can have up to %(num)s attachments."
+msgstr[0] "Satu kiriman dapat memiliki paling banyak %(num)s lampiran."
+
+#: services.py
+#, python-format
+msgid "Your post contains “%(word)s”, which isn't allowed here. Please change it."
+msgstr "Kiriman Anda berisi “%(word)s”, yang tidak diizinkan di sini. Silakan ubah."
+
+#: services.py
+#, python-format
+msgid "You're posting too quickly: wait %(num)s second and try again."
+msgid_plural "You're posting too quickly: wait %(num)s seconds and try again."
+msgstr[0] "Anda mengirim terlalu cepat: tunggu %(num)s detik lalu coba lagi."
+
+#: services.py
+#, python-format
+msgid "Slow mode is on here: one post every %(time)s per person. Wait %(wait)s and try again."
+msgstr "Mode lambat aktif di sini: satu kiriman per orang setiap %(time)s. Tunggu %(wait)s lalu coba lagi."
+
+#: services.py
+#, python-format
+msgid "%(time)s minutes"
+msgstr "%(time)s menit"
+
+#: services.py
+#, python-format
+msgid "%(time)s hour"
+msgid_plural "%(time)s hours"
+msgstr[0] "%(time)s jam"
+
+#: services.py
+msgid "Pick one of the slow mode settings."
+msgstr "Pilih salah satu setelan mode lambat."
+
+#: services.py
+msgid "Off"
+msgstr "Mati"
+
+#: services.py
+msgid "30 seconds"
+msgstr "30 detik"
+
+#: services.py
+msgid "1 minute"
+msgstr "1 menit"
+
+#: services.py
+msgid "2 minutes"
+msgstr "2 menit"
+
+#: services.py
+msgid "5 minutes"
+msgstr "5 menit"
+
+#: services.py
+msgid "15 minutes"
+msgstr "15 menit"
+
+#: services.py
+msgid "30 minutes"
+msgstr "30 menit"
+
+#: services.py
+msgid "1 hour"
+msgstr "1 jam"
+
+#: services.py
+msgid "That post isn't waiting for approval."
+msgstr "Kiriman itu tidak sedang menunggu persetujuan."
+
+#: services.py
+msgid "That post was withdrawn by its author."
+msgstr "Kiriman itu telah ditarik oleh penulisnya."
+
+#: services.py
+msgid "Its thread was deleted (or is itself waiting for approval)."
+msgstr "Utasnya telah dihapus (atau juga sedang menunggu persetujuan)."
+
+#: services.py templates/edit.html templates/thread_new.html
+msgid "Body"
+msgstr "Isi"
+
+#: services.py
+msgid "Threads in a subforum that isn't public can't be crossposted."
+msgstr "Utas di subforum yang tidak publik tidak dapat dikirim silang."
+
+#: services.py templates/mod_panel.html templates/thread.html
+msgid "Reply"
+msgstr "Balas"
+
+#: services.py
+msgid "Parent post is in a different thread."
+msgstr "Kiriman induknya ada di utas lain."
+
+#: services.py
+msgid "You can only edit your own threads."
+msgstr "Anda hanya dapat menyunting utas Anda sendiri."
+
+#: services.py
+msgid "Thread was deleted."
+msgstr "Utas telah dihapus."
+
+#: services.py
+msgid "You can only edit your own posts."
+msgstr "Anda hanya dapat menyunting kiriman Anda sendiri."
+
+#: services.py
+msgid "Post was deleted."
+msgstr "Kiriman telah dihapus."
+
+#: services.py web/routes.py
+msgid "That post was deleted."
+msgstr "Kiriman itu telah dihapus."
+
+#: services.py
+msgid "You can't report your own post."
+msgstr "Anda tidak dapat melaporkan kiriman Anda sendiri."
+
+#: services.py templates/mod_panel.html templates/modlog.html templates/subforum.html templates/thread.html
+msgid "Reason"
+msgstr "Alasan"
+
+#: services.py web/routes.py
+msgid "Moderators only."
+msgstr "Khusus moderator."
+
+#: services.py
+msgid "You can't handle this report."
+msgstr "Anda tidak dapat menangani laporan ini."
+
+#: services.py
+msgid "This report isn't about a post."
+msgstr "Laporan ini bukan tentang kiriman."
+
+#: services.py
+msgid "That post is in a subforum on another server; its moderators decide."
+msgstr "Kiriman itu ada di subforum di server lain; moderatornya yang memutuskan."
+
+#: services.py
+msgid "Approve or reject a post that's waiting for approval."
+msgstr "Setujui atau tolak kiriman yang menunggu persetujuan."
+
+#: services.py
+msgid "Unknown action."
+msgstr "Tindakan tidak dikenal."
+
+#: services.py
+msgid "Only local users can bookmark."
+msgstr "Hanya pengguna lokal yang dapat menyimpan markah."
+
+#: services.py
+msgid "You can't ignore yourself or this server's admins and moderators."
+msgstr "Anda tidak dapat mengabaikan diri sendiri atau admin dan moderator server ini."
+
+#: services.py
+msgid "Note"
+msgstr "Catatan"
+
+#: services.py
+msgid "Only the note's author or an admin can delete it."
+msgstr "Hanya penulis catatan atau admin yang dapat menghapusnya."
+
+#: services.py
+msgid "Only this server's own subforums can be deleted here."
+msgstr "Hanya subforum milik server ini yang dapat dihapus di sini."
+
+#: services.py
+#, python-format
+msgid "To delete it permanently, type its name (%(name)s) to confirm."
+msgstr "Untuk menghapusnya secara permanen, ketik namanya (%(name)s) sebagai konfirmasi."
+
+#: services.py
+msgid "This subforum was deleted permanently and can't be restored."
+msgstr "Subforum ini telah dihapus permanen dan tidak dapat dipulihkan."
+
+#: services.py
+#, python-format
+msgid "Every thread in %(subforum)s is NSFW."
+msgstr "Semua utas di %(subforum)s adalah NSFW."
+
+#: services.py
+msgid "An admin marked this thread NSFW; only an admin can remove the mark."
+msgstr "Admin menandai utas ini NSFW; hanya admin yang dapat menghapus tandanya."
+
+#: services.py
+msgid "Only the thread's author or an admin can change its NSFW mark."
+msgstr "Hanya penulis utas atau admin yang dapat mengubah tanda NSFW-nya."
+
+#: services.py
+msgid "Threads can only be moved between subforums on this server."
+msgstr "Utas hanya dapat dipindahkan antarsubforum di server ini."
+
+#: services.py
+msgid "The thread is already there."
+msgstr "Utas itu sudah ada di sana."
+
+#: services.py
+msgid "Deleted threads (and threads waiting for approval) can't be moved."
+msgstr "Utas yang dihapus (atau menunggu persetujuan) tidak dapat dipindahkan."
+
+#: services.py
+msgid "Deleted threads (and threads waiting for approval) can't be split."
+msgstr "Utas yang dihapus (atau menunggu persetujuan) tidak dapat dipecah."
+
+#: services.py templates/thread.html
+msgid "The new thread's title"
+msgstr "Judul utas baru"
+
+#: services.py
+msgid "Select the replies to split off first (deleted ones stay where they are)."
+msgstr "Pilih dulu balasan yang akan dipisahkan (yang sudah dihapus tetap di tempatnya)."
+
+#: services.py
+msgid "A thread can't be merged into itself."
+msgstr "Utas tidak dapat digabungkan dengan dirinya sendiri."
+
+#: services.py
+msgid "Deleted threads (and threads waiting for approval) can't be merged."
+msgstr "Utas yang dihapus (atau menunggu persetujuan) tidak dapat digabungkan."
+
+#: services.py
+#, python-format
+msgid "“%(title)s” has a poll, which a reply can't have. Merge the other thread into it instead."
+msgstr ""
+"“%(title)s” memiliki jajak pendapat, yang tidak bisa dimiliki balasan. Gabungkan utas lainnya ke utas ini "
+"saja."
+
+#: services.py
+msgid "No such thread here: paste its address, or the number at the end of it."
+msgstr "Utas itu tidak ada di sini: tempelkan alamatnya, atau angka di akhir alamatnya."
+
+#: services.py
+msgid "Choose what to do with the selected threads."
+msgstr "Pilih tindakan untuk utas yang dipilih."
+
+#: services.py
+msgid "Select some threads first."
+msgstr "Pilih beberapa utas dulu."
+
+#: services.py
+msgid "Choose where to move them."
+msgstr "Pilih tujuan pemindahannya."
+
+#: services.py
+msgid "Choose a tag."
+msgstr "Pilih label."
+
+#: services.py
+msgid "Select at least two threads to merge."
+msgstr "Pilih sedikitnya dua utas untuk digabungkan."
+
+#: services.py
+msgid "Choose what to do with the selected replies."
+msgstr "Pilih tindakan untuk balasan yang dipilih."
+
+#: services.py
+msgid "Select some replies first."
+msgstr "Pilih beberapa balasan dulu."
+
+#: services.py
+#, python-format
+msgid "The reply by %(name)s: %(problem)s"
+msgstr "Balasan oleh %(name)s: %(problem)s"
+
+#: services.py
+msgid "You cannot ban yourself."
+msgstr "Anda tidak dapat mencekal diri sendiri."
+
+#: services.py
+msgid "Remove their moderator role first."
+msgstr "Copot dulu peran moderatornya."
+
+#: services.py
+msgid "Only people with an account here can moderate a subforum that isn't public."
+msgstr "Hanya orang yang memiliki akun di sini yang dapat memoderasi subforum yang tidak publik."
+
+#: services.py
+#, python-format
+msgid "%(name)s is suspended here."
+msgstr "%(name)s ditangguhkan di sini."
+
+#: services.py
+msgid "A subforum needs at least one moderator with an account here."
+msgstr "Subforum memerlukan sedikitnya satu moderator yang memiliki akun di sini."
+
+#: services.py
+#, python-format
+msgid "Password must be at least %(min)s characters."
+msgstr "Kata sandi harus sedikitnya %(min)s karakter."
+
+#: services.py
+#, python-format
+msgid "Password can be at most %(max)s characters."
+msgstr "Kata sandi paling panjang %(max)s karakter."
+
+#: services.py
+msgid "Your current password isn't right."
+msgstr "Kata sandi Anda saat ini tidak benar."
+
+#: services.py
+msgid "The two new passwords don't match."
+msgstr "Kedua kata sandi baru tidak cocok."
+
+#: services.py
+msgid "That account was deleted."
+msgstr "Akun itu telah dihapus."
+
+#: services.py
+msgid "Only local accounts have passwords to reset."
+msgstr "Hanya akun lokal yang kata sandinya dapat disetel ulang."
+
+#: services.py templates/reset_password.html
+msgid "This password reset link has expired or was already used. Ask an admin for a new one."
+msgstr "Tautan setel ulang kata sandi ini sudah kedaluwarsa atau sudah dipakai. Minta yang baru kepada admin."
+
+#: services.py
+msgid "The two passwords don't match."
+msgstr "Kedua kata sandi tidak cocok."
+
+#: services.py
+msgid "You cannot suspend yourself."
+msgstr "Anda tidak dapat menangguhkan diri sendiri."
+
+#: services.py
+msgid "You cannot silence yourself."
+msgstr "Anda tidak dapat membisukan diri sendiri."
+
+#: services.py
+msgid "Only local users can be silenced; suspend a remote user instead."
+msgstr "Hanya pengguna lokal yang dapat dibisukan; untuk pengguna jauh, gunakan penangguhan."
+
+#: services.py
+msgid "Only local users can be admins."
+msgstr "Hanya pengguna lokal yang dapat menjadi admin."
+
+#: services.py
+msgid "You cannot remove your own admin role."
+msgstr "Anda tidak dapat mencopot peran admin Anda sendiri."
+
+#: services.py
+msgid "Unknown kind of block."
+msgstr "Jenis blokir tidak dikenal."
+
+#: services.py
+msgid "Invalid domain."
+msgstr "Domain tidak valid."
+
+#: services.py
+msgid "Only local users have uploaded avatars."
+msgstr "Hanya pengguna lokal yang memiliki avatar unggahan."
+
+#: services.py
+msgid "Only local users can subscribe to threads."
+msgstr "Hanya pengguna lokal yang dapat berlangganan utas."
+
+#: services.py
+msgid "Only local users can edit their profile."
+msgstr "Hanya pengguna lokal yang dapat menyunting profilnya."
+
+#: services.py
+msgid "Only local users have signatures."
+msgstr "Hanya pengguna lokal yang memiliki tanda tangan."
+
+#: services.py
+msgid "Signatures are turned off on this server."
+msgstr "Tanda tangan dimatikan di server ini."
+
+#: services.py
+#, python-format
+msgid "Signatures can be at most %(limit)s characters (yours is %(length)s)."
+msgstr "Tanda tangan paling panjang %(limit)s karakter (milik Anda %(length)s)."
+
+#: services.py
+msgid "That account can't be deleted here."
+msgstr "Akun itu tidak dapat dihapus di sini."
+
+#: services.py
+msgid "That's not your password."
+msgstr "Itu bukan kata sandi Anda."
+
+#: services.py
+#, python-format
+msgid "Type your username, %(name)s, to confirm."
+msgstr "Ketik nama pengguna Anda, %(name)s, sebagai konfirmasi."
+
+#: services.py
+msgid "You're this server's only admin: make someone else an admin first."
+msgstr "Anda satu-satunya admin server ini: jadikan orang lain admin dulu."
+
+#: services.py
+msgid "That isn't an IP address or range (like 203.0.113.7 or 203.0.113.0/24)."
+msgstr "Itu bukan alamat atau rentang IP (seperti 203.0.113.7 atau 203.0.113.0/24)."
+
+#: services.py web/routes.py
+msgid "Admins only."
+msgstr "Khusus admin."
+
+#: services.py
+msgid "That range is too wide (at most /16 for IPv4 and /48 for IPv6)."
+msgstr "Rentang itu terlalu luas (paling besar /16 untuk IPv4 dan /48 untuk IPv6)."
+
+#: services.py
+msgid "That would ban your own address."
+msgstr "Itu akan mencekal alamat Anda sendiri."
+
+#: services.py
+msgid "Only local users can send messages."
+msgstr "Hanya pengguna lokal yang dapat mengirim pesan."
+
+#: services.py
+msgid "Choose who to send it to."
+msgstr "Pilih penerimanya."
+
+#: services.py
+#, python-format
+msgid "A conversation can have up to %(max)s people."
+msgstr "Satu percakapan dapat diikuti paling banyak %(max)s orang."
+
+#: services.py
+msgid "You can't send a message to yourself."
+msgstr "Anda tidak dapat mengirim pesan kepada diri sendiri."
+
+#: services.py
+#, python-format
+msgid "%(name)s's account is suspended."
+msgstr "Akun %(name)s ditangguhkan."
+
+#: services.py
+#, python-format
+msgid "Messages can't be delivered to %(name)s."
+msgstr "Pesan tidak dapat disampaikan ke %(name)s."
+
+#: services.py
+#, python-format
+msgid "%(name)s is on a server (like Lemmy) where private messages are one to one: message them on their own."
+msgstr ""
+"%(name)s ada di server (seperti Lemmy) yang pesan pribadinya hanya antara dua orang: kirimi pesan secara "
+"terpisah."
+
+#: services.py
+#, python-format
+msgid "%(name)s isn't accepting messages from you."
+msgstr "%(name)s tidak menerima pesan dari Anda."
+
+#: services.py
+msgid "You're not in that conversation."
+msgstr "Anda tidak ikut dalam percakapan itu."
+
+#: services.py
+msgid "Message"
+msgstr "Pesan"
+
+#: services.py
+msgid "There's nothing to save yet."
+msgstr "Belum ada yang bisa disimpan."
+
+#: services.py
+#, python-format
+msgid "Drafts can be at most %(max)s characters."
+msgstr "Draf paling panjang %(max)s karakter."
+
+#: services.py
+#, python-format
+msgid "You already have %(max)s saved drafts. Post or discard some first."
+msgstr "Anda sudah memiliki %(max)s draf tersimpan. Kirim atau buang beberapa dulu."
+
+#: services.py
+msgid "You can't like your own posts."
+msgstr "Anda tidak dapat menyukai kiriman Anda sendiri."
+
+#: services.py
+msgid "Give the category a name."
+msgstr "Beri nama kategorinya."
+
+#: services.py
+#, python-format
+msgid "Category names can be up to %(max)s characters."
+msgstr "Nama kategori paling panjang %(max)s karakter."
+
+#: services.py
+msgid "Only this server's subforums go on the front page."
+msgstr "Hanya subforum server ini yang tampil di halaman depan."
+
+#: services.py
+msgid "This server's own subforums are always on the front page."
+msgstr "Subforum milik server ini selalu tampil di halaman depan."
+
+#: services.py
+msgid "Give the group a name."
+msgstr "Beri nama grupnya."
+
+#: services.py
+#, python-format
+msgid "Group names can be up to %(max)s characters."
+msgstr "Nama grup paling panjang %(max)s karakter."
+
+#: services.py
+#, python-format
+msgid "There's already a group called %(name)s."
+msgstr "Sudah ada grup bernama %(name)s."
+
+#: services.py
+msgid "Unknown rule."
+msgstr "Aturan tidak dikenal."
+
+#: services.py
+#, python-format
+msgid "Only members of %(names)s can start threads here."
+msgstr "Hanya anggota %(names)s yang dapat memulai utas di sini."
+
+#: services.py
+#, python-format
+msgid "Only members of %(names)s can reply here."
+msgstr "Hanya anggota %(names)s yang dapat membalas di sini."
+
+#: services.py
+msgid "Public: anyone can read it, and it federates with other servers"
+msgstr "Publik: siapa pun dapat membacanya, dan terfederasi dengan server lain"
+
+#: services.py
+msgid "This server only: anyone can read it here, but it isn't sent to other servers"
+msgstr "Server ini saja: siapa pun dapat membacanya di sini, tetapi tidak dikirim ke server lain"
+
+#: services.py
+msgid "Members only: logged-in members of this server"
+msgstr "Anggota saja: anggota server ini yang sudah masuk"
+
+#: services.py
+msgid "Some groups only: members of the groups you choose"
+msgstr "Grup tertentu saja: anggota grup yang Anda pilih"
+
+#: services.py
+msgid "Only this server's subforums can be made private."
+msgstr "Hanya subforum server ini yang dapat dijadikan privat."
+
+#: services.py web/routes.py
+msgid "Choose who can read it."
+msgstr "Pilih siapa yang dapat membacanya."
+
+#: services.py web/routes.py
+msgid "Choose at least one group that can read it."
+msgstr "Pilih sedikitnya satu grup yang dapat membacanya."
+
+#: services.py
+msgid "Grey"
+msgstr "Abu-abu"
+
+#: services.py themes.py
+msgid "Blue"
+msgstr "Biru"
+
+#: services.py themes.py
+msgid "Green"
+msgstr "Hijau"
+
+#: services.py themes.py
+msgid "Amber"
+msgstr "Kuning sawo"
+
+#: services.py
+msgid "Red"
+msgstr "Merah"
+
+#: services.py
+msgid "Purple"
+msgstr "Ungu"
+
+#: services.py themes.py
+msgid "Teal"
+msgstr "Hijau kebiruan"
+
+#: services.py themes.py
+msgid "Pink"
+msgstr "Merah muda"
+
+#: services.py
+msgid "Give the tag a name."
+msgstr "Beri nama labelnya."
+
+#: services.py
+#, python-format
+msgid "Tags can be up to %(max)s characters."
+msgstr "Label paling panjang %(max)s karakter."
+
+#: services.py
+#, python-format
+msgid "There's already a tag called %(name)s."
+msgstr "Sudah ada label bernama %(name)s."
+
+#: services.py
+#, python-format
+msgid "A subforum can have up to %(max)s tags."
+msgstr "Satu subforum dapat memiliki paling banyak %(max)s label."
+
+#: services.py
+#, python-format
+msgid "There's no tag called %(name)s here: choose one of the subforum's tags."
+msgstr "Tidak ada label bernama %(name)s di sini: pilih salah satu label subforum ini."
+
+#: services.py
+msgid "You can't add tags."
+msgstr "Anda tidak dapat menambahkan label."
+
+#: services.py
+#, python-format
+msgid "This subforum has its full %(max)s tags: choose one of them."
+msgstr "Subforum ini sudah memiliki %(max)s label, jumlah maksimumnya: pilih salah satu."
+
+#: services.py
+msgid "Add some tags first."
+msgstr "Tambahkan beberapa label dulu."
+
+#: services.py
+msgid "That tag belongs to another subforum."
+msgstr "Label itu milik subforum lain."
+
+#: services.py
+#, python-format
+msgid "Only moderators can tag threads %(name)s."
+msgstr "Hanya moderator yang dapat memberi label %(name)s pada utas."
+
+#: services.py
+msgid "Choose a tag for your thread."
+msgstr "Pilih label untuk utas Anda."
+
+#: services.py web/routes.py
+msgid "Only the thread's author and moderators can change its tag."
+msgstr "Hanya penulis utas dan moderator yang dapat mengubah labelnya."
+
+#: services.py
+#, python-format
+msgid "Only moderators can change the %(name)s tag."
+msgstr "Hanya moderator yang dapat mengubah label %(name)s."
+
+#: services.py
+msgid "Subforums can only go inside this server's (undeleted) subforums."
+msgstr "Subforum hanya dapat ditempatkan di dalam subforum server ini (yang tidak dihapus)."
+
+#: services.py
+#, python-format
+msgid "You can only put subforums inside ones you moderate, and you don't moderate %(name)s."
+msgstr ""
+"Anda hanya dapat menempatkan subforum di dalam subforum yang Anda moderasi, dan Anda tidak memoderasi "
+"%(name)s."
+
+#: services.py
+msgid "A subforum can't go inside itself or one of its own subforums."
+msgstr "Subforum tidak dapat ditempatkan di dalam dirinya sendiri atau subforumnya sendiri."
+
+#: services.py
+#, python-format
+msgid "Subforums can be nested at most %(max)s levels deep."
+msgstr "Subforum dapat bersarang paling dalam %(max)s tingkat."
+
+#: services.py
+msgid "Only the moderators of the subforum it's inside can move it out."
+msgstr "Hanya moderator subforum yang memuatnya yang dapat mengeluarkannya."
+
+#: services.py templates/thread_new.html
+msgid "Never"
+msgstr "Tidak pernah"
+
+#: services.py
+msgid "A poll needs at least two different options, one per line."
+msgstr "Jajak pendapat memerlukan sedikitnya dua pilihan berbeda, satu per baris."
+
+#: services.py
+#, python-format
+msgid "A poll can have up to %(max)s options."
+msgstr "Jajak pendapat dapat memiliki paling banyak %(max)s pilihan."
+
+#: services.py
+#, python-format
+msgid "Poll options can be up to %(max)s characters."
+msgstr "Pilihan jajak pendapat paling panjang %(max)s karakter."
+
+#: services.py
+msgid "Choose when the poll closes."
+msgstr "Pilih kapan jajak pendapat ditutup."
+
+#: services.py
+msgid "This thread has no poll."
+msgstr "Utas ini tidak memiliki jajak pendapat."
+
+#: services.py
+msgid "That thread was deleted."
+msgstr "Utas itu telah dihapus."
+
+#: services.py
+msgid "This poll has closed."
+msgstr "Jajak pendapat ini sudah ditutup."
+
+#: services.py
+msgid "Choose an option first."
+msgstr "Pilih satu pilihan dulu."
+
+#: services.py
+msgid "This poll allows only one choice."
+msgstr "Jajak pendapat ini hanya membolehkan satu pilihan."
+
+#: services.py
+msgid "You've already voted. Votes on polls from other servers can't be changed."
+msgstr "Anda sudah memilih. Suara pada jajak pendapat dari server lain tidak dapat diubah."
+
+#: services.py
+msgid "Votes on polls from other servers can't be taken back."
+msgstr "Suara pada jajak pendapat dari server lain tidak dapat ditarik kembali."
+
+#: smilies.py
+msgid "Smile"
+msgstr "Senyum"
+
+#: smilies.py
+msgid "Grin"
+msgstr "Menyeringai"
+
+#: smilies.py
+msgid "Laughing"
+msgstr "Tertawa"
+
+#: smilies.py
+msgid "Wink"
+msgstr "Berkedip"
+
+#: smilies.py
+msgid "Tongue out"
+msgstr "Menjulurkan lidah"
+
+#: smilies.py
+msgid "Cool"
+msgstr "Keren"
+
+#: smilies.py
+msgid "Blushing"
+msgstr "Tersipu"
+
+#: smilies.py
+msgid "Neutral"
+msgstr "Netral"
+
+#: smilies.py
+msgid "Confused"
+msgstr "Bingung"
+
+#: smilies.py
+msgid "Rolling eyes"
+msgstr "Memutar bola mata"
+
+#: smilies.py
+msgid "Surprised"
+msgstr "Terkejut"
+
+#: smilies.py
+msgid "Shocked"
+msgstr "Kaget"
+
+#: smilies.py
+msgid "Sad"
+msgstr "Sedih"
+
+#: smilies.py
+msgid "Crying"
+msgstr "Menangis"
+
+#: smilies.py
+msgid "Angry"
+msgstr "Marah"
+
+#: smilies.py
+msgid "Heart"
+msgstr "Hati"
+
+#: subforum_css.py
+#, python-format
+msgid "A quoted text isn't closed on line %(line)s."
+msgstr "Teks dalam tanda kutip di baris %(line)s tidak ditutup."
+
+#: subforum_css.py
+#, python-format
+msgid "A comment isn't closed: it starts on line %(line)s."
+msgstr "Ada komentar yang tidak ditutup: mulai di baris %(line)s."
+
+#: subforum_css.py
+#, python-format
+msgid "There's a “%(char)s” too many on line %(line)s."
+msgstr "Ada “%(char)s” berlebih di baris %(line)s."
+
+#: subforum_css.py
+#, python-format
+msgid "A “%(char)s” is missing."
+msgstr "Ada “%(char)s” yang kurang."
+
+#: subforum_css.py
+msgid "There's an empty selector (a comma too many?)."
+msgstr "Ada selektor kosong (kelebihan koma?)."
+
+#: subforum_css.py
+msgid "Nested rules (&) aren't supported."
+msgstr "Aturan bersarang (&) tidak didukung."
+
+#: subforum_css.py
+#, python-format
+msgid "“%(selector)s” can't start with “%(char)s”."
+msgstr "“%(selector)s” tidak boleh diawali “%(char)s”."
+
+#: subforum_css.py
+#, python-format
+msgid "“%(selector)s” isn't supported."
+msgstr "“%(selector)s” tidak didukung."
+
+#: subforum_css.py
+msgid "Too many rules inside each other."
+msgstr "Terlalu banyak aturan di dalam aturan."
+
+#: subforum_css.py
+#, python-brace-format, python-format
+msgid "“%(rule)s” isn't followed by a { } block."
+msgstr "“%(rule)s” tidak diikuti blok { }."
+
+#: subforum_css.py
+#, python-format
+msgid "There's a “}” too many on line %(line)s."
+msgstr "Ada “}” berlebih di baris %(line)s."
+
+#: subforum_css.py
+#, python-format
+msgid "%(rule)s isn't allowed here."
+msgstr "%(rule)s tidak diizinkan di sini."
+
+#: subforum_css.py
+#, python-format
+msgid "There's a stray “;” on line %(line)s."
+msgstr "Ada “;” yang tidak pada tempatnya di baris %(line)s."
+
+#: subforum_css.py
+#, python-format
+msgid "The “{” on line %(line)s isn't closed."
+msgstr "“{” di baris %(line)s tidak ditutup."
+
+#: subforum_css.py
+#, python-format
+msgid "@%(name)s isn't allowed here."
+msgstr "@%(name)s tidak diizinkan di sini."
+
+#: subforum_css.py
+#, python-format
+msgid "Rules inside rules aren't supported (line %(line)s)."
+msgstr "Aturan di dalam aturan tidak didukung (baris %(line)s)."
+
+#: subforum_css.py
+#, python-format
+msgid "“%(part)s” isn't a keyframe: use from, to or a percentage."
+msgstr "“%(part)s” bukan keyframe: gunakan from, to, atau persentase."
+
+#: subforum_css.py
+#, python-format
+msgid "That's too long (max %(max)s characters)."
+msgstr "Itu terlalu panjang (maksimum %(max)s karakter)."
+
+#: subforum_css.py
+msgid "Backslashes aren't allowed: type the character itself."
+msgstr "Garis miring terbalik tidak diizinkan: ketik karakternya langsung."
+
+#: subforum_css.py
+msgid "Leave out <!-- and -->: only CSS goes here."
+msgstr "Hilangkan <!-- dan -->: di sini hanya untuk CSS."
+
+#: subforum_css.py
+msgid "Nothing can be loaded from an address."
+msgstr "Tidak ada yang boleh dimuat dari suatu alamat."
+
+#: subforum_css.py
+#, python-format
+msgid "%(name)s() isn't allowed (line %(line)s).%(why)s"
+msgstr "%(name)s() tidak diizinkan (baris %(line)s).%(why)s"
+
+#: themes.py
+msgid "Automatic"
+msgstr "Otomatis"
+
+#: themes.py
+msgid "Light or dark, following your device"
+msgstr "Terang atau gelap, mengikuti perangkat Anda"
+
+#: themes.py
+msgid "Light"
+msgstr "Terang"
+
+#: themes.py
+msgid "Cool greys and orange-red"
+msgstr "Abu-abu sejuk dan merah jingga"
+
+#: themes.py
+msgid "Dark"
+msgstr "Gelap"
+
+#: themes.py
+msgid "Easy on the eyes at night"
+msgstr "Nyaman di mata pada malam hari"
+
+#: themes.py
+msgid "Paper"
+msgstr "Kertas"
+
+#: themes.py
+msgid "Warm cream with a serif font"
+msgstr "Krem hangat dengan huruf berkait"
+
+#: themes.py
+msgid "Terminal"
+msgstr "Terminal"
+
+#: themes.py
+msgid "Green phosphor, monospace, square corners"
+msgstr "Fosfor hijau, huruf monospace, sudut siku"
+
+#: themes.py
+msgid "Amber phosphor, monospace, square corners"
+msgstr "Fosfor kuning sawo, huruf monospace, sudut siku"
+
+#: themes.py
+msgid "High contrast"
+msgstr "Kontras tinggi"
+
+#: themes.py
+msgid "Black and white, yellow links, underlined"
+msgstr "Hitam putih, tautan kuning bergaris bawah"
+
+#: themes.py
+msgid "Orange-red"
+msgstr "Merah jingga"
+
+#: themes.py
+msgid "Violet"
+msgstr "Lembayung"
+
+#: themes.py
+msgid "Orange"
+msgstr "Jingga"
+
+#: themes.py
+msgid "Slate"
+msgstr "Abu-abu batu"
+
+#: uploads.py
+#, python-format
+msgid "%(kinds)s or %(last)s"
+msgstr "%(kinds)s atau %(last)s"
+
+#: uploads.py
+#, python-format
+msgid "%(kinds)s, up to %(size)s"
+msgstr "%(kinds)s, hingga %(size)s"
+
+#: uploads.py
+#, python-format
+msgid "%(num)s bytes"
+msgstr "%(num)s bita"
+
+#: uploads.py
+msgid "Attachments are turned off on this server."
+msgstr "Lampiran dimatikan di server ini."
+
+#: uploads.py
+#, python-format
+msgid "That kind of file isn't allowed. Attach %(kinds)s."
+msgstr "Jenis berkas itu tidak diizinkan. Lampirkan %(kinds)s."
+
+#: uploads.py
+msgid "The attached file is empty."
+msgstr "Berkas yang dilampirkan kosong."
+
+#: uploads.py
+#, python-format
+msgid "The attached file is too big (%(size)s). The limit is %(limit)s."
+msgstr "Berkas yang dilampirkan terlalu besar (%(size)s). Batasnya %(limit)s."
+
+#: uploads.py
+msgid "The attached file isn't a valid image."
+msgstr "Berkas yang dilampirkan bukan gambar yang valid."
+
+#: uploads.py
+msgid "The attached file isn't a JPEG, PNG, GIF or WebP image."
+msgstr "Berkas yang dilampirkan bukan gambar JPEG, PNG, GIF, atau WebP."
+
+#: uploads.py
+msgid "The attached image has too many pixels."
+msgstr "Gambar yang dilampirkan memiliki terlalu banyak piksel."
+
+#: static/site.js templates/thread.html
+#, python-format
+msgid "Reply to post #%(num)s"
+msgstr "Balas kiriman #%(num)s"
+
+#: static/site.js
+msgid "Copied"
+msgstr "Disalin"
+
+#: static/site.js
+msgid "Copy this address:"
+msgstr "Salin alamat ini:"
+
+#: static/site.js
+msgid "Long quote: show all"
+msgstr "Kutipan panjang: tampilkan semua"
+
+#: static/site.js
+msgid "Show less"
+msgstr "Tampilkan lebih sedikit"
+
+#: static/site.js templates/bookmarks.html templates/macros.html
+msgid "Remove"
+msgstr "Hapus"
+
+#: static/site.js
+#, python-format
+msgid "Only %(max)s can be attached here: remove %(num)s."
+msgstr "Hanya %(max)s yang dapat dilampirkan di sini: hapus %(num)s."
+
+#: static/site.js
+msgid "bold text"
+msgstr "teks tebal"
+
+#: static/site.js
+msgid "italic text"
+msgstr "teks miring"
+
+#: static/site.js
+msgid "underlined text"
+msgstr "teks bergaris bawah"
+
+#: static/site.js
+msgid "struck text"
+msgstr "teks dicoret"
+
+#: static/site.js
+msgid "Link to which address?"
+msgstr "Tautan ke alamat mana?"
+
+#: static/site.js
+msgid "link text"
+msgstr "teks tautan"
+
+#: static/site.js
+msgid "Address of the picture?"
+msgstr "Alamat gambarnya?"
+
+#: static/site.js
+msgid "quoted text"
+msgstr "teks kutipan"
+
+#: static/site.js
+msgid "hidden text"
+msgstr "teks tersembunyi"
+
+#: static/site.js
+msgid "first item"
+msgstr "butir pertama"
+
+#: static/site.js templates/macros.html web/routes.py
+msgid "Heading"
+msgstr "Judul"
+
+#: static/site.js
+msgid "Address of the YouTube video? (Only a post's first video is shown as a player.)"
+msgstr "Alamat video YouTube-nya? (Hanya video pertama dalam satu kiriman yang ditampilkan sebagai pemutar.)"
+
+#: static/site.js
+msgid "That doesn't look like a YouTube address (youtube.com/… or youtu.be/…)."
+msgstr "Itu tidak tampak seperti alamat YouTube (youtube.com/… atau youtu.be/…)."
+
+#: static/site.js
+msgid "Not saving automatically while an older draft is waiting: load or discard it."
+msgstr "Tidak disimpan otomatis selama ada draf lama yang menunggu: muat atau buang draf itu."
+
+#: static/site.js
+#, python-format
+msgid "Draft saved at %(time)s."
+msgstr "Draf disimpan pukul %(time)s."
+
+#: static/site.js
+msgid "Couldn't save the draft."
+msgstr "Draf tidak dapat disimpan."
+
+#: static/site.js
+msgid "Load more"
+msgstr "Muat lagi"
+
+#: static/site.js
+msgid "Loading…"
+msgstr "Memuat…"
+
+#: static/site.js
+#, python-format
+msgid "%(num)s selected"
+msgstr "%(num)s dipilih"
+
+#: static/site.js templates/subforum.html templates/thread.html
+msgid "None selected"
+msgstr "Tidak ada yang dipilih"
+
+#: static/site.js
+#, python-format
+msgid "Delete the selected replies (%(num)s)?"
+msgstr "Hapus balasan yang dipilih (%(num)s)?"
+
+#: static/site.js
+#, python-format
+msgid "Delete the selected threads (%(num)s)?"
+msgstr "Hapus utas yang dipilih (%(num)s)?"
+
+#: static/site.js
+msgid "This is taking a while. Reload the page later to see new threads."
+msgstr "Ini butuh waktu agak lama. Muat ulang halaman nanti untuk melihat utas baru."
+
+#: templates/auth.html templates/base.html
+msgid "Sign up"
+msgstr "Daftar"
+
+#: templates/auth.html templates/base.html templates/reset_password.html
+msgid "Log in"
+msgstr "Masuk"
+
+#: templates/auth.html
+msgid "Create an account"
+msgstr "Buat akun"
+
+#: templates/auth.html
+msgid "Username"
+msgstr "Nama pengguna"
+
+#: templates/auth.html
+#, python-format
+msgid "2–32 characters: lowercase letters, digits, underscore. Your handle will be <code>@name@%(domain)s</code>."
+msgstr "2–32 karakter: huruf kecil, angka, garis bawah. Alamat Anda akan menjadi <code>@name@%(domain)s</code>."
+
+#: templates/auth.html
+msgid "Display name (optional)"
+msgstr "Nama tampilan (opsional)"
+
+#: templates/auth.html templates/settings.html
+msgid "Password"
+msgstr "Kata sandi"
+
+#: templates/auth.html
+msgid "Type the characters in the image"
+msgstr "Ketik karakter di dalam gambar"
+
+#: templates/auth.html
+msgid "A distorted image of 5 letters and digits"
+msgstr "Gambar terdistorsi berisi 5 huruf dan angka"
+
+#: templates/auth.html
+msgid "Not case-sensitive. Can't read it? <a href=\"/register\">Show a different image</a>."
+msgstr "Huruf besar dan kecil dianggap sama. Tidak terbaca? <a href=\"/register\">Tampilkan gambar lain</a>."
+
+#: templates/auth.html templates/nsfw_gate.html templates/settings.html
+msgid "I'm 18 or older and want to see NSFW content"
+msgstr "Saya berusia 18 tahun atau lebih dan ingin melihat konten NSFW"
+
+#: templates/auth.html
+msgid "Optional. You can change it later in your settings."
+msgstr "Opsional. Anda dapat mengubahnya nanti di pengaturan."
+
+#: templates/auth.html
+msgid "Already have an account? <a href=\"/login\">Log in</a>"
+msgstr "Sudah punya akun? <a href=\"/login\">Masuk</a>"
+
+#: templates/auth.html
+msgid "No account? <a href=\"/register\">Sign up</a>"
+msgstr "Belum punya akun? <a href=\"/register\">Daftar</a>"
+
+#: templates/base.html
+msgid "Search, or !forum@other.server"
+msgstr "Cari, atau !forum@server.lain"
+
+#: templates/base.html templates/discover.html templates/search.html
+msgid "Search"
+msgstr "Cari"
+
+#: templates/base.html
+msgid "Switch between light and dark"
+msgstr "Beralih antara terang dan gelap"
+
+#: templates/base.html
+msgid "Threads with posts you haven't read"
+msgstr "Utas dengan kiriman yang belum Anda baca"
+
+#: templates/base.html templates/notifications.html templates/unread.html
+msgid "Unread"
+msgstr "Belum dibaca"
+
+#: templates/base.html
+msgid "Reports waiting for a moderator"
+msgstr "Laporan yang menunggu moderator"
+
+#: templates/base.html
+#, python-format
+msgid "Reports (%(num)s)"
+msgstr "Laporan (%(num)s)"
+
+#: templates/base.html
+#, python-format
+msgid "Private messages (%(num)s unread)"
+msgstr "Pesan pribadi (%(num)s belum dibaca)"
+
+#: templates/base.html templates/messages.html
+msgid "Private messages"
+msgstr "Pesan pribadi"
+
+#: templates/base.html
+#, python-format
+msgid "Private messages, %(num)s unread"
+msgstr "Pesan pribadi, %(num)s belum dibaca"
+
+#: templates/base.html
+#, python-format
+msgid "Notifications (%(num)s unread)"
+msgstr "Notifikasi (%(num)s belum dibaca)"
+
+#: templates/base.html templates/notifications.html
+msgid "Notifications"
+msgstr "Notifikasi"
+
+#: templates/base.html
+#, python-format
+msgid "Notifications, %(num)s unread"
+msgstr "Notifikasi, %(num)s belum dibaca"
+
+#: templates/base.html
+msgid "Your account"
+msgstr "Akun Anda"
+
+#: templates/base.html
+#, python-format
+msgid "Account menu for %(username)s"
+msgstr "Menu akun %(username)s"
+
+#: templates/base.html
+#, python-format
+msgid "Signed in as @%(username)s"
+msgstr "Masuk sebagai @%(username)s"
+
+#: templates/base.html
+msgid "Your profile"
+msgstr "Profil Anda"
+
+#: templates/base.html templates/bookmarks.html
+msgid "Bookmarks"
+msgstr "Markah"
+
+#: templates/base.html templates/drafts.html
+msgid "Drafts"
+msgstr "Draf"
+
+#: templates/base.html templates/mod_panel.html templates/settings.html
+msgid "Settings"
+msgstr "Pengaturan"
+
+#: templates/base.html templates/index.html templates/subforum_new.html
+msgid "New subforum"
+msgstr "Subforum baru"
+
+#: templates/base.html templates/user.html
+msgid "Admin"
+msgstr "Admin"
+
+#: templates/base.html
+msgid "Log out"
+msgstr "Keluar"
+
+#: templates/base.html
+#, python-format
+msgid "Your account is silenced until %(time)s UTC: you can read, but not post or send messages."
+msgstr ""
+"Akun Anda dibisukan sampai %(time)s UTC: Anda bisa membaca, tetapi tidak bisa membuat kiriman atau mengirim"
+" pesan."
+
+#: templates/base.html
+msgid "Your account is silenced: you can read, but not post or send messages."
+msgstr "Akun Anda dibisukan: Anda bisa membaca, tetapi tidak bisa membuat kiriman atau mengirim pesan."
+
+#: templates/base.html templates/settings.html
+msgid "Theme"
+msgstr "Tema"
+
+#: templates/base.html
+msgid "Use"
+msgstr "Gunakan"
+
+#: templates/base.html
+msgid "Accent colour: links, buttons and highlights"
+msgstr "Warna aksen: tautan, tombol, dan sorotan"
+
+#: templates/base.html
+msgid "Accent"
+msgstr "Aksen"
+
+#: templates/base.html
+msgid "Use the site's own accent colour"
+msgstr "Gunakan warna aksen situs"
+
+#: templates/base.html
+msgid "reset"
+msgstr "setel ulang"
+
+#: templates/base.html templates/settings.html
+msgid "Language"
+msgstr "Bahasa"
+
+#: templates/base.html templates/discover.html
+msgid "Discover forums"
+msgstr "Jelajahi forum"
+
+#: templates/base.html templates/modlog.html
+msgid "Moderation log"
+msgstr "Log moderasi"
+
+#: templates/base.html templates/formatting_help.html templates/macros.html
+msgid "Formatting help"
+msgstr "Bantuan pemformatan"
+
+#: templates/base.html
+msgid "federated via ActivityPub"
+msgstr "terfederasi melalui ActivityPub"
+
+#: templates/bookmarks.html templates/history.html templates/reports.html
+#, python-format
+msgid "Reply by %(name)s"
+msgstr "Balasan oleh %(name)s"
+
+#: templates/bookmarks.html
+#, python-format
+msgid "Thread by %(name)s"
+msgstr "Utas oleh %(name)s"
+
+#: templates/bookmarks.html
+#, python-format
+msgid "in <a href=\"%(url)s\">%(title)s</a> (%(subforum)s)"
+msgstr "di <a href=\"%(url)s\">%(title)s</a> (%(subforum)s)"
+
+#: templates/bookmarks.html templates/drafts.html
+#, python-format
+msgid "saved %(time)s"
+msgstr "disimpan %(time)s"
+
+#: templates/bookmarks.html
+msgid "No bookmarks yet. Use <strong>Bookmark</strong> under any post to save it here."
+msgstr "Belum ada markah. Gunakan <strong>Markahi</strong> di bawah kiriman mana pun untuk menyimpannya di sini."
+
+#: templates/conversation.html
+msgid "and"
+msgstr "dan"
+
+#: templates/conversation.html
+#, python-format
+msgid "Messages with %(names)s"
+msgstr "Pesan dengan %(names)s"
+
+#: templates/conversation.html templates/messages.html
+msgid "Messages"
+msgstr "Pesan"
+
+#: templates/conversation.html
+#, python-format
+msgid "Conversation with %(names)s"
+msgstr "Percakapan dengan %(names)s"
+
+#: templates/conversation.html
+#, python-format
+msgid "New conversation with %(names)s"
+msgstr "Percakapan baru dengan %(names)s"
+
+#: templates/conversation.html
+msgid "Removes it from your messages only; the others keep their copy"
+msgstr "Hanya menghapusnya dari pesan Anda; yang lain tetap menyimpan salinannya"
+
+#: templates/conversation.html
+msgid "Delete conversation"
+msgstr "Hapus percakapan"
+
+#: templates/conversation.html
+#, python-format
+msgid "%(num)s people: you, %(names)s."
+msgstr "%(num)s orang: Anda, %(names)s."
+
+#: templates/conversation.html templates/history.html templates/thread.html templates/user.html
+msgid "edited"
+msgstr "disunting"
+
+#: templates/conversation.html
+msgid "read"
+msgstr "dibaca"
+
+#: templates/conversation.html
+msgid "read by everyone"
+msgstr "dibaca semua orang"
+
+#: templates/conversation.html
+msgid "not read yet"
+msgstr "belum dibaca"
+
+#: templates/conversation.html
+#, python-format
+msgid "%(name)s deleted this message."
+msgstr "%(name)s menghapus pesan ini."
+
+#: templates/conversation.html
+#, python-format
+msgid "No messages with %(names)s yet."
+msgstr "Belum ada pesan dengan %(names)s."
+
+#: templates/conversation.html
+#, python-format
+msgid "Write to %(names)s"
+msgstr "Tulis kepada %(names)s"
+
+#: templates/conversation.html
+#, python-format
+msgid "Send a message to %(names)s"
+msgstr "Kirim pesan kepada %(names)s"
+
+#: templates/conversation.html
+msgid "Write a private message"
+msgstr "Tulis pesan pribadi"
+
+#: templates/conversation.html
+msgid "Send"
+msgstr "Kirim"
+
+#: templates/conversation.html
+msgid "Messages to people on other servers are delivered to those servers, whose admins can read them too."
+msgstr "Pesan kepada orang di server lain disampaikan ke server tersebut, dan admin di sana juga dapat membacanya."
+
+#: templates/conversation.html
+msgid "Lemmy shows messages as one-to-one chats."
+msgstr "Lemmy menampilkan pesan sebagai percakapan dua orang."
+
+#: templates/crosspost.html templates/thread.html
+msgid "Crosspost"
+msgstr "Kirim silang"
+
+#: templates/crosspost.html
+msgid "Crosspost this thread"
+msgstr "Kirim silang utas ini"
+
+#: templates/crosspost.html
+msgid "Start a thread about it in another subforum. You can change the text before posting."
+msgstr "Mulai utas tentang ini di subforum lain. Anda dapat mengubah teksnya sebelum mengirim."
+
+#: templates/crosspost.html
+msgid "Already posted in:"
+msgstr "Sudah dikirim di:"
+
+#: templates/crosspost.html
+msgid "Post it in"
+msgstr "Kirim di"
+
+#: templates/crosspost.html
+msgid "Continue"
+msgstr "Lanjutkan"
+
+#: templates/crosspost.html
+msgid "These are the subforums here that you can start threads in, and the ones you follow on other servers."
+msgstr "Ini subforum di sini tempat Anda dapat memulai utas, dan yang Anda ikuti di server lain."
+
+#: templates/crosspost.html
+msgid "There's no other subforum you can start threads in."
+msgstr "Tidak ada subforum lain tempat Anda dapat memulai utas."
+
+#: templates/discover.html
+msgid "unfeature"
+msgstr "batalkan unggulan"
+
+#: templates/discover.html
+msgid "feature"
+msgstr "unggulkan"
+
+#: templates/discover.html
+msgid "unhide"
+msgstr "tampilkan lagi"
+
+#: templates/discover.html
+msgid "hide"
+msgstr "sembunyikan"
+
+#: templates/discover.html templates/index.html templates/macros.html templates/nsfw_gate.html
+#: templates/subforum.html templates/thread.html
+msgid "Adult content"
+msgstr "Konten dewasa"
+
+#: templates/discover.html
+msgid "Featured"
+msgstr "Unggulan"
+
+#: templates/discover.html
+msgid "Hidden"
+msgstr "Disembunyikan"
+
+#: templates/discover.html templates/user.html
+#, python-format
+msgid "%(num)s thread"
+msgid_plural "%(num)s threads"
+msgstr[0] "%(num)s utas"
+
+#: templates/discover.html templates/user.html
+#, python-format
+msgid "%(num)s post"
+msgid_plural "%(num)s posts"
+msgstr[0] "%(num)s kiriman"
+
+#: templates/discover.html templates/macros.html
+#, python-format
+msgid "active %(time)s"
+msgstr "aktif %(time)s"
+
+#: templates/discover.html
+msgid "Browse here"
+msgstr "Lihat di sini"
+
+#: templates/discover.html
+#, python-format
+msgid "Visit on %(domain)s"
+msgstr "Kunjungi di %(domain)s"
+
+#: templates/discover.html
+msgid "All servers"
+msgstr "Semua server"
+
+#: templates/discover.html
+#, python-format
+msgid "%(num)s user"
+msgid_plural "%(num)s users"
+msgstr[0] "%(num)s pengguna"
+
+#: templates/discover.html
+msgid "open sign-ups"
+msgstr "pendaftaran terbuka"
+
+#: templates/discover.html
+msgid "visit the site"
+msgstr "kunjungi situsnya"
+
+#: templates/discover.html
+msgid "Admin:"
+msgstr "Admin:"
+
+#: templates/discover.html
+msgid "all known servers"
+msgstr "semua server yang dikenal"
+
+#: templates/discover.html
+#, python-format
+msgid ""
+"Following forums on %(domain)s: %(num)s of %(total)s done. <a href=\"%(url)s\">Reload</a> to see how far "
+"it's got."
+msgstr ""
+"Mengikuti forum di %(domain)s: %(num)s dari %(total)s selesai. <a href=\"%(url)s\">Muat ulang</a> untuk "
+"melihat kemajuannya."
+
+#: templates/discover.html
+#, python-format
+msgid "Followed %(num)s forum on %(domain)s"
+msgid_plural "Followed %(num)s forums on %(domain)s"
+msgstr[0] "%(num)s forum di %(domain)s telah diikuti"
+
+#: templates/discover.html
+#, python-format
+msgid "(%(num)s already followed)"
+msgstr "(%(num)s sudah diikuti sebelumnya)"
+
+#: templates/discover.html
+#, python-format
+msgid "%(num)s couldn't be reached"
+msgstr "%(num)s tidak dapat dihubungi"
+
+#: templates/discover.html
+msgid "Follow them from your account, so their new threads come to this server"
+msgstr "Ikuti dari akun Anda, agar utas barunya masuk ke server ini"
+
+#: templates/discover.html
+#, python-format
+msgid "Follow all %(num)s forums"
+msgstr "Ikuti semua %(num)s forum"
+
+#: templates/discover.html
+#, python-format
+msgid "Follow the %(num)s most followed forums"
+msgstr "Ikuti %(num)s forum yang paling banyak diikuti"
+
+#: templates/discover.html
+#, python-format
+msgid "and the %(num)s NSFW ones"
+msgstr "dan %(num)s forum NSFW"
+
+#: templates/discover.html
+#, python-format
+msgid "From your account, so their new threads come to %(domain)s."
+msgstr "Dari akun Anda, agar utas barunya masuk ke %(domain)s."
+
+#: templates/discover.html
+#, python-format
+msgid ""
+"Forums on other servers that federate with %(domain)s: fedibbs servers first, then Lemmy, PieFed, Mbin and "
+"others. Following one here brings its threads to %(site)s and lets you reply from your account here."
+msgstr ""
+"Forum di server lain yang terfederasi dengan %(domain)s: server fedibbs lebih dulu, lalu Lemmy, PieFed, "
+"Mbin, dan lainnya. Mengikuti salah satunya di sini membawa utasnya ke %(site)s dan memungkinkan Anda "
+"membalas dari akun Anda di sini."
+
+#: templates/discover.html
+msgid "Search this server’s forums"
+msgstr "Cari di forum server ini"
+
+#: templates/discover.html
+msgid "Search forums and servers"
+msgstr "Cari forum dan server"
+
+#: templates/discover.html
+msgid "Search the directory"
+msgstr "Cari di direktori"
+
+#: templates/discover.html
+msgid "Software"
+msgstr "Perangkat lunak"
+
+#: templates/discover.html
+msgid "Any software"
+msgstr "Semua perangkat lunak"
+
+#: templates/discover.html
+msgid "NSFW forums are shown."
+msgstr "Forum NSFW ditampilkan."
+
+#: templates/discover.html
+msgid "Hide them"
+msgstr "Sembunyikan"
+
+#: templates/discover.html
+msgid "NSFW forums are hidden."
+msgstr "Forum NSFW disembunyikan."
+
+#: templates/discover.html templates/subforum.html
+msgid "I'm 18 or older"
+msgstr "Saya berusia 18 tahun atau lebih"
+
+#: templates/discover.html
+msgid "Show them"
+msgstr "Tampilkan"
+
+#: templates/discover.html
+#, python-format
+msgid "Featured by %(site)s"
+msgstr "Diunggulkan oleh %(site)s"
+
+#: templates/discover.html
+msgid "Forum"
+msgstr "Forum"
+
+#: templates/discover.html
+msgid "Subscribers"
+msgstr "Pelanggan"
+
+#: templates/discover.html
+msgid "fedibbs forums"
+msgstr "Forum fedibbs"
+
+#: templates/discover.html
+msgid "Other federated forums"
+msgstr "Forum terfederasi lainnya"
+
+#: templates/discover.html
+#, python-format
+msgid "All %(num)s forums on %(domain)s →"
+msgstr "Semua %(num)s forum di %(domain)s →"
+
+#: templates/discover.html
+#, python-format
+msgid "No forums matching “%(words)s”."
+msgstr "Tidak ada forum yang cocok dengan “%(words)s”."
+
+#: templates/discover.html
+msgid "No forums listed yet."
+msgstr "Belum ada forum yang terdaftar."
+
+#: templates/discover.html
+#, python-format
+msgid "This server doesn't list its forums. Search for one by its handle, like <code>!name@%(domain)s</code>."
+msgstr "Server ini tidak menampilkan daftar forumnya. Cari dengan alamatnya, misalnya <code>!name@%(domain)s</code>."
+
+#: templates/discover.html
+msgid "Nothing matches."
+msgstr "Tidak ada yang cocok."
+
+#: templates/discover.html
+msgid "No other fedibbs servers known yet."
+msgstr "Belum ada server fedibbs lain yang dikenal."
+
+#: templates/discover.html
+msgid "None known yet."
+msgstr "Belum ada yang dikenal."
+
+#: templates/discover.html
+#, python-format
+msgid ""
+"Servers appear here once something from them reaches %(domain)s, or when an admin adds one. Know a forum's "
+"address? Paste it into the search box at the top, like <code>!community@lemmy.example</code>"
+msgstr ""
+"Server muncul di sini setelah ada sesuatu darinya yang sampai ke %(domain)s, atau saat admin "
+"menambahkannya. Tahu alamat sebuah forum? Tempelkan ke kotak pencarian di atas, misalnya "
+"<code>!community@lemmy.example</code>"
+
+#: templates/discover.html
+msgid "(log in first)"
+msgstr "(masuk dulu)"
+
+#: templates/drafts.html
+msgid "Saved drafts"
+msgstr "Draf tersimpan"
+
+#: templates/drafts.html
+msgid "Discard"
+msgstr "Buang"
+
+#: templates/drafts.html
+msgid "No saved drafts. Use \"Save draft\" while writing a thread, reply or message to keep it for later."
+msgstr "Tidak ada draf tersimpan. Gunakan “Simpan draf” saat menulis utas, balasan, atau pesan untuk menyimpannya."
+
+#: templates/edit.html templates/thread.html
+msgid "Edit"
+msgstr "Sunting"
+
+#: templates/edit.html
+msgid "Edit thread"
+msgstr "Sunting utas"
+
+#: templates/edit.html
+msgid "Edit post"
+msgstr "Sunting kiriman"
+
+#: templates/edit.html templates/mod_panel.html templates/settings.html templates/thread.html
+msgid "Save"
+msgstr "Simpan"
+
+#: templates/error.html
+msgid "Error"
+msgstr "Kesalahan"
+
+#: templates/error.html
+msgid "Something went wrong"
+msgstr "Terjadi kesalahan"
+
+#: templates/error.html
+msgid "Members aren't limited: <a href=\"/login\">log in</a> or <a href=\"/register\">sign up</a>."
+msgstr "Anggota tidak dibatasi: <a href=\"/login\">masuk</a> atau <a href=\"/register\">daftar</a>."
+
+#: templates/error.html templates/nsfw_gate.html
+msgid "Back to the front page"
+msgstr "Kembali ke halaman depan"
+
+#: templates/formatting_help.html
+msgid ""
+"Posts can be written in <a href=\"#markdown\">Markdown</a> (CommonMark) or <a href=\"#bbcode\">BBCode</a>. "
+"Pick one with the <strong>Markdown / BBCode</strong> switch above the text box; your last choice is "
+"remembered. The <strong>Quote</strong> button under a post adds a quote of it to your reply in whichever "
+"syntax is selected."
+msgstr ""
+"Kiriman dapat ditulis dalam <a href=\"#markdown\">Markdown</a> (CommonMark) atau <a "
+"href=\"#bbcode\">BBCode</a>. Pilih dengan tombol <strong>Markdown / BBCode</strong> di atas kotak teks; "
+"pilihan terakhir Anda diingat. Tombol <strong>Kutip</strong> di bawah kiriman menambahkan kutipannya ke "
+"balasan Anda dalam sintaks yang dipilih."
+
+#: templates/formatting_help.html
+msgid ""
+"<strong>YouTube videos:</strong> paste a YouTube link anywhere in your post (in either syntax) and the "
+"video is shown under the post. Only the first YouTube link in a post becomes a video."
+msgstr ""
+"<strong>Video YouTube:</strong> tempelkan tautan YouTube di mana saja dalam kiriman Anda (dengan sintaks "
+"mana pun) dan videonya ditampilkan di bawah kiriman. Hanya tautan YouTube pertama dalam kiriman yang "
+"menjadi video."
+
+#: templates/formatting_help.html
+#, python-format
+msgid ""
+"<strong>Attachments:</strong> each thread or reply can have up to %(num)s attached files (%(kinds)s). "
+"Images are shown under the post."
+msgstr ""
+"<strong>Lampiran:</strong> setiap utas atau balasan dapat memiliki hingga %(num)s berkas lampiran "
+"(%(kinds)s). Gambar ditampilkan di bawah kiriman."
+
+#: templates/formatting_help.html
+msgid "You type"
+msgstr "Yang Anda ketik"
+
+#: templates/formatting_help.html
+msgid "You get"
+msgstr "Hasilnya"
+
+#: templates/formatting_help.html
+msgid ""
+"Markdown here is <a href=\"https://commonmark.org/help/\">CommonMark</a>, the same standard Lemmy, Mbin and"
+" most of the fediverse use, so posts look much the same there as here. On top of it you get GitHub-style "
+"tables and strikethrough, Lemmy-style spoilers, and a line break wherever you press Enter. To nest a list, "
+"indent the inner items to line up with the text of the item above (two spaces after <code>-</code>, three "
+"after <code>1.</code>)."
+msgstr ""
+"Markdown di sini adalah <a href=\"https://commonmark.org/help/\">CommonMark</a>, standar yang juga dipakai "
+"Lemmy, Mbin, dan sebagian besar fediverse, jadi kiriman tampak hampir sama di sana dan di sini. Selain itu "
+"tersedia tabel dan teks dicoret ala GitHub, spoiler ala Lemmy, dan ganti baris di mana pun Anda menekan "
+"Enter. Untuk membuat daftar bersarang, masukkan butir di dalamnya hingga sejajar dengan teks butir di "
+"atasnya (dua spasi setelah <code>-</code>, tiga setelah <code>1.</code>)."
+
+#: templates/formatting_help.html
+msgid ""
+"Inline spoilers are revealed by hovering over them or tapping them. Other fediverse software may show "
+"spoilers and quote headers as plain text."
+msgstr ""
+"Spoiler di dalam teks terbuka saat kursor diarahkan ke atasnya atau saat diketuk. Perangkat lunak fediverse"
+" lain mungkin menampilkan spoiler dan kepala kutipan sebagai teks biasa."
+
+#: templates/formatting_help.html
+msgid "Tags can be nested, e.g. <code>[b][i]bold italic[/i][/b]</code>. Tags that aren't closed are shown as typed."
+msgstr ""
+"Tag dapat bersarang, misalnya <code>[b][i]tebal miring[/i][/b]</code>. Tag yang tidak ditutup ditampilkan "
+"apa adanya."
+
+#: templates/history.html
+msgid "Edit history"
+msgstr "Riwayat suntingan"
+
+#: templates/history.html templates/reports.html
+#, python-format
+msgid "Opening post by %(name)s"
+msgstr "Kiriman pembuka oleh %(name)s"
+
+#: templates/history.html
+#, python-format
+msgid "%(num)s earlier version, newest first."
+msgid_plural "%(num)s earlier versions, newest first."
+msgstr[0] "%(num)s versi sebelumnya, terbaru lebih dulu."
+
+#: templates/history.html
+msgid "Only the author, moderators and admins can see this page."
+msgstr "Hanya penulis, moderator, dan admin yang dapat melihat halaman ini."
+
+#: templates/history.html
+msgid "Current version"
+msgstr "Versi saat ini"
+
+#: templates/history.html
+msgid "view in thread"
+msgstr "lihat di utas"
+
+#: templates/history.html
+#, python-format
+msgid "Version %(num)s"
+msgstr "Versi %(num)s"
+
+#: templates/history.html
+msgid "written"
+msgstr "ditulis"
+
+#: templates/history.html
+msgid "replaced"
+msgstr "diganti"
+
+#: templates/history.html
+msgid "Source"
+msgstr "Sumber"
+
+#: templates/index.html templates/search.html templates/subforum.html
+msgid "Subforums"
+msgstr "Subforum"
+
+#: templates/index.html
+msgid "Discover"
+msgstr "Jelajahi"
+
+#: templates/index.html
+msgid "Subforum"
+msgstr "Subforum"
+
+#: templates/index.html
+msgid "Other"
+msgstr "Lainnya"
+
+#: templates/index.html templates/subforum.html
+msgid "Threads"
+msgstr "Utas"
+
+#: templates/index.html templates/subforum.html
+msgid "Has threads with posts you haven't read"
+msgstr "Ada utas dengan kiriman yang belum Anda baca"
+
+#: templates/index.html templates/subforum.html
+msgid "New posts"
+msgstr "Kiriman baru"
+
+#: templates/index.html
+msgid "Subscribed"
+msgstr "Berlangganan"
+
+#: templates/index.html templates/subforum.html
+msgid "Subforums:"
+msgstr "Subforum:"
+
+#: templates/index.html
+msgid "No subforums yet."
+msgstr "Belum ada subforum."
+
+#: templates/index.html
+msgid "Create the first one."
+msgstr "Buat yang pertama."
+
+#: templates/index.html
+msgid "From other servers"
+msgstr "Dari server lain"
+
+#: templates/index.html
+msgid "Following"
+msgstr "Diikuti"
+
+#: templates/index.html
+msgid "Followed from other servers"
+msgstr "Diikuti dari server lain"
+
+#: templates/index.html
+msgid "Recent activity"
+msgstr "Aktivitas terbaru"
+
+#: templates/index.html templates/mod_panel.html
+msgid "Nothing yet."
+msgstr "Belum ada apa-apa."
+
+#: templates/index.html
+msgid "Join a subforum on another server"
+msgstr "Bergabung dengan subforum di server lain"
+
+#: templates/index.html
+msgid "<a href=\"/discover\">Browse the directory</a> of fedibbs, Lemmy and other forums"
+msgstr "<a href=\"/discover\">Jelajahi direktori</a> forum fedibbs, Lemmy, dan lainnya"
+
+#: templates/index.html
+msgid "Or enter one's address:"
+msgstr "Atau masukkan alamat salah satunya:"
+
+#: templates/index.html
+msgid "Find"
+msgstr "Cari"
+
+#: templates/macros.html templates/mod_panel.html
+msgid "Who can read it"
+msgstr "Siapa yang dapat membacanya"
+
+#: templates/macros.html
+msgid "Groups that can read it, for “Some groups only”:"
+msgstr "Grup yang dapat membacanya, untuk “Grup tertentu saja”:"
+
+#: templates/macros.html
+msgid "“Some groups only” needs groups: make them in Admin › Groups."
+msgstr "“Grup tertentu saja” memerlukan grup: buat di Admin › Grup."
+
+#: templates/macros.html
+msgid "Moderators and admins can always read it. Anything sent to other servers while it was public stays there."
+msgstr ""
+"Moderator dan admin selalu dapat membacanya. Apa pun yang sudah dikirim ke server lain selagi masih publik "
+"akan tetap ada di sana."
+
+#: templates/macros.html
+msgid "Moderate several at once"
+msgstr "Moderasi beberapa sekaligus"
+
+#: templates/macros.html
+msgid "Tag"
+msgstr "Label"
+
+#: templates/macros.html
+msgid "(optional)"
+msgstr "(opsional)"
+
+#: templates/macros.html
+msgid "Pick one or type a new one"
+msgstr "Pilih satu atau ketik yang baru"
+
+#: templates/macros.html
+msgid "Choose a tag"
+msgstr "Pilih label"
+
+#: templates/macros.html
+msgid "No tag"
+msgstr "Tanpa label"
+
+#: templates/macros.html
+msgid "Not sent to other servers"
+msgstr "Tidak dikirim ke server lain"
+
+#: templates/macros.html
+msgid "Only members of this server can read it"
+msgstr "Hanya anggota server ini yang dapat membacanya"
+
+#: templates/macros.html
+msgid "Only some groups can read it"
+msgstr "Hanya grup tertentu yang dapat membacanya"
+
+#: templates/macros.html
+msgid "This server only"
+msgstr "Server ini saja"
+
+#: templates/macros.html
+msgid "Members only"
+msgstr "Anggota saja"
+
+#: templates/macros.html
+msgid "Private"
+msgstr "Privat"
+
+#: templates/macros.html
+#, python-format
+msgid "Copy @%(handle)s, for mentions and messages"
+msgstr "Salin @%(handle)s, untuk sebutan dan pesan"
+
+#: templates/macros.html
+#, python-format
+msgid "Copy @%(handle)s"
+msgstr "Salin @%(handle)s"
+
+#: templates/macros.html
+#, python-format
+msgid "Threads tagged %(name)s"
+msgstr "Utas berlabel %(name)s"
+
+#: templates/macros.html
+msgid "Home"
+msgstr "Beranda"
+
+#: templates/macros.html
+#, python-format
+msgid "Select “%(title)s”"
+msgstr "Pilih “%(title)s”"
+
+#: templates/macros.html templates/thread.html
+msgid "Pinned"
+msgstr "Disematkan"
+
+#: templates/macros.html templates/thread.html
+msgid "Locked"
+msgstr "Dikunci"
+
+#: templates/macros.html
+msgid "Go to the first unread post"
+msgstr "Ke kiriman pertama yang belum dibaca"
+
+#: templates/macros.html templates/thread.html
+msgid "New"
+msgstr "Baru"
+
+#: templates/macros.html
+#, python-format
+msgid "last post by %(name)s"
+msgstr "kiriman terakhir oleh %(name)s"
+
+#: templates/macros.html templates/thread.html
+#, python-format
+msgid "in %(subforum)s"
+msgstr "di %(subforum)s"
+
+#: templates/macros.html
+msgid "Go to the last post"
+msgstr "Ke kiriman terakhir"
+
+#: templates/macros.html templates/reports.html
+#, python-format
+msgid "by %(name)s"
+msgstr "oleh %(name)s"
+
+#: templates/macros.html
+msgid "reply"
+msgid_plural "replies"
+msgstr[0] "balasan"
+
+#: templates/macros.html
+#, python-format
+msgid "last by %(name)s"
+msgstr "terakhir oleh %(name)s"
+
+#: templates/macros.html
+msgid "Go to the last reply"
+msgstr "Ke balasan terakhir"
+
+#: templates/macros.html templates/search.html
+msgid "Posts"
+msgstr "Kiriman"
+
+#: templates/macros.html
+msgid "Likes"
+msgstr "Suka"
+
+#: templates/macros.html
+msgid "Joined"
+msgstr "Bergabung"
+
+#: templates/macros.html
+msgid "Unlike"
+msgstr "Batal suka"
+
+#: templates/macros.html
+msgid "Like this post"
+msgstr "Sukai kiriman ini"
+
+#: templates/macros.html
+msgid "Liked"
+msgstr "Disukai"
+
+#: templates/macros.html
+msgid "Like"
+msgstr "Suka"
+
+#: templates/macros.html
+#, python-format
+msgid "Liked by %(names)s and %(num)s more"
+msgstr "Disukai oleh %(names)s dan %(num)s lainnya"
+
+#: templates/macros.html
+#, python-format
+msgid "Liked by %(names)s"
+msgstr "Disukai oleh %(names)s"
+
+#: templates/macros.html
+#, python-format
+msgid "%(num)s like"
+msgid_plural "%(num)s likes"
+msgstr[0] "%(num)s suka"
+
+#: templates/macros.html
+msgid "Preview"
+msgstr "Pratinjau"
+
+#: templates/macros.html
+msgid "Formatting syntax"
+msgstr "Sintaks pemformatan"
+
+#: templates/macros.html
+msgid "Formatting"
+msgstr "Pemformatan"
+
+#: templates/macros.html
+msgid "Bold (Ctrl+B)"
+msgstr "Tebal (Ctrl+B)"
+
+#: templates/macros.html
+msgid "Bold"
+msgstr "Tebal"
+
+#: templates/macros.html
+msgid "Italic (Ctrl+I)"
+msgstr "Miring (Ctrl+I)"
+
+#: templates/macros.html
+msgid "Italic"
+msgstr "Miring"
+
+#: templates/macros.html
+msgid "Underline (BBCode only)"
+msgstr "Garis bawah (hanya BBCode)"
+
+#: templates/macros.html
+msgid "Underline"
+msgstr "Garis bawah"
+
+#: templates/macros.html web/routes.py
+msgid "Strikethrough"
+msgstr "Coret"
+
+#: templates/macros.html
+msgid "Heading (Markdown only)"
+msgstr "Judul (hanya Markdown)"
+
+#: templates/macros.html
+msgid "Link (Ctrl+K)"
+msgstr "Tautan (Ctrl+K)"
+
+#: templates/macros.html web/routes.py
+msgid "Link"
+msgstr "Tautan"
+
+#: templates/macros.html
+msgid "Picture from a web address"
+msgstr "Gambar dari alamat web"
+
+#: templates/macros.html
+msgid "Picture"
+msgstr "Gambar"
+
+#: templates/macros.html templates/thread.html
+msgid "Quote"
+msgstr "Kutip"
+
+#: templates/macros.html web/routes.py
+msgid "Code"
+msgstr "Kode"
+
+#: templates/macros.html web/routes.py
+msgid "Spoiler"
+msgstr "Spoiler"
+
+#: templates/macros.html web/routes.py
+msgid "List"
+msgstr "Daftar"
+
+#: templates/macros.html web/routes.py
+msgid "Numbered list"
+msgstr "Daftar bernomor"
+
+#: templates/macros.html
+msgid "Horizontal rule (Markdown only)"
+msgstr "Garis mendatar (hanya Markdown)"
+
+#: templates/macros.html
+msgid "Horizontal rule"
+msgstr "Garis mendatar"
+
+#: templates/macros.html
+msgid "YouTube video"
+msgstr "Video YouTube"
+
+#: templates/macros.html
+msgid "Smilies and emoji"
+msgstr "Smiley dan emoji"
+
+#: templates/macros.html
+msgid "Smilies"
+msgstr "Smiley"
+
+#: templates/macros.html
+msgid "Emoji"
+msgstr "Emoji"
+
+#: templates/macros.html
+msgid "Pages"
+msgstr "Halaman"
+
+#: templates/macros.html
+msgid "&larr; Prev"
+msgstr "&larr; Sebelumnya"
+
+#: templates/macros.html
+msgid "Next &rarr;"
+msgstr "Berikutnya &rarr;"
+
+#: templates/macros.html
+msgid "Attached image"
+msgstr "Gambar lampiran"
+
+#: templates/macros.html
+msgid "file"
+msgstr "berkas"
+
+#: templates/macros.html
+msgid "Add files"
+msgstr "Tambah berkas"
+
+#: templates/macros.html
+msgid "Attach files"
+msgstr "Lampirkan berkas"
+
+#: templates/macros.html
+#, python-format
+msgid "(optional; up to %(num)s per post; %(kinds)s)"
+msgstr "(opsional; hingga %(num)s per kiriman; %(kinds)s)"
+
+#: templates/macros.html
+msgid "You can also paste images into the text box, or drop files onto it."
+msgstr "Anda juga dapat menempelkan gambar ke kotak teks, atau menjatuhkan berkas ke atasnya."
+
+#: templates/macros.html
+#, python-format
+msgid "You're editing your draft saved %(time)s."
+msgstr "Anda sedang menyunting draf yang disimpan %(time)s."
+
+#: templates/macros.html
+#, python-format
+msgid "You have a draft saved %(time)s."
+msgstr "Anda memiliki draf yang disimpan %(time)s."
+
+#: templates/macros.html
+msgid "Load draft"
+msgstr "Muat draf"
+
+#: templates/macros.html
+msgid "Discard draft"
+msgstr "Buang draf"
+
+#: templates/macros.html
+msgid "View live preview of post"
+msgstr "Tampilkan pratinjau langsung kiriman"
+
+#: templates/macros.html
+msgid "Save draft"
+msgstr "Simpan draf"
+
+#: templates/macros.html
+msgid "Poll"
+msgstr "Jajak pendapat"
+
+#: templates/macros.html
+msgid "Choose one or more"
+msgstr "Pilih satu atau lebih"
+
+#: templates/macros.html
+msgid "Choose one"
+msgstr "Pilih satu"
+
+#: templates/macros.html
+msgid "Closed"
+msgstr "Ditutup"
+
+#: templates/macros.html
+#, python-format
+msgid "closes %(time)s"
+msgstr "ditutup %(time)s"
+
+#: templates/macros.html
+msgid "Change vote"
+msgstr "Ubah suara"
+
+#: templates/macros.html
+msgid "Vote"
+msgstr "Pilih"
+
+#: templates/macros.html templates/report.html
+msgid "Cancel"
+msgstr "Batal"
+
+#: templates/macros.html
+msgid "Show results"
+msgstr "Tampilkan hasil"
+
+#: templates/macros.html
+#, python-format
+msgid "Your vote goes to %(domain)s and can't be changed."
+msgstr "Suara Anda dikirim ke %(domain)s dan tidak dapat diubah."
+
+#: templates/macros.html
+msgid "Your vote"
+msgstr "Suara Anda"
+
+#: templates/macros.html
+#, python-format
+msgid "%(num)s person voted"
+msgid_plural "%(num)s people voted"
+msgstr[0] "%(num)s orang telah memilih"
+
+#: templates/macros.html
+#, python-format
+msgid "counts from %(domain)s"
+msgstr "hitungan dari %(domain)s"
+
+#: templates/macros.html
+msgid "Change your vote"
+msgstr "Ubah suara Anda"
+
+#: templates/macros.html templates/subforum.html
+msgid "Remove it"
+msgstr "Tarik kembali"
+
+#: templates/macros.html
+msgid "your vote was sent and can't be changed"
+msgstr "suara Anda sudah dikirim dan tidak dapat diubah"
+
+#: templates/macros.html web/routes.py
+msgid "Log in to vote."
+msgstr "Masuk untuk memilih."
+
+#: templates/macros.html
+msgid "Log in to vote"
+msgstr "Masuk untuk memilih"
+
+#: templates/macros.html
+msgid "Reason (optional, shown in the moderation log)"
+msgstr "Alasan (opsional, tampil di log moderasi)"
+
+#: templates/macros.html
+msgid ""
+"Delete permanently: erase all its threads, replies, attachments, followers and moderators. This can't be "
+"undone."
+msgstr ""
+"Hapus permanen: hilangkan semua utas, balasan, lampiran, pengikut, dan moderatornya. Ini tidak dapat "
+"dibatalkan."
+
+#: templates/macros.html
+#, python-format
+msgid "For a permanent delete, type its name, <code>%(name)s</code>, to confirm"
+msgstr "Untuk menghapus permanen, ketik namanya, <code>%(name)s</code>, sebagai konfirmasi"
+
+#: templates/macros.html
+#, python-format
+msgid "Type its name, <code>%(name)s</code>, to confirm"
+msgstr "Ketik namanya, <code>%(name)s</code>, sebagai konfirmasi"
+
+#: templates/macros.html
+msgid "Delete permanently"
+msgstr "Hapus permanen"
+
+#: templates/macros.html
+msgid "Delete subforum"
+msgstr "Hapus subforum"
+
+#: templates/messages.html
+msgid "Username, or several with commas"
+msgstr "Nama pengguna, atau beberapa dipisah koma"
+
+#: templates/messages.html
+msgid "Who to message: usernames, or name@server for someone elsewhere"
+msgstr "Penerima pesan: nama pengguna, atau name@server untuk orang di server lain"
+
+#: templates/messages.html
+msgid "New message"
+msgstr "Pesan baru"
+
+#: templates/messages.html
+#, python-format
+msgid "%(num)s person"
+msgid_plural "%(num)s people"
+msgstr[0] "%(num)s orang"
+
+#: templates/messages.html
+#, python-format
+msgid "%(num)s new"
+msgstr "%(num)s baru"
+
+#: templates/messages.html
+msgid "You:"
+msgstr "Anda:"
+
+#: templates/messages.html
+msgid "deleted"
+msgstr "dihapus"
+
+#: templates/messages.html
+msgid ""
+"No messages yet. To start a conversation, enter a username above or use \"Send a private message\" on "
+"someone's profile."
+msgstr ""
+"Belum ada pesan. Untuk memulai percakapan, masukkan nama pengguna di atas atau gunakan “Kirim pesan "
+"pribadi” di profil seseorang."
+
+#: templates/messages.html
+msgid ""
+"Private messages are only visible to the people in the conversation (and this server's admins can read the "
+"database). To write to several people at once, separate their names with commas. People on other servers "
+"work too: enter them as <code>name@server</code>. Lemmy only has one-to-one messages, so its users can't be"
+" added to a group."
+msgstr ""
+"Pesan pribadi hanya terlihat oleh orang dalam percakapan (dan admin server ini dapat membaca basis "
+"datanya). Untuk menulis kepada beberapa orang sekaligus, pisahkan nama mereka dengan koma. Orang di server "
+"lain juga bisa: masukkan sebagai <code>name@server</code>. Lemmy hanya mendukung pesan antara dua orang, "
+"jadi penggunanya tidak dapat ditambahkan ke grup."
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Moderate %(subforum)s"
+msgstr "Moderasi %(subforum)s"
+
+#: templates/mod_panel.html
+msgid "Moderation"
+msgstr "Moderasi"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Moderation: %(subforum)s"
+msgstr "Moderasi: %(subforum)s"
+
+#: templates/mod_panel.html
+#, python-format
+msgid ""
+"You moderate this subforum from here: what you do is sent to %(domain)s, its own server, which passes it "
+"on. You can lock, pin and delete in its threads, and ban people below. Its settings and moderators are "
+"changed there."
+msgstr ""
+"Anda memoderasi subforum ini dari sini: tindakan Anda dikirim ke %(domain)s, server aslinya, yang lalu "
+"meneruskannya. Anda dapat mengunci, menyematkan, dan menghapus di utasnya, serta mencekal orang di bawah. "
+"Pengaturan dan moderatornya diubah di sana."
+
+#: templates/mod_panel.html templates/reports.html
+msgid "Reports"
+msgstr "Laporan"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "(%(num)s open)"
+msgstr "(%(num)s terbuka)"
+
+#: templates/mod_panel.html templates/subforum_new.html
+msgid "Description (Markdown)"
+msgstr "Deskripsi (Markdown)"
+
+#: templates/mod_panel.html templates/subforum_new.html
+msgid "Only moderators can start threads"
+msgstr "Hanya moderator yang dapat memulai utas"
+
+#: templates/mod_panel.html templates/subforum_new.html
+msgid "NSFW: this subforum is for adult content"
+msgstr "NSFW: subforum ini untuk konten dewasa"
+
+#: templates/mod_panel.html
+msgid "Save settings"
+msgstr "Simpan pengaturan"
+
+#: templates/mod_panel.html
+msgid "Logo and CSS"
+msgstr "Logo dan CSS"
+
+#: templates/mod_panel.html
+msgid "This subforum's logo"
+msgstr "Logo subforum ini"
+
+#: templates/mod_panel.html
+msgid "Logo"
+msgstr "Logo"
+
+#: templates/mod_panel.html templates/settings.html
+#, python-format
+msgid "PNG, JPEG, GIF or WebP, up to %(size)s. It's cropped to a square and shrunk to 128×128."
+msgstr "PNG, JPEG, GIF, atau WebP, hingga %(size)s. Gambar dipotong menjadi persegi dan diperkecil menjadi 128×128."
+
+#: templates/mod_panel.html
+msgid "Other servers show it too."
+msgstr "Server lain juga menampilkannya."
+
+#: templates/mod_panel.html
+msgid "Replace logo"
+msgstr "Ganti logo"
+
+#: templates/mod_panel.html
+msgid "Upload logo"
+msgstr "Unggah logo"
+
+#: templates/mod_panel.html
+msgid "Remove logo"
+msgstr "Hapus logo"
+
+#: templates/mod_panel.html
+msgid "CSS for this subforum and its threads"
+msgstr "CSS untuk subforum ini dan utasnya"
+
+#: templates/mod_panel.html
+msgid "What you can use"
+msgstr "Yang dapat Anda gunakan"
+
+#: templates/mod_panel.html
+msgid ""
+"It styles everything below the site's header, on this server only. This page never uses it, so you can "
+"always come back and fix it. Readers can turn it off in their settings."
+msgstr ""
+"CSS ini menata semua yang ada di bawah kepala situs, hanya di server ini. Halaman ini tidak pernah "
+"memakainya, jadi Anda selalu dapat kembali dan memperbaikinya. Pembaca dapat mematikannya di pengaturan "
+"mereka."
+
+#: templates/mod_panel.html
+msgid ""
+"<code>:root</code> is the whole area. Set the site's colours there: <code>--bg</code>, "
+"<code>--panel</code>, <code>--text</code>, <code>--muted</code>, <code>--line</code>, "
+"<code>--accent</code>, <code>--accent-ink</code> (text on the accent) and <code>--tag</code>; also "
+"<code>--radius</code> and <code>--font</code>."
+msgstr ""
+"<code>:root</code> adalah seluruh area. Atur warna situs di sana: <code>--bg</code>, <code>--panel</code>, "
+"<code>--text</code>, <code>--muted</code>, <code>--line</code>, <code>--accent</code>, <code>--accent-"
+"ink</code> (teks di atas warna aksen), dan <code>--tag</code>; juga <code>--radius</code> dan "
+"<code>--font</code>."
+
+#: templates/mod_panel.html
+#, python-brace-format
+msgid "Colours set there replace every theme's. For one theme: <code>[data-theme=dark] { --bg: #101810; }</code>"
+msgstr ""
+"Warna yang diatur di sana menggantikan warna semua tema. Untuk satu tema saja: <code>[data-theme=dark] { "
+"--bg: #101810; }</code>"
+
+#: templates/mod_panel.html
+msgid ""
+"Useful classes: <code>.heading-row</code>, <code>.threads</code>, <code>.thread-row</code>, "
+"<code>.post</code>, <code>.post-author</code>, <code>.post-body</code>, <code>.box</code>, "
+"<code>.btn</code>"
+msgstr ""
+"Kelas yang berguna: <code>.heading-row</code>, <code>.threads</code>, <code>.thread-row</code>, "
+"<code>.post</code>, <code>.post-author</code>, <code>.post-body</code>, <code>.box</code>, "
+"<code>.btn</code>"
+
+#: templates/mod_panel.html
+msgid ""
+"Not allowed: <code>url()</code>, <code>@import</code>, <code>@font-face</code>, rules inside rules, and "
+"backslashes."
+msgstr ""
+"Tidak diizinkan: <code>url()</code>, <code>@import</code>, <code>@font-face</code>, aturan di dalam aturan,"
+" dan garis miring terbalik."
+
+#: templates/mod_panel.html
+msgid "Save CSS"
+msgstr "Simpan CSS"
+
+#: templates/mod_panel.html
+msgid "This subforum has CSS, but an admin turned subforum CSS off."
+msgstr "Subforum ini memiliki CSS, tetapi admin mematikan CSS subforum."
+
+#: templates/mod_panel.html
+msgid "Where it's shown"
+msgstr "Tempat tampilnya"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Inside <a href=\"%(url)s\">%(subforum)s</a>."
+msgstr "Di dalam <a href=\"%(url)s\">%(subforum)s</a>."
+
+#: templates/mod_panel.html
+#, python-format
+msgid "On the front page, under %(category)s."
+msgstr "Di halaman depan, di bawah %(category)s."
+
+#: templates/mod_panel.html
+msgid "On the front page."
+msgstr "Di halaman depan."
+
+#: templates/mod_panel.html
+msgid "Show it inside"
+msgstr "Tampilkan di dalam"
+
+#: templates/mod_panel.html
+msgid "On the front page"
+msgstr "Di halaman depan"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Inside %(depth)s%(name)s"
+msgstr "Di dalam %(depth)s%(name)s"
+
+#: templates/mod_panel.html templates/thread.html
+msgid "Move"
+msgstr "Pindahkan"
+
+#: templates/mod_panel.html
+msgid ""
+"You can put it inside a subforum you moderate. Only this server shows the nesting: to other servers it's a "
+"forum of its own."
+msgstr ""
+"Anda dapat menempatkannya di dalam subforum yang Anda moderasi. Hanya server ini yang menampilkan susunan "
+"itu: bagi server lain, ini forum tersendiri."
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Only the moderators of %(subforum)s can move it out."
+msgstr "Hanya moderator %(subforum)s yang dapat mengeluarkannya."
+
+#: templates/mod_panel.html
+msgid "Thread tags"
+msgstr "Label utas"
+
+#: templates/mod_panel.html
+msgid ""
+"Labels people pick for their threads, such as Question or Review. They're shown before the title, and "
+"readers can list just the threads with one. Only this server shows them. Tick <em>Moderators only</em> for "
+"tags such as Announcement or Solved, which only moderators can put on or take off."
+msgstr ""
+"Label yang dipilih orang untuk utasnya, misalnya Pertanyaan atau Ulasan. Label tampil sebelum judul, dan "
+"pembaca dapat menampilkan hanya utas dengan label tertentu. Hanya server ini yang menampilkannya. Centang "
+"<em>Moderator saja</em> untuk label seperti Pengumuman atau Terjawab, yang hanya dapat dipasang atau "
+"dilepas oleh moderator."
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Name of %(name)s"
+msgstr "Nama %(name)s"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Colour of %(name)s"
+msgstr "Warna %(name)s"
+
+#: templates/mod_panel.html
+msgid "Only moderators can put it on a thread or take it off"
+msgstr "Hanya moderator yang dapat memasangnya pada utas atau melepasnya"
+
+#: templates/mod_panel.html
+msgid "Moderators only"
+msgstr "Moderator saja"
+
+#: templates/mod_panel.html
+msgid "Move up"
+msgstr "Naikkan"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Move %(name)s up"
+msgstr "Naikkan %(name)s"
+
+#: templates/mod_panel.html
+msgid "Move down"
+msgstr "Turunkan"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Move %(name)s down"
+msgstr "Turunkan %(name)s"
+
+#: templates/mod_panel.html
+msgid "Its threads lose the tag"
+msgstr "Utasnya kehilangan label ini"
+
+#: templates/mod_panel.html templates/subforum.html templates/thread.html templates/user.html
+msgid "Delete"
+msgstr "Hapus"
+
+#: templates/mod_panel.html
+msgid "New tag, such as Question"
+msgstr "Label baru, misalnya Pertanyaan"
+
+#: templates/mod_panel.html
+msgid "New tag"
+msgstr "Label baru"
+
+#: templates/mod_panel.html
+msgid "Colour"
+msgstr "Warna"
+
+#: templates/mod_panel.html
+msgid "Add tag"
+msgstr "Tambah label"
+
+#: templates/mod_panel.html
+msgid "Anyone posting here can add a tag by typing a new one; it joins this list."
+msgstr ""
+"Siapa pun yang mengirim di sini dapat menambahkan label dengan mengetik yang baru; label itu masuk ke "
+"daftar ini."
+
+#: templates/mod_panel.html
+msgid "People pick from these tags; only moderators add them."
+msgstr "Orang memilih dari label ini; hanya moderator yang menambahkannya."
+
+#: templates/mod_panel.html
+msgid "Only let moderators add tags"
+msgstr "Hanya izinkan moderator menambahkan label"
+
+#: templates/mod_panel.html
+msgid "Let members add tags"
+msgstr "Izinkan anggota menambahkan label"
+
+#: templates/mod_panel.html
+msgid "New threads need a tag (moderators aside)."
+msgstr "Utas baru memerlukan label (kecuali dari moderator)."
+
+#: templates/mod_panel.html
+msgid "Tags are optional."
+msgstr "Label bersifat opsional."
+
+#: templates/mod_panel.html
+msgid "Make them optional"
+msgstr "Jadikan opsional"
+
+#: templates/mod_panel.html
+msgid "Require one on new threads"
+msgstr "Wajibkan pada utas baru"
+
+#: templates/mod_panel.html
+msgid ""
+"It's inside a subforum that isn't public, so it stays on this server too, and only those who can read that "
+"one can read it."
+msgstr ""
+"Subforum ini berada di dalam subforum yang tidak publik, jadi ia juga tetap di server ini saja, dan hanya "
+"yang dapat membaca subforum itu yang dapat membacanya."
+
+#: templates/mod_panel.html
+msgid "Who can post"
+msgstr "Siapa yang dapat mengirim"
+
+#: templates/mod_panel.html
+msgid ""
+"Limit starting threads or replying to members of some groups. Tick none for no limit. Moderators can always"
+" post; people on other servers can't be in groups, so a limit shuts them out."
+msgstr ""
+"Batasi memulai utas atau membalas hanya untuk anggota grup tertentu. Jangan centang apa pun jika tidak "
+"ingin dibatasi. Moderator selalu dapat mengirim; orang di server lain tidak dapat masuk grup, jadi "
+"pembatasan ini menutup akses mereka."
+
+#: templates/mod_panel.html
+msgid "Start threads"
+msgstr "Memulai utas"
+
+#: templates/mod_panel.html
+msgid "only these groups"
+msgstr "hanya grup ini"
+
+#: templates/mod_panel.html
+msgid "everyone"
+msgstr "semua orang"
+
+#: templates/mod_panel.html
+msgid ""
+"An admin can make groups of members (Admin › Groups); you can then let only some groups start threads or "
+"reply here."
+msgstr ""
+"Admin dapat membuat grup anggota (Admin › Grup); setelah itu Anda dapat membatasi agar hanya grup tertentu "
+"yang memulai utas atau membalas di sini."
+
+#: templates/mod_panel.html
+msgid "Slow mode"
+msgstr "Mode lambat"
+
+#: templates/mod_panel.html
+msgid ""
+"For when a crowd turns up: each person can post here only once in the time you choose. Moderators aren't "
+"limited. People on other servers who post again too soon have their posts held for you to check."
+msgstr ""
+"Untuk saat ramai: setiap orang hanya dapat mengirim satu kali di sini dalam waktu yang Anda pilih. "
+"Moderator tidak dibatasi. Jika orang di server lain mengirim lagi terlalu cepat, kirimannya ditahan untuk "
+"Anda periksa."
+
+#: templates/mod_panel.html
+msgid "One post per person every"
+msgstr "Satu kiriman per orang setiap"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "One post every %(time)s"
+msgstr "Satu kiriman setiap %(time)s"
+
+#: templates/mod_panel.html
+msgid "Bans"
+msgstr "Cekal"
+
+#: templates/mod_panel.html
+msgid "user or user@other.server"
+msgstr "pengguna atau pengguna@server.lain"
+
+#: templates/mod_panel.html templates/thread.html
+msgid "How long"
+msgstr "Berapa lama"
+
+#: templates/mod_panel.html
+msgid "Delete their content here"
+msgstr "Hapus konten orang ini di sini"
+
+#: templates/mod_panel.html
+msgid "Ban"
+msgstr "Cekal"
+
+#: templates/mod_panel.html
+msgid "User"
+msgstr "Pengguna"
+
+#: templates/mod_panel.html
+msgid "Since"
+msgstr "Sejak"
+
+#: templates/mod_panel.html
+msgid "Until"
+msgstr "Sampai"
+
+#: templates/mod_panel.html
+msgid "Until a moderator lifts it"
+msgstr "Sampai moderator mencabutnya"
+
+#: templates/mod_panel.html
+msgid "ended"
+msgstr "berakhir"
+
+#: templates/mod_panel.html
+msgid "Unban"
+msgstr "Cabut cekal"
+
+#: templates/mod_panel.html
+msgid "No bans."
+msgstr "Tidak ada cekal."
+
+#: templates/mod_panel.html
+msgid "Delete this subforum"
+msgstr "Hapus subforum ini"
+
+#: templates/mod_panel.html
+msgid ""
+"Admins only. It disappears for everyone but admins, with all its threads, and stops taking posts; servers "
+"that follow it are told it's gone. An admin can restore it later from the Admin page, unless it was deleted"
+" permanently. Its name stays taken either way."
+msgstr ""
+"Khusus admin. Subforum menghilang bagi semua orang kecuali admin, beserta semua utasnya, dan berhenti "
+"menerima kiriman; server yang mengikutinya diberi tahu bahwa subforum ini sudah tidak ada. Admin dapat "
+"memulihkannya nanti dari halaman Admin, kecuali jika dihapus permanen. Namanya tetap terpakai."
+
+#: templates/mod_panel.html templates/subforum.html
+msgid "Moderators"
+msgstr "Moderator"
+
+#: templates/mod_panel.html
+msgid "remove"
+msgstr "copot"
+
+#: templates/mod_panel.html
+msgid "user"
+msgstr "pengguna"
+
+#: templates/mod_panel.html
+msgid "New moderator"
+msgstr "Moderator baru"
+
+#: templates/mod_panel.html
+msgid "Add moderator"
+msgstr "Tambah moderator"
+
+#: templates/mod_panel.html
+msgid ""
+"Someone on another server moderates from there: they can delete, lock, pin and ban, if their server lets "
+"them. Settings, tags, approvals, moving, merging and splitting are only done here."
+msgstr ""
+"Orang di server lain memoderasi dari sana: mereka dapat menghapus, mengunci, menyematkan, dan mencekal, "
+"jika server mereka mengizinkan. Pengaturan, label, persetujuan, pemindahan, penggabungan, dan pemecahan "
+"hanya dilakukan di sini."
+
+#: templates/mod_panel.html
+msgid "Recent actions"
+msgstr "Tindakan terbaru"
+
+#: templates/mod_panel.html
+msgid "system"
+msgstr "sistem"
+
+#: templates/modlog.html
+msgid "When"
+msgstr "Kapan"
+
+#: templates/modlog.html
+msgid "Where"
+msgstr "Di mana"
+
+#: templates/modlog.html
+msgid "Action"
+msgstr "Tindakan"
+
+#: templates/modlog.html
+msgid "Target"
+msgstr "Sasaran"
+
+#: templates/modlog.html templates/search.html
+msgid "By"
+msgstr "Oleh"
+
+#: templates/modlog.html
+msgid "whole site"
+msgstr "seluruh situs"
+
+#: templates/modlog.html
+msgid "No moderation actions yet."
+msgstr "Belum ada tindakan moderasi."
+
+#: templates/notifications.html
+msgid "Mark all as read"
+msgstr "Tandai semua sudah dibaca"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> quoted you in <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> mengutip Anda di <strong>%(thread)s</strong>"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> mentioned you in <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> menyebut Anda di <strong>%(thread)s</strong>"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> approved your reply in <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> menyetujui balasan Anda di <strong>%(thread)s</strong>"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> approved your thread <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> menyetujui utas Anda <strong>%(thread)s</strong>"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> rejected your reply in <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> menolak balasan Anda di <strong>%(thread)s</strong>"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> rejected your thread <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> menolak utas Anda <strong>%(thread)s</strong>"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> replied in <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> membalas di <strong>%(thread)s</strong>"
+
+#: templates/notifications.html
+msgid ""
+"No notifications yet. You'll get one when someone quotes or @mentions you, or replies in a thread you've "
+"subscribed to."
+msgstr ""
+"Belum ada notifikasi. Anda akan mendapatkannya saat seseorang mengutip atau @menyebut Anda, atau membalas "
+"di utas yang Anda langgani."
+
+#: templates/nsfw_gate.html
+#, python-format
+msgid "This thread in <strong>%(subforum)s</strong> is marked NSFW."
+msgstr "Utas di <strong>%(subforum)s</strong> ini ditandai NSFW."
+
+#: templates/nsfw_gate.html
+#, python-format
+msgid "<strong>%(subforum)s</strong> is marked NSFW."
+msgstr "<strong>%(subforum)s</strong> ditandai NSFW."
+
+#: templates/nsfw_gate.html
+msgid "NSFW content is hidden in your settings."
+msgstr "Konten NSFW disembunyikan di pengaturan Anda."
+
+#: templates/nsfw_gate.html
+msgid "NSFW content is hidden for visitors who haven't confirmed their age."
+msgstr "Konten NSFW disembunyikan dari pengunjung yang belum mengonfirmasi usianya."
+
+#: templates/nsfw_gate.html templates/subforum.html
+msgid "Show NSFW content"
+msgstr "Tampilkan konten NSFW"
+
+#: templates/nsfw_gate.html
+msgid "You can change this later in <a href=\"/settings\">Settings</a>."
+msgstr "Anda dapat mengubahnya nanti di <a href=\"/settings\">Pengaturan</a>."
+
+#: templates/nsfw_gate.html
+msgid "This lasts until you close your browser or log in. Logged-in users choose in their settings."
+msgstr "Ini berlaku sampai Anda menutup peramban atau masuk. Pengguna yang sudah masuk memilihnya di pengaturan."
+
+#: templates/nsfw_gate.html
+#, python-format
+msgid "Back to %(subforum)s"
+msgstr "Kembali ke %(subforum)s"
+
+#: templates/report.html
+msgid "Report a post"
+msgstr "Laporkan kiriman"
+
+#: templates/report.html
+#, python-format
+msgid "By %(name)s:"
+msgstr "Oleh %(name)s:"
+
+#: templates/report.html
+msgid "What's wrong with it?"
+msgstr "Apa masalahnya?"
+
+#: templates/report.html
+msgid "e.g. spam, harassment, breaks the subforum's rules"
+msgstr "mis. spam, pelecehan, melanggar aturan subforum"
+
+#: templates/report.html
+#, python-format
+msgid ""
+"Only the moderators of %(subforum)s and this server's admins see reports. The person you report isn't told "
+"who reported them."
+msgstr ""
+"Hanya moderator %(subforum)s dan admin server ini yang melihat laporan. Orang yang Anda laporkan tidak "
+"diberi tahu siapa pelapornya."
+
+#: templates/report.html
+#, python-format
+msgid ""
+"This subforum is on %(domain)s, so your report is sent to its moderators there (they see your username), "
+"and to this server's admins."
+msgstr ""
+"Subforum ini ada di %(domain)s, jadi laporan Anda dikirim ke moderatornya di sana (mereka melihat nama "
+"pengguna Anda) dan ke admin server ini."
+
+#: templates/report.html
+msgid "Send report"
+msgstr "Kirim laporan"
+
+#: templates/reports.html
+msgid "Open"
+msgstr "Terbuka"
+
+#: templates/reports.html
+msgid "Handled"
+msgstr "Ditangani"
+
+#: templates/reports.html
+msgid "All subforums"
+msgstr "Semua subforum"
+
+#: templates/reports.html
+msgid "No open reports."
+msgstr "Tidak ada laporan terbuka."
+
+#: templates/reports.html
+msgid "No handled reports yet."
+msgstr "Belum ada laporan yang ditangani."
+
+#: templates/reports.html templates/user.html
+msgid "someone"
+msgstr "seseorang"
+
+#: templates/reports.html
+msgid "Moderator notes about them"
+msgstr "Catatan moderator tentang orang ini"
+
+#: templates/reports.html
+#, python-format
+msgid "%(num)s note"
+msgid_plural "%(num)s notes"
+msgstr[0] "%(num)s catatan"
+
+#: templates/reports.html
+#, python-format
+msgid "in <a href=\"%(url)s\">%(title)s</a>"
+msgstr "di <a href=\"%(url)s\">%(title)s</a>"
+
+#: templates/reports.html
+#, python-format
+msgid "Account %(name)s"
+msgstr "Akun %(name)s"
+
+#: templates/reports.html
+msgid "Held for approval"
+msgstr "Ditahan untuk persetujuan"
+
+#: templates/reports.html
+#, python-format
+msgid "flagged by the word filter %(time)s"
+msgstr "ditandai filter kata %(time)s"
+
+#: templates/reports.html
+#, python-format
+msgid "reported %(time)s by %(name)s"
+msgstr "dilaporkan %(time)s oleh %(name)s"
+
+#: templates/reports.html
+#, python-format
+msgid "(via %(domain)s)"
+msgstr "(melalui %(domain)s)"
+
+#: templates/reports.html
+msgid "(no reason given)"
+msgstr "(tanpa alasan)"
+
+#: templates/reports.html templates/thread.html
+msgid "Deleted"
+msgstr "Dihapus"
+
+#: templates/reports.html
+msgid "View"
+msgstr "Lihat"
+
+#: templates/reports.html
+#, python-format
+msgid "Sent to the moderators on %(domain)s, who decide what happens to it there."
+msgstr "Dikirim ke moderator di %(domain)s, yang memutuskan tindak lanjutnya di sana."
+
+#: templates/reports.html
+msgid "Approve"
+msgstr "Setujui"
+
+#: templates/reports.html
+msgid "Reason (goes in the moderation log)"
+msgstr "Alasan (masuk ke log moderasi)"
+
+#: templates/reports.html
+msgid "Reject"
+msgstr "Tolak"
+
+#: templates/reports.html
+msgid "Delete post"
+msgstr "Hapus kiriman"
+
+#: templates/reports.html
+msgid "Dealt with in another way (e.g. a ban or a warning)"
+msgstr "Ditangani dengan cara lain (mis. cekal atau peringatan)"
+
+#: templates/reports.html
+msgid "Mark resolved"
+msgstr "Tandai selesai"
+
+#: templates/reports.html
+msgid "Nothing needs doing"
+msgstr "Tidak perlu tindakan apa pun"
+
+#: templates/reports.html
+msgid "Dismiss"
+msgstr "Abaikan"
+
+#: templates/reports.html
+msgid "Dismissed"
+msgstr "Diabaikan"
+
+#: templates/reports.html
+msgid "Resolved"
+msgstr "Selesai"
+
+#: templates/reports.html
+msgid "Reopen"
+msgstr "Buka lagi"
+
+#: templates/reset_password.html
+msgid "Choose a new password"
+msgstr "Pilih kata sandi baru"
+
+#: templates/reset_password.html
+#, python-format
+msgid "For <strong>%(username)s</strong>. You'll be logged in afterwards, and logged out on any other devices."
+msgstr "Untuk <strong>%(username)s</strong>. Setelah itu Anda akan masuk, dan dikeluarkan dari semua perangkat lain."
+
+#: templates/reset_password.html templates/settings.html
+msgid "New password"
+msgstr "Kata sandi baru"
+
+#: templates/reset_password.html templates/settings.html
+msgid "New password again"
+msgstr "Ulangi kata sandi baru"
+
+#: templates/reset_password.html
+msgid "Set password"
+msgstr "Setel kata sandi"
+
+#: templates/reset_password.html
+msgid "Link expired"
+msgstr "Tautan kedaluwarsa"
+
+#: templates/search.html
+msgid "Words, &quot;a phrase&quot;, or !forum@server, @user@server, a URL"
+msgstr "Kata, “sebuah frasa”, atau !forum@server, @user@server, URL"
+
+#: templates/search.html
+msgid "Search for"
+msgstr "Cari"
+
+#: templates/search.html
+msgid "Filters"
+msgstr "Filter"
+
+#: templates/search.html
+msgid "In subforum"
+msgstr "Di subforum"
+
+#: templates/search.html
+msgid "name or name@server"
+msgstr "name atau name@server"
+
+#: templates/search.html
+msgid "username or user@server"
+msgstr "nama pengguna atau user@server"
+
+#: templates/search.html
+msgid "Order"
+msgstr "Urutan"
+
+#: templates/search.html
+msgid "Best match"
+msgstr "Paling cocok"
+
+#: templates/search.html
+msgid "Newest first"
+msgstr "Terbaru dulu"
+
+#: templates/search.html
+msgid ""
+"Finds threads and replies containing all the words (in any form: \"reply\" also finds \"replies\"). Put "
+"words in quotes to find them together. To join a subforum on another server, enter its handle, for example "
+"<code>!technology@lemmy.example</code>."
+msgstr ""
+"Menemukan utas dan balasan yang memuat semua kata. Apit kata dengan tanda kutip untuk mencarinya sebagai "
+"frasa. Untuk bergabung dengan subforum di server lain, masukkan alamatnya, misalnya "
+"<code>!technology@lemmy.example</code>."
+
+#: templates/search.html
+msgid "(reply)"
+msgstr "(balasan)"
+
+#: templates/search.html
+#, python-format
+msgid "by %(name)s in %(subforum)s"
+msgstr "oleh %(name)s di %(subforum)s"
+
+#: templates/search.html
+msgid "Nothing found."
+msgstr "Tidak ditemukan."
+
+#: templates/settings.html
+msgid "Avatar"
+msgstr "Avatar"
+
+#: templates/settings.html
+msgid "Upload"
+msgstr "Unggah"
+
+#: templates/settings.html
+msgid "Remove avatar"
+msgstr "Hapus avatar"
+
+#: templates/settings.html
+msgid "Display"
+msgstr "Tampilan"
+
+#: templates/settings.html
+msgid "Same as my browser"
+msgstr "Sama dengan peramban saya"
+
+#: templates/settings.html
+msgid "Show times as"
+msgstr "Tampilkan waktu sebagai"
+
+#: templates/settings.html
+msgid "Relative"
+msgstr "Relatif"
+
+#: templates/settings.html
+msgid "(e.g. \"17 minutes ago\")"
+msgstr "(mis. “17 menit yang lalu”)"
+
+#: templates/settings.html
+msgid "Date and time"
+msgstr "Tanggal dan waktu"
+
+#: templates/settings.html
+msgid "(e.g. \"2026-12-07 19:04\", UTC)"
+msgstr "(mis. “2026-12-07 19:04”, UTC)"
+
+#: templates/settings.html
+msgid "Hover over a time to see it the other way."
+msgstr "Arahkan kursor ke waktu untuk melihat bentuk lainnya."
+
+#: templates/settings.html
+msgid "Site default"
+msgstr "Bawaan situs"
+
+#: templates/settings.html
+msgid "Aa"
+msgstr "Aa"
+
+#: templates/settings.html
+msgid "Accent colour"
+msgstr "Warna aksen"
+
+#: templates/settings.html
+msgid ""
+"For links, buttons and highlights. It's made lighter or darker where needed, so links stay readable on "
+"every theme."
+msgstr ""
+"Untuk tautan, tombol, dan sorotan. Warnanya dibuat lebih terang atau gelap bila perlu, agar tautan tetap "
+"terbaca di semua tema."
+
+#: templates/settings.html
+msgid "The theme's own"
+msgstr "Milik tema"
+
+#: templates/settings.html
+msgid "Any colour"
+msgstr "Warna apa saja"
+
+#: templates/settings.html
+msgid "Other:"
+msgstr "Lainnya:"
+
+#: templates/settings.html
+msgid ""
+"Off: subforums marked NSFW are left out of the discover page, recent activity and search, and open behind a"
+" notice."
+msgstr ""
+"Mati: subforum yang ditandai NSFW tidak muncul di halaman jelajah, aktivitas terbaru, dan pencarian, dan "
+"dibuka setelah pemberitahuan."
+
+#: templates/settings.html
+msgid "Show every subforum in my theme"
+msgstr "Tampilkan semua subforum dengan tema saya"
+
+#: templates/settings.html
+msgid "Off: subforums whose moderators gave them a look of their own are shown that way."
+msgstr "Mati: subforum yang tampilannya diatur oleh moderatornya ditampilkan seperti itu."
+
+#: templates/settings.html
+msgid "In threads, load the next page of replies as I scroll"
+msgstr "Di utas, muat halaman balasan berikutnya saat saya menggulir"
+
+#: templates/settings.html
+msgid "Off: threads are read a page at a time. Lists of threads load more as you scroll either way."
+msgstr "Mati: utas dibaca halaman demi halaman. Daftar utas tetap memuat lagi saat Anda menggulir."
+
+#: templates/settings.html
+msgid "Signature"
+msgstr "Tanda tangan"
+
+#: templates/settings.html
+#, python-format
+msgid ""
+"Shown under each of your posts, here and on other fedibbs servers that show them. Up to %(num)s characters;"
+" leave it empty to remove it."
+msgstr ""
+"Tampil di bawah setiap kiriman Anda, di sini dan di server fedibbs lain yang menampilkannya. Paling panjang"
+" %(num)s karakter; kosongkan untuk menghapusnya."
+
+#: templates/settings.html
+msgid "e.g. a favourite quote or a link to your site"
+msgstr "mis. kutipan favorit atau tautan ke situs Anda"
+
+#: templates/settings.html
+msgid "Save signature"
+msgstr "Simpan tanda tangan"
+
+#: templates/settings.html
+msgid "Current password"
+msgstr "Kata sandi saat ini"
+
+#: templates/settings.html
+msgid "At least 8 characters. Changing it logs you out on your other devices."
+msgstr "Sedikitnya 8 karakter. Mengubahnya akan mengeluarkan Anda dari perangkat lain."
+
+#: templates/settings.html
+msgid "Change password"
+msgstr "Ubah kata sandi"
+
+#: templates/settings.html
+msgid "Ignored users"
+msgstr "Pengguna yang diabaikan"
+
+#: templates/settings.html
+#, python-format
+msgid "since %(time)s"
+msgstr "diabaikan %(time)s"
+
+#: templates/settings.html templates/user.html
+msgid "Stop ignoring"
+msgstr "Berhenti mengabaikan"
+
+#: templates/settings.html
+msgid ""
+"Nobody. To ignore someone, use the Ignore link on their profile: their threads leave your lists and search,"
+" their replies are collapsed, and they can't notify or message you."
+msgstr ""
+"Tidak ada. Untuk mengabaikan seseorang, gunakan tautan “Abaikan” di profilnya: utasnya hilang dari daftar "
+"dan pencarian Anda, balasannya dilipat, dan ia tidak dapat mengirimi Anda notifikasi atau pesan."
+
+#: templates/settings.html
+msgid "Profile"
+msgstr "Profil"
+
+#: templates/settings.html
+msgid "Display name"
+msgstr "Nama tampilan"
+
+#: templates/settings.html
+msgid "Bio (Markdown)"
+msgstr "Bio (Markdown)"
+
+#: templates/settings.html
+msgid "Delete your account"
+msgstr "Hapus akun Anda"
+
+#: templates/settings.html
+msgid ""
+"This can't be undone. Your profile, picture, signature, password, drafts, bookmarks, follows and "
+"notifications are deleted, you're logged out everywhere, and other servers are told the account is gone. "
+"Your name stays taken, because other servers remember it."
+msgstr ""
+"Ini tidak dapat dibatalkan. Profil, gambar, tanda tangan, kata sandi, draf, markah, langganan, dan "
+"notifikasi Anda dihapus, Anda dikeluarkan dari semua perangkat, dan server lain diberi tahu bahwa akun ini "
+"sudah tidak ada. Nama Anda tetap terpakai, karena server lain mengingatnya."
+
+#: templates/settings.html
+msgid "Delete my account…"
+msgstr "Hapus akun saya…"
+
+#: templates/settings.html
+msgid "Also delete my threads, replies and private messages (otherwise they stay, under my name)"
+msgstr "Hapus juga utas, balasan, dan pesan pribadi saya (jika tidak, semuanya tetap ada dengan nama saya)"
+
+#: templates/settings.html
+#, python-format
+msgid "Type your username, <strong>%(username)s</strong>, to confirm"
+msgstr "Ketik nama pengguna Anda, <strong>%(username)s</strong>, sebagai konfirmasi"
+
+#: templates/settings.html
+msgid "Delete my account"
+msgstr "Hapus akun saya"
+
+#: templates/subforum.html
+#, python-format
+msgid "%(subforum)s: new threads"
+msgstr "%(subforum)s: utas baru"
+
+#: templates/subforum.html
+msgid "<strong>This subforum was deleted permanently.</strong> Only admins can see this page; its name stays taken."
+msgstr ""
+"<strong>Subforum ini telah dihapus permanen.</strong> Hanya admin yang dapat melihat halaman ini; namanya "
+"tetap terpakai."
+
+#: templates/subforum.html
+msgid "<strong>This subforum was deleted.</strong> Only admins can see it, and it takes no posts."
+msgstr "<strong>Subforum ini telah dihapus.</strong> Hanya admin yang dapat melihatnya, dan tidak menerima kiriman."
+
+#: templates/subforum.html
+msgid "Restore it"
+msgstr "Pulihkan"
+
+#: templates/subforum.html
+msgid "Delete permanently…"
+msgstr "Hapus permanen…"
+
+#: templates/subforum.html
+msgid "Count every thread here as read"
+msgstr "Anggap semua utas di sini sudah dibaca"
+
+#: templates/subforum.html
+msgid "Mark all read"
+msgstr "Tandai semua sudah dibaca"
+
+#: templates/subforum.html
+#, python-format
+msgid "Refreshed recently: you can refresh again in %(time)s"
+msgstr "Baru saja disegarkan: Anda dapat menyegarkan lagi dalam %(time)s"
+
+#: templates/subforum.html
+msgid "Refresh"
+msgstr "Segarkan"
+
+#: templates/subforum.html
+#, python-format
+msgid "Fetch this forum's recent threads from %(domain)s"
+msgstr "Ambil utas terbaru forum ini dari %(domain)s"
+
+#: templates/subforum.html templates/thread_new.html
+msgid "New thread"
+msgstr "Utas baru"
+
+#: templates/subforum.html
+#, python-format
+msgid "Fetching recent threads from %(domain)s… <a href=\"%(url)s\">Reload</a> in a moment to see them."
+msgstr "Mengambil utas terbaru dari %(domain)s… <a href=\"%(url)s\">Muat ulang</a> sebentar lagi untuk melihatnya."
+
+#: templates/subforum.html
+msgid "Show threads tagged"
+msgstr "Tampilkan utas berlabel"
+
+#: templates/subforum.html
+msgid "All"
+msgstr "Semua"
+
+#: templates/subforum.html
+msgid "All on this page"
+msgstr "Semua di halaman ini"
+
+#: templates/subforum.html
+msgid "What to do with the selected threads"
+msgstr "Tindakan untuk utas yang dipilih"
+
+#: templates/subforum.html
+msgid "With the selected threads…"
+msgstr "Untuk utas yang dipilih…"
+
+#: templates/subforum.html templates/thread.html
+msgid "Lock"
+msgstr "Kunci"
+
+#: templates/subforum.html templates/thread.html
+msgid "Unlock"
+msgstr "Buka kunci"
+
+#: templates/subforum.html templates/thread.html
+msgid "Pin"
+msgstr "Sematkan"
+
+#: templates/subforum.html templates/thread.html
+msgid "Unpin"
+msgstr "Lepas sematan"
+
+#: templates/subforum.html
+msgid "Move to…"
+msgstr "Pindahkan ke…"
+
+#: templates/subforum.html
+msgid "Merge into the oldest"
+msgstr "Gabungkan ke yang terlama"
+
+#: templates/subforum.html
+msgid "Tag as…"
+msgstr "Beri label…"
+
+#: templates/subforum.html
+msgid "Remove tag"
+msgstr "Hapus label"
+
+#: templates/subforum.html
+msgid "Tag them as"
+msgstr "Labelnya"
+
+#: templates/subforum.html
+msgid "Move them to"
+msgstr "Pindahkan ke"
+
+#: templates/subforum.html
+msgid "Choose where"
+msgstr "Pilih tujuan"
+
+#: templates/subforum.html templates/thread.html
+msgid "Reason (optional, for the log)"
+msgstr "Alasan (opsional, untuk log)"
+
+#: templates/subforum.html templates/thread.html
+msgid "Apply"
+msgstr "Terapkan"
+
+#: templates/subforum.html
+#, python-format
+msgid "No threads tagged %(name)s. <a href=\"%(url)s\">Show all threads</a>"
+msgstr "Tidak ada utas berlabel %(name)s. <a href=\"%(url)s\">Tampilkan semua utas</a>"
+
+#: templates/subforum.html
+msgid "No threads yet."
+msgstr "Belum ada utas."
+
+#: templates/subforum.html
+#, python-format
+msgid "Follow this subforum to receive new threads from %(domain)s."
+msgstr "Ikuti subforum ini untuk menerima utas baru dari %(domain)s."
+
+#: templates/subforum.html
+#, python-format
+msgid "%(num)s NSFW thread hidden."
+msgid_plural "%(num)s NSFW threads hidden."
+msgstr[0] "%(num)s utas NSFW disembunyikan."
+
+#: templates/subforum.html
+msgid "On this server only: other servers can't see or follow it."
+msgstr "Hanya di server ini: server lain tidak dapat melihat atau mengikutinya."
+
+#: templates/subforum.html
+#, python-format
+msgid "Hosted on <a href=\"%(url)s\" rel=\"nofollow noopener\">%(domain)s</a>"
+msgstr "Berada di <a href=\"%(url)s\" rel=\"nofollow noopener\">%(domain)s</a>"
+
+#: templates/subforum.html
+#, python-format
+msgid "%(num)s subscriber"
+msgid_plural "%(num)s subscribers"
+msgstr[0] "%(num)s pelanggan"
+
+#: templates/subforum.html
+#, python-format
+msgid "%(num)s subscriber on this server"
+msgid_plural "%(num)s subscribers on this server"
+msgstr[0] "%(num)s pelanggan di server ini"
+
+#: templates/subforum.html templates/thread.html
+msgid "Unsubscribe"
+msgstr "Berhenti berlangganan"
+
+#: templates/subforum.html
+msgid "Cancel follow request (pending)"
+msgstr "Batalkan permintaan mengikuti (menunggu)"
+
+#: templates/subforum.html
+msgid "Subscribe"
+msgstr "Berlangganan"
+
+#: templates/subforum.html
+msgid "Follow"
+msgstr "Ikuti"
+
+#: templates/subforum.html
+#, python-format
+msgid "<a class=\"feed-link\" href=\"%(url)s\">Atom feed</a> of new threads"
+msgstr "<a class=\"feed-link\" href=\"%(url)s\">Umpan Atom</a> utas baru"
+
+#: templates/subforum.html
+msgid "On this server's front page."
+msgstr "Di halaman depan server ini."
+
+#: templates/subforum.html
+msgid "Admins: list it on the front page, under From other servers"
+msgstr "Admin: tampilkan di halaman depan, di bawah “Dari server lain”"
+
+#: templates/subforum.html
+msgid "Show on the front page"
+msgstr "Tampilkan di halaman depan"
+
+#: templates/subforum.html
+#, python-format
+msgid "More forums on %(domain)s"
+msgstr "Forum lain di %(domain)s"
+
+#: templates/subforum.html
+msgid "Only moderators can start threads."
+msgstr "Hanya moderator yang dapat memulai utas."
+
+#: templates/subforum.html templates/thread.html web/routes.py
+#, python-format
+msgid "Slow mode: one post every %(time)s per person."
+msgstr "Mode lambat: satu kiriman per orang setiap %(time)s."
+
+#: templates/subforum.html
+msgid "Moderation tools"
+msgstr "Alat moderasi"
+
+#: templates/subforum.html
+msgid "New subforum here"
+msgstr "Subforum baru di sini"
+
+#: templates/subforum_new.html
+msgid "Create a subforum"
+msgstr "Buat subforum"
+
+#: templates/subforum_new.html
+msgid "Name"
+msgstr "Nama"
+
+#: templates/subforum_new.html
+#, python-format
+msgid "Used in its address: <code>!name@%(domain)s</code>. You can't change it later."
+msgstr "Dipakai di alamatnya: <code>!name@%(domain)s</code>. Anda tidak dapat mengubahnya nanti."
+
+#: templates/subforum_new.html
+msgid "Put it inside"
+msgstr "Tempatkan di dalam"
+
+#: templates/subforum_new.html
+msgid "Nothing: on the front page"
+msgstr "Tidak ada: di halaman depan"
+
+#: templates/subforum_new.html
+msgid ""
+"A subforum you moderate. It's shown inside that one instead of on the front page; other servers see it as a"
+" forum of its own."
+msgstr ""
+"Subforum yang Anda moderasi. Subforum baru ditampilkan di dalamnya, bukan di halaman depan; server lain "
+"melihatnya sebagai forum tersendiri."
+
+#: templates/subforum_new.html
+msgid ""
+"Its threads are all marked NSFW, and it's hidden from people who haven't said they're 18 or older and want "
+"to see NSFW content."
+msgstr ""
+"Semua utasnya ditandai NSFW, dan subforum ini disembunyikan dari orang yang belum menyatakan berusia 18 "
+"tahun atau lebih dan ingin melihat konten NSFW."
+
+#: templates/subforum_new.html
+msgid "Create"
+msgstr "Buat"
+
+#: templates/thread.html
+#, python-format
+msgid "%(title)s: replies"
+msgstr "%(title)s: balasan"
+
+#: templates/thread.html
+msgid "Waiting for approval"
+msgstr "Menunggu persetujuan"
+
+#: templates/thread.html
+msgid "Follow this thread in a feed reader"
+msgstr "Ikuti utas ini di pembaca umpan"
+
+#: templates/thread.html
+msgid "Atom feed"
+msgstr "Umpan Atom"
+
+#: templates/thread.html
+msgid "Mark NSFW"
+msgstr "Tandai NSFW"
+
+#: templates/thread.html
+msgid "Remove NSFW mark"
+msgstr "Hapus tanda NSFW"
+
+#: templates/thread.html
+msgid "Change tag"
+msgstr "Ubah label"
+
+#: templates/thread.html
+msgid "Add a tag"
+msgstr "Tambah label"
+
+#: templates/thread.html
+msgid "First unread post"
+msgstr "Kiriman pertama yang belum dibaca"
+
+#: templates/thread.html
+msgid "Post it in another subforum too"
+msgstr "Kirim juga di subforum lain"
+
+#: templates/thread.html
+msgid "You're notified of new replies."
+msgstr "Anda diberi tahu tentang balasan baru."
+
+#: templates/thread.html
+msgid "Subscribe to replies"
+msgstr "Langgani balasan"
+
+#: templates/thread.html
+msgid "Also posted in"
+msgstr "Juga dikirim di"
+
+#: templates/thread.html
+#, python-format
+msgid "%(num)s reply"
+msgid_plural "%(num)s replies"
+msgstr[0] "%(num)s balasan"
+
+#: templates/thread.html
+msgid "Moderation:"
+msgstr "Moderasi:"
+
+#: templates/thread.html
+msgid "Move to"
+msgstr "Pindahkan ke"
+
+#: templates/thread.html
+msgid "Reason (optional)"
+msgstr "Alasan (opsional)"
+
+#: templates/thread.html
+msgid "Move thread"
+msgstr "Pindahkan utas"
+
+#: templates/thread.html
+msgid "Merge"
+msgstr "Gabungkan"
+
+#: templates/thread.html
+msgid "Merge this thread into"
+msgstr "Gabungkan utas ini ke"
+
+#: templates/thread.html
+msgid "The other thread's address"
+msgstr "Alamat utas lainnya"
+
+#: templates/thread.html
+msgid ""
+"This opening post and its replies become replies there, in date order, and this address leads there. Other "
+"servers keep showing two threads."
+msgstr ""
+"Kiriman pembuka ini dan balasannya menjadi balasan di sana, menurut urutan tanggal, dan alamat ini mengarah"
+" ke sana. Server lain tetap menampilkan dua utas."
+
+#: templates/thread.html
+msgid "Merge thread"
+msgstr "Gabungkan utas"
+
+#: templates/thread.html
+msgid "Delete thread"
+msgstr "Hapus utas"
+
+#: templates/thread.html
+#, python-format
+msgid "Fetching earlier comments from %(domain)s. <a href=\"%(url)s\">Reload</a> in a moment to see them."
+msgstr ""
+"Mengambil komentar sebelumnya dari %(domain)s. <a href=\"%(url)s\">Muat ulang</a> sebentar lagi untuk "
+"melihatnya."
+
+#: templates/thread.html
+msgid "All replies on this page"
+msgstr "Semua balasan di halaman ini"
+
+#: templates/thread.html
+msgid "What to do with the selected replies"
+msgstr "Tindakan untuk balasan yang dipilih"
+
+#: templates/thread.html
+msgid "With the selected replies…"
+msgstr "Untuk balasan yang dipilih…"
+
+#: templates/thread.html
+msgid "Delete them"
+msgstr "Hapus"
+
+#: templates/thread.html
+msgid "Approve the ones waiting"
+msgstr "Setujui yang menunggu"
+
+#: templates/thread.html
+msgid "Split them into a new thread"
+msgstr "Pisahkan menjadi utas baru"
+
+#: templates/thread.html
+msgid "Ban their authors from this subforum"
+msgstr "Cekal penulisnya dari subforum ini"
+
+#: templates/thread.html
+msgid "Subforum for the new thread"
+msgstr "Subforum untuk utas baru"
+
+#: templates/thread.html
+#, python-format
+msgid "in %(name)s"
+msgstr "di %(name)s"
+
+#: templates/thread.html
+msgid "And every reply after the first one selected"
+msgstr "Dan semua balasan setelah yang pertama dipilih"
+
+#: templates/thread.html
+msgid "Thread starter"
+msgstr "Pembuka utas"
+
+#: templates/thread.html
+msgid "See earlier versions"
+msgstr "Lihat versi sebelumnya"
+
+#: templates/thread.html
+#, python-format
+msgid "edited %(time)s"
+msgstr "disunting %(time)s"
+
+#: templates/thread.html
+msgid "original"
+msgstr "asli"
+
+#: templates/thread.html
+#, python-format
+msgid "This thread on %(domain)s, the forum's server"
+msgstr "Utas ini di %(domain)s, server forum ini"
+
+#: templates/thread.html
+#, python-format
+msgid "on %(domain)s"
+msgstr "di %(domain)s"
+
+#: templates/thread.html
+#, python-format
+msgid "Copy this thread's address (%(address)s), which works in any fediverse search"
+msgstr "Salin alamat utas ini (%(address)s), yang berfungsi di pencarian fediverse mana pun"
+
+#: templates/thread.html
+msgid "copy link"
+msgstr "salin tautan"
+
+#: templates/thread.html
+msgid "Only you and the moderators can see this until a moderator approves it."
+msgstr "Hanya Anda dan moderator yang dapat melihat ini sampai moderator menyetujuinya."
+
+#: templates/thread.html
+msgid "Review it in the reports queue."
+msgstr "Tinjau di antrean laporan."
+
+#: templates/thread.html
+msgid "Report"
+msgstr "Laporkan"
+
+#: templates/thread.html
+msgid "Remove from your bookmarks"
+msgstr "Hapus dari markah Anda"
+
+#: templates/thread.html
+msgid "Save to your bookmarks"
+msgstr "Simpan ke markah Anda"
+
+#: templates/thread.html
+msgid "Bookmarked"
+msgstr "Dimarkahi"
+
+#: templates/thread.html
+msgid "Bookmark"
+msgstr "Markahi"
+
+#: templates/thread.html
+msgid "Ban author"
+msgstr "Cekal penulis"
+
+#: templates/thread.html
+#, python-format
+msgid "Replies from here were split off into <a href=\"%(url)s\">%(title)s</a>."
+msgstr "Balasan mulai dari sini dipisahkan ke <a href=\"%(url)s\">%(title)s</a>."
+
+#: templates/thread.html
+msgid "Replies from here were split off into another thread."
+msgstr "Balasan mulai dari sini dipisahkan ke utas lain."
+
+#: templates/thread.html
+#, python-format
+msgid "A reply by %(name)s, whom you're ignoring. Show it"
+msgstr "Balasan oleh %(name)s, yang Anda abaikan. Tampilkan"
+
+#: templates/thread.html
+#, python-format
+msgid "Select the reply by %(name)s"
+msgstr "Pilih balasan oleh %(name)s"
+
+#: templates/thread.html
+msgid "OP"
+msgstr "Pembuka utas"
+
+#: templates/thread.html
+#, python-format
+msgid "replying to <a href=\"%(url)s\">%(name)s</a>"
+msgstr "membalas <a href=\"%(url)s\">%(name)s</a>"
+
+#: templates/thread.html
+#, python-format
+msgid "This reply on %(domain)s, the forum's server"
+msgstr "Balasan ini di %(domain)s, server forum ini"
+
+#: templates/thread.html
+#, python-format
+msgid "Copy this reply's address (%(address)s), which works in any fediverse search"
+msgstr "Salin alamat balasan ini (%(address)s), yang berfungsi di pencarian fediverse mana pun"
+
+#: templates/thread.html
+#, python-format
+msgid "Opened the thread “%(title)s”, since merged into this one."
+msgstr "Membuka utas “%(title)s”, yang kini sudah digabungkan ke utas ini."
+
+#: templates/thread.html
+msgid "Waiting for a moderator's approval: only you and the moderators can see it."
+msgstr "Menunggu persetujuan moderator: hanya Anda dan moderator yang dapat melihatnya."
+
+#: templates/thread.html
+msgid "Waiting for a moderator's approval: only its author and the moderators can see it."
+msgstr "Menunggu persetujuan moderator: hanya penulisnya dan moderator yang dapat melihatnya."
+
+#: templates/thread.html
+msgid "[deleted]"
+msgstr "[dihapus]"
+
+#: templates/thread.html
+msgid "show"
+msgstr "tampilkan"
+
+#: templates/thread.html
+#, python-format
+msgid "%(name)s wrote:"
+msgstr "%(name)s menulis:"
+
+#: templates/thread.html
+msgid "Write a reply"
+msgstr "Tulis balasan"
+
+#: templates/thread.html
+msgid "Notify me of new replies to this thread"
+msgstr "Beri tahu saya tentang balasan baru di utas ini"
+
+#: templates/thread.html
+msgid "Post reply"
+msgstr "Kirim balasan"
+
+#: templates/thread.html
+msgid "Reply to the thread instead"
+msgstr "Balas utasnya saja"
+
+#: templates/thread.html
+msgid "<a href=\"/login\">Log in</a> to reply."
+msgstr "<a href=\"/login\">Masuk</a> untuk membalas."
+
+#: templates/thread_new.html web/routes.py
+#, python-format
+msgid "New thread in %(subforum)s"
+msgstr "Utas baru di %(subforum)s"
+
+#: templates/thread_new.html
+#, python-format
+msgid "This subforum is hosted on %(domain)s. Your thread will be sent there and shared with its subscribers."
+msgstr "Subforum ini berada di %(domain)s. Utas Anda akan dikirim ke sana dan dibagikan kepada pelanggannya."
+
+#: templates/thread_new.html
+#, python-format
+msgid ""
+"A crosspost of <a href=\"%(url)s\">%(title)s</a>. Change what you like: it's a thread of its own, with its "
+"own replies, and the two link to each other."
+msgstr ""
+"Kiriman silang dari <a href=\"%(url)s\">%(title)s</a>. Ubah sesuka Anda: ini utas tersendiri dengan "
+"balasannya sendiri, dan keduanya saling tertaut."
+
+#: templates/thread_new.html
+msgid "Its files and poll aren't copied."
+msgstr "Berkas dan jajak pendapatnya tidak disalin."
+
+#: templates/thread_new.html
+msgid "Add a poll"
+msgstr "Tambah jajak pendapat"
+
+#: templates/thread_new.html
+msgid "The thread's title is the question. Leave the options empty for no poll."
+msgstr "Judul utas menjadi pertanyaannya. Kosongkan pilihannya jika tidak ingin ada jajak pendapat."
+
+#: templates/thread_new.html
+msgid "Options, one per line (2 to 10)"
+msgstr "Pilihan, satu per baris (2 sampai 10)"
+
+#: templates/thread_new.html
+msgid "Yes&#10;No&#10;Not sure"
+msgstr "Ya&#10;Tidak&#10;Tidak yakin"
+
+#: templates/thread_new.html
+msgid "People can choose more than one"
+msgstr "Orang dapat memilih lebih dari satu"
+
+#: templates/thread_new.html
+msgid "Closes"
+msgstr "Ditutup"
+
+#: templates/thread_new.html
+#, python-format
+msgid "After %(time)s"
+msgstr "Setelah %(time)s"
+
+#: templates/thread_new.html
+#, python-format
+msgid ""
+"%(domain)s may not show polls: if it doesn't, people there see the options as a list with a link to vote "
+"here."
+msgstr ""
+"%(domain)s mungkin tidak menampilkan jajak pendapat: jika demikian, orang di sana melihat pilihannya "
+"sebagai daftar dengan tautan untuk memilih di sini."
+
+#: templates/thread_new.html
+#, python-format
+msgid "%(subforum)s is an NSFW subforum, so every thread in it is marked NSFW."
+msgstr "%(subforum)s adalah subforum NSFW, jadi setiap utas di dalamnya ditandai NSFW."
+
+#: templates/thread_new.html
+msgid "NSFW: this thread has adult content"
+msgstr "NSFW: utas ini memuat konten dewasa"
+
+#: templates/thread_new.html
+msgid "Notify me of replies to this thread"
+msgstr "Beri tahu saya tentang balasan di utas ini"
+
+#: templates/thread_new.html
+msgid "Post thread"
+msgstr "Kirim utas"
+
+#: templates/unread.html
+msgid "Unread threads"
+msgstr "Utas yang belum dibaca"
+
+#: templates/unread.html
+msgid "Mark everything read"
+msgstr "Tandai semuanya sudah dibaca"
+
+#: templates/unread.html
+msgid ""
+"Threads with posts you haven't read, in this server's subforums and the ones you follow on other servers. "
+"Posts older than 30 days count as read."
+msgstr ""
+"Utas dengan kiriman yang belum Anda baca, di subforum server ini dan yang Anda ikuti di server lain. "
+"Kiriman yang lebih lama dari 30 hari dianggap sudah dibaca."
+
+#: templates/unread.html
+msgid "You're all caught up."
+msgstr "Semua sudah Anda baca."
+
+#: templates/user.html
+msgid "Deleted account"
+msgstr "Akun dihapus"
+
+#: templates/user.html
+msgid "Suspended"
+msgstr "Ditangguhkan"
+
+#: templates/user.html
+msgid "Silenced"
+msgstr "Dibisukan"
+
+#: templates/user.html
+msgid "joined"
+msgstr "bergabung"
+
+#: templates/user.html
+#, python-format
+msgid "%(num)s like received"
+msgid_plural "%(num)s likes received"
+msgstr[0] "%(num)s suka diterima"
+
+#: templates/user.html
+msgid "remote profile"
+msgstr "profil di server asal"
+
+#: templates/user.html
+msgid "Edit profile"
+msgstr "Sunting profil"
+
+#: templates/user.html
+msgid "Send a private message"
+msgstr "Kirim pesan pribadi"
+
+#: templates/user.html
+msgid "Show their posts again"
+msgstr "Tampilkan lagi kirimannya"
+
+#: templates/user.html
+msgid "Hide their threads and collapse their replies, for you only"
+msgstr "Sembunyikan utasnya dan lipat balasannya, hanya untuk Anda"
+
+#: templates/user.html
+msgid "Ignore"
+msgstr "Abaikan"
+
+#: templates/user.html
+#, python-format
+msgid ""
+"You're ignoring %(name)s. Their threads are hidden from your lists and search, their replies are collapsed,"
+" and they can't notify or message you. They aren't told."
+msgstr ""
+"Anda mengabaikan %(name)s. Utasnya disembunyikan dari daftar dan pencarian Anda, balasannya dilipat, dan ia"
+" tidak dapat mengirimi Anda notifikasi atau pesan. Ia tidak diberi tahu."
+
+#: templates/user.html
+msgid "Moderator notes"
+msgstr "Catatan moderator"
+
+#: templates/user.html
+msgid "(only moderators and admins see these)"
+msgstr "(hanya terlihat oleh moderator dan admin)"
+
+#: templates/user.html
+msgid "No notes yet."
+msgstr "Belum ada catatan."
+
+#: templates/user.html
+msgid "e.g. warned about spam links on Dec 9"
+msgstr "mis. diperingatkan soal tautan spam pada 9 Des"
+
+#: templates/user.html
+msgid "New note"
+msgstr "Catatan baru"
+
+#: templates/user.html
+msgid "Add note"
+msgstr "Tambah catatan"
+
+#: templates/user.html
+msgid "Recent posts"
+msgstr "Kiriman terbaru"
+
+#: templates/user.html
+#, python-format
+msgid "Started <a href=\"%(url)s\">%(title)s</a> in %(subforum)s"
+msgstr "Memulai <a href=\"%(url)s\">%(title)s</a> di %(subforum)s"
+
+#: templates/user.html
+#, python-format
+msgid "Replied in <a href=\"%(url)s\">%(title)s</a> in %(subforum)s"
+msgstr "Membalas di <a href=\"%(url)s\">%(title)s</a> di %(subforum)s"
+
+#: templates/user.html
+msgid "No posts yet."
+msgstr "Belum ada kiriman."
+
+#: web/deps.py
+msgid "Invalid or missing CSRF token. Reload the page and try again."
+msgstr "Token CSRF tidak valid atau tidak ada. Muat ulang halaman lalu coba lagi."
+
+#: web/deps.py
+msgid "Your network address is banned from posting here."
+msgstr "Alamat jaringan Anda dicekal dari mengirim di sini."
+
+#: web/deps.py
+#, python-format
+msgid "Reason: %(reason)s"
+msgstr "Alasan: %(reason)s"
+
+#: web/deps.py
+msgid "just now"
+msgstr "baru saja"
+
+#: web/deps.py
+#, python-format
+msgid "%(num)s year ago"
+msgid_plural "%(num)s years ago"
+msgstr[0] "%(num)s tahun yang lalu"
+
+#: web/deps.py
+#, python-format
+msgid "%(num)s month ago"
+msgid_plural "%(num)s months ago"
+msgstr[0] "%(num)s bulan yang lalu"
+
+#: web/deps.py
+#, python-format
+msgid "%(num)s day ago"
+msgid_plural "%(num)s days ago"
+msgstr[0] "%(num)s hari yang lalu"
+
+#: web/deps.py
+#, python-format
+msgid "%(num)s hour ago"
+msgid_plural "%(num)s hours ago"
+msgstr[0] "%(num)s jam yang lalu"
+
+#: web/deps.py
+#, python-format
+msgid "%(num)s minute ago"
+msgid_plural "%(num)s minutes ago"
+msgstr[0] "%(num)s menit yang lalu"
+
+#: web/deps.py
+#, python-format
+msgid "in %(num)s day"
+msgid_plural "in %(num)s days"
+msgstr[0] "dalam %(num)s hari"
+
+#: web/deps.py
+#, python-format
+msgid "in %(num)s hour"
+msgid_plural "in %(num)s hours"
+msgstr[0] "dalam %(num)s jam"
+
+#: web/deps.py
+#, python-format
+msgid "in %(num)s minute"
+msgid_plural "in %(num)s minutes"
+msgstr[0] "dalam %(num)s menit"
+
+#: web/deps.py
+msgid "in a moment"
+msgstr "sebentar lagi"
+
+#: web/discover.py
+msgid "This server isn't in the directory."
+msgstr "Server ini tidak ada di direktori."
+
+#: web/discover.py
+msgid "There are no forums to follow on this server."
+msgstr "Tidak ada forum yang dapat diikuti di server ini."
+
+#: web/discover.py
+#, python-format
+msgid "Following %(num)s forum on %(domain)s."
+msgid_plural "Following %(num)s forums on %(domain)s."
+msgstr[0] "Mengikuti %(num)s forum di %(domain)s."
+
+#: web/discover.py
+msgid "It takes a moment for each: reload this page to see how far it's got."
+msgstr "Masing-masing butuh waktu sebentar: muat ulang halaman ini untuk melihat kemajuannya."
+
+#: web/discover.py
+#, python-format
+msgid "Already following forums on %(domain)s: wait for that to finish."
+msgstr "Forum di %(domain)s sedang diikuti: tunggu sampai selesai."
+
+#: web/discover.py
+msgid "That forum isn't in the directory."
+msgstr "Forum itu tidak ada di direktori."
+
+#: web/discover.py
+msgid "You've opened a lot of forums from other servers in a short time."
+msgstr "Anda telah membuka banyak forum dari server lain dalam waktu singkat."
+
+#: web/discover.py
+#, python-format
+msgid "Try again in %(num)s minute."
+msgid_plural "Try again in %(num)s minutes."
+msgstr[0] "Coba lagi dalam %(num)s menit."
+
+#: web/discover.py
+msgid "You can open more when you're logged in."
+msgstr "Anda dapat membuka lebih banyak setelah masuk."
+
+#: web/discover.py
+#, python-format
+msgid "Couldn't reach %(domain)s: %(problem)s"
+msgstr "Tidak dapat menghubungi %(domain)s: %(problem)s"
+
+#: web/discover.py
+msgid "Confirm that you're 18 or older to show NSFW content."
+msgstr "Konfirmasikan bahwa Anda berusia 18 tahun atau lebih untuk menampilkan konten NSFW."
+
+#: web/discover.py
+msgid "Showing NSFW content."
+msgstr "Konten NSFW ditampilkan."
+
+#: web/discover.py
+msgid "NSFW content is hidden."
+msgstr "Konten NSFW disembunyikan."
+
+#: web/discover.py
+#, python-format
+msgid "Added %(domain)s; crawling it now. Reload in a moment."
+msgstr "%(domain)s ditambahkan; sedang dirayapi. Muat ulang sebentar lagi."
+
+#: web/discover.py
+#, python-format
+msgid "Crawling %(num)s server in the background, a few seconds each."
+msgid_plural "Crawling %(num)s servers in the background, a few seconds each."
+msgstr[0] "Merayapi %(num)s server di latar belakang, masing-masing beberapa detik."
+
+#: web/discover.py
+msgid "Reload this page to see how it's going."
+msgstr "Muat ulang halaman ini untuk melihat kemajuannya."
+
+#: web/discover.py
+#, python-format
+msgid "Approved %(num)s server."
+msgid_plural "Approved %(num)s servers."
+msgstr[0] "%(num)s server disetujui."
+
+#: web/discover.py
+msgid "They'll be crawled over the next few minutes."
+msgstr "Server tersebut akan dirayapi dalam beberapa menit ke depan."
+
+#: web/discover.py
+#, python-format
+msgid "Turned down %(num)s server."
+msgid_plural "Turned down %(num)s servers."
+msgstr[0] "%(num)s server ditolak."
+
+#: web/discover.py
+#, python-format
+msgid "Approved %(domain)s; crawling it now."
+msgstr "%(domain)s disetujui; sedang dirayapi."
+
+#: web/discover.py
+#, python-format
+msgid "Turned down %(domain)s. It won't be listed or crawled."
+msgstr "%(domain)s ditolak. Server itu tidak akan didaftarkan atau dirayapi."
+
+#: web/discover.py
+#, python-format
+msgid "Crawling %(domain)s. Reload in a moment."
+msgstr "Merayapi %(domain)s. Muat ulang sebentar lagi."
+
+#: web/discover.py
+#, python-format
+msgid "Featured %(name)s."
+msgstr "%(name)s diunggulkan."
+
+#: web/discover.py
+#, python-format
+msgid "%(name)s is no longer featured."
+msgstr "%(name)s tidak lagi diunggulkan."
+
+#: web/discover.py
+#, python-format
+msgid "Hid %(name)s from the discover page."
+msgstr "%(name)s disembunyikan dari halaman jelajah."
+
+#: web/discover.py
+#, python-format
+msgid "%(name)s is listed again."
+msgstr "%(name)s didaftarkan lagi."
+
+#: web/routes.py
+msgid "Log in to read this subforum."
+msgstr "Masuk untuk membaca subforum ini."
+
+#: web/routes.py
+msgid "This forum hasn't been fetched to this server yet. Log in to look up forums on other servers."
+msgstr "Forum ini belum diambil ke server ini. Masuk untuk mencari forum di server lain."
+
+#: web/routes.py
+msgid "This user hasn't been fetched to this server yet. Log in to look up users on other servers."
+msgstr "Pengguna ini belum diambil ke server ini. Masuk untuk mencari pengguna di server lain."
+
+#: web/routes.py
+msgid "No such user."
+msgstr "Pengguna itu tidak ada."
+
+#: web/routes.py
+msgid "No such thread."
+msgstr "Utas itu tidak ada."
+
+#: web/routes.py
+msgid "No such post."
+msgstr "Kiriman itu tidak ada."
+
+#: web/routes.py
+msgid "Log in to look up remote subforums, users and threads."
+msgstr "Masuk untuk mencari subforum, pengguna, dan utas di server lain."
+
+#: web/routes.py
+#, python-format
+msgid "Could not resolve %(address)s: %(problem)s"
+msgstr "Tidak dapat menemukan %(address)s: %(problem)s"
+
+#: web/routes.py
+#, python-format
+msgid "%(address)s was deleted or is waiting for a moderator's approval."
+msgstr "%(address)s telah dihapus atau sedang menunggu persetujuan moderator."
+
+#: web/routes.py
+#, python-format
+msgid "No subforum %(name)s here."
+msgstr "Tidak ada subforum %(name)s di sini."
+
+#: web/routes.py
+#, python-format
+msgid "No user %(name)s known here."
+msgstr "Tidak ada pengguna %(name)s yang dikenal di sini."
+
+#: web/routes.py
+msgid "That captcha has expired. Reload the sign-up page."
+msgstr "Captcha itu sudah kedaluwarsa. Muat ulang halaman pendaftaran."
+
+#: web/routes.py
+msgid "Registration is closed."
+msgstr "Pendaftaran ditutup."
+
+#: web/routes.py
+msgid "The characters didn't match the image. Please try the new one."
+msgstr "Karakternya tidak cocok dengan gambar. Silakan coba yang baru."
+
+#: web/routes.py
+#, python-format
+msgid "Welcome, %(name)s!"
+msgstr "Selamat datang, %(name)s!"
+
+#: web/routes.py
+msgid "You are the instance admin."
+msgstr "Anda adalah admin instans ini."
+
+#: web/routes.py
+msgid "Wrong username or password."
+msgstr "Nama pengguna atau kata sandi salah."
+
+#: web/routes.py
+msgid "This account is suspended."
+msgstr "Akun ini ditangguhkan."
+
+#: web/routes.py
+msgid "That subforum no longer exists."
+msgstr "Subforum itu sudah tidak ada."
+
+#: web/routes.py
+msgid "Marked everything read."
+msgstr "Semuanya ditandai sudah dibaca."
+
+#: web/routes.py
+#, python-format
+msgid "Marked all threads in %(name)s read."
+msgstr "Semua utas di %(name)s ditandai sudah dibaca."
+
+#: web/routes.py
+msgid "This is marked NSFW, so it has no public feed."
+msgstr "Ini ditandai NSFW, jadi tidak memiliki umpan publik."
+
+#: web/routes.py
+msgid "Subscribed."
+msgstr "Berhasil berlangganan."
+
+#: web/routes.py
+msgid "Follow request sent to the remote subforum."
+msgstr "Permintaan mengikuti dikirim ke subforum di server lain."
+
+#: web/routes.py
+msgid "Unsubscribed."
+msgstr "Langganan dihentikan."
+
+#: web/routes.py
+#, python-format
+msgid "This forum was refreshed recently. Try again in %(wait)s."
+msgstr "Forum ini baru saja disegarkan. Coba lagi dalam %(wait)s."
+
+#: web/routes.py
+#, python-format
+msgid "Refresh failed: %(problem)s"
+msgstr "Gagal menyegarkan: %(problem)s"
+
+#: web/routes.py
+msgid "Draft saved."
+msgstr "Draf disimpan."
+
+#: web/routes.py
+msgid "Attachments aren't saved with drafts; attach the files again when you post."
+msgstr "Lampiran tidak disimpan bersama draf; lampirkan lagi berkasnya saat Anda mengirim."
+
+#: web/routes.py
+msgid "Your thread is waiting for a moderator. It will appear once a moderator approves it."
+msgstr "Utas Anda menunggu moderator. Utas akan muncul setelah disetujui."
+
+#: web/routes.py
+msgid "Logo removed."
+msgstr "Logo dihapus."
+
+#: web/routes.py
+msgid "Logo saved."
+msgstr "Logo disimpan."
+
+#: web/routes.py
+msgid "CSS saved."
+msgstr "CSS disimpan."
+
+#: web/routes.py
+msgid "This subforum has no CSS of its own now."
+msgstr "Subforum ini sekarang tidak memiliki CSS sendiri."
+
+#: web/routes.py
+msgid "This subforum has no CSS of its own."
+msgstr "Subforum ini tidak memiliki CSS sendiri."
+
+#: web/routes.py
+msgid "No such logo."
+msgstr "Logo itu tidak ada."
+
+#: web/routes.py
+msgid "Enter a user handle."
+msgstr "Masukkan alamat pengguna."
+
+#: web/routes.py
+#, python-format
+msgid "No local user named %(handle)s."
+msgstr "Tidak ada pengguna lokal bernama %(handle)s."
+
+#: web/routes.py
+#, python-format
+msgid "Could not find %(handle)s: %(problem)s"
+msgstr "Tidak dapat menemukan %(handle)s: %(problem)s"
+
+#: web/routes.py
+#, python-format
+msgid "%(handle)s is not a user."
+msgstr "%(handle)s bukan pengguna."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted !%(name)s permanently. Its name stays taken."
+msgstr "!%(name)s dihapus permanen. Namanya tetap terpakai."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted !%(name)s. Only admins can see it now; restore it from here or the Admin page."
+msgstr "!%(name)s dihapus. Sekarang hanya admin yang dapat melihatnya; pulihkan dari sini atau dari halaman Admin."
+
+#: web/routes.py
+#, python-format
+msgid "Restored !%(name)s."
+msgstr "!%(name)s dipulihkan."
+
+#: web/routes.py
+msgid "Settings saved."
+msgstr "Pengaturan disimpan."
+
+#: web/routes.py
+msgid "Nothing changed: the selected threads were already like that."
+msgstr "Tidak ada yang berubah: utas yang dipilih memang sudah begitu."
+
+#: web/routes.py
+#, python-format
+msgid "Locked %(num)s thread."
+msgid_plural "Locked %(num)s threads."
+msgstr[0] "%(num)s utas dikunci."
+
+#: web/routes.py
+#, python-format
+msgid "Unlocked %(num)s thread."
+msgid_plural "Unlocked %(num)s threads."
+msgstr[0] "%(num)s utas dibuka kuncinya."
+
+#: web/routes.py
+#, python-format
+msgid "Pinned %(num)s thread."
+msgid_plural "Pinned %(num)s threads."
+msgstr[0] "%(num)s utas disematkan."
+
+#: web/routes.py
+#, python-format
+msgid "Unpinned %(num)s thread."
+msgid_plural "Unpinned %(num)s threads."
+msgstr[0] "%(num)s utas dilepas sematannya."
+
+#: web/routes.py
+#, python-format
+msgid "Moved %(num)s thread to %(name)s."
+msgid_plural "Moved %(num)s threads to %(name)s."
+msgstr[0] "%(num)s utas dipindahkan ke %(name)s."
+
+#: web/routes.py
+#, python-format
+msgid "Merged %(num)s thread."
+msgid_plural "Merged %(num)s threads."
+msgstr[0] "%(num)s utas digabungkan."
+
+#: web/routes.py
+#, python-format
+msgid "Tagged %(num)s thread %(name)s."
+msgid_plural "Tagged %(num)s threads %(name)s."
+msgstr[0] "%(num)s utas diberi label %(name)s."
+
+#: web/routes.py
+#, python-format
+msgid "Removed the tag from %(num)s thread."
+msgid_plural "Removed the tag from %(num)s threads."
+msgstr[0] "Label dihapus dari %(num)s utas."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted %(num)s thread."
+msgid_plural "Deleted %(num)s threads."
+msgstr[0] "%(num)s utas dihapus."
+
+#: web/routes.py
+#, python-format
+msgid "Approved %(num)s reply."
+msgid_plural "Approved %(num)s replies."
+msgstr[0] "%(num)s balasan disetujui."
+
+#: web/routes.py
+#, python-format
+msgid "Banned %(num)s person from this subforum."
+msgid_plural "Banned %(num)s people from this subforum."
+msgstr[0] "%(num)s orang dicekal dari subforum ini."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted %(num)s reply."
+msgid_plural "Deleted %(num)s replies."
+msgstr[0] "%(num)s balasan dihapus."
+
+#: web/routes.py
+#, python-format
+msgid "Split %(num)s reply off into this thread."
+msgid_plural "Split %(num)s replies off into this thread."
+msgstr[0] "%(num)s balasan dipisahkan ke utas ini."
+
+#: web/routes.py
+msgid "Nothing changed: the selected replies were already like that."
+msgstr "Tidak ada yang berubah: balasan yang dipilih memang sudah begitu."
+
+#: web/routes.py
+#, python-format
+msgid "Added the tag “%(name)s”."
+msgstr "Label “%(name)s” ditambahkan."
+
+#: web/routes.py
+msgid "Members can add tags now."
+msgstr "Anggota kini dapat menambahkan label."
+
+#: web/routes.py
+msgid "Only moderators add tags now."
+msgstr "Kini hanya moderator yang menambahkan label."
+
+#: web/routes.py
+msgid "New threads need a tag now."
+msgstr "Utas baru kini memerlukan label."
+
+#: web/routes.py
+msgid "Tags are optional now."
+msgstr "Label kini opsional."
+
+#: web/routes.py
+msgid "No such tag."
+msgstr "Label itu tidak ada."
+
+#: web/routes.py
+msgid "Saved the tag."
+msgstr "Label disimpan."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted the tag “%(name)s”. Its threads no longer have one."
+msgstr "Label “%(name)s” dihapus. Utasnya kini tidak berlabel."
+
+#: web/routes.py
+msgid "It's on the front page now."
+msgstr "Subforum ini kini ada di halaman depan."
+
+#: web/routes.py
+msgid "It's no longer on the front page."
+msgstr "Subforum ini tidak lagi ada di halaman depan."
+
+#: web/routes.py
+#, python-format
+msgid "It's now inside %(name)s."
+msgstr "Subforum ini kini ada di dalam %(name)s."
+
+#: web/routes.py
+msgid "It's now on the front page."
+msgstr "Subforum ini kini ada di halaman depan."
+
+#: web/routes.py
+msgid "Slow mode is off."
+msgstr "Mode lambat mati."
+
+#: web/routes.py
+msgid "Moderators updated."
+msgstr "Moderator diperbarui."
+
+#: web/routes.py
+#, python-format
+msgid "Unbanned %(name)s."
+msgstr "Cekal %(name)s dicabut."
+
+#: web/routes.py
+#, python-format
+msgid "Banned %(name)s for %(length)s."
+msgstr "%(name)s dicekal selama %(length)s."
+
+#: web/routes.py
+#, python-format
+msgid "Banned %(name)s."
+msgstr "%(name)s dicekal."
+
+#: web/routes.py
+msgid "Votes on polls from other servers can't be changed."
+msgstr "Suara pada jajak pendapat dari server lain tidak dapat diubah."
+
+#: web/routes.py
+msgid "There is no edit history to show here."
+msgstr "Tidak ada riwayat suntingan untuk ditampilkan di sini."
+
+#: web/routes.py
+msgid "Nothing to quote."
+msgstr "Tidak ada yang bisa dikutip."
+
+#: web/routes.py
+msgid "Your text was kept as a draft."
+msgstr "Teks Anda disimpan sebagai draf."
+
+#: web/routes.py
+msgid "Your reply is waiting for a moderator. It will appear once a moderator approves it."
+msgstr "Balasan Anda menunggu moderator. Balasan akan muncul setelah disetujui."
+
+#: web/routes.py
+msgid "Your vote was removed."
+msgstr "Suara Anda ditarik kembali."
+
+#: web/routes.py
+msgid "Your vote was counted."
+msgstr "Suara Anda dihitung."
+
+#: web/routes.py
+#, python-format
+msgid "Your vote was sent to %(domain)s."
+msgstr "Suara Anda dikirim ke %(domain)s."
+
+#: web/routes.py
+msgid "You'll be notified of new replies."
+msgstr "Anda akan diberi tahu tentang balasan baru."
+
+#: web/routes.py
+msgid "Unsubscribed from this thread."
+msgstr "Anda berhenti berlangganan utas ini."
+
+#: web/routes.py
+msgid "Thread deleted."
+msgstr "Utas dihapus."
+
+#: web/routes.py
+msgid "Marked NSFW."
+msgstr "Ditandai NSFW."
+
+#: web/routes.py
+msgid "Removed the NSFW mark."
+msgstr "Tanda NSFW dihapus."
+
+#: web/routes.py
+#, python-format
+msgid "Moved to %(name)s."
+msgstr "Dipindahkan ke %(name)s."
+
+#: web/routes.py
+#, python-format
+msgid "Merged “%(title)s” into this thread."
+msgstr "“%(title)s” digabungkan ke utas ini."
+
+#: web/routes.py
+#, python-format
+msgid "Tagged it %(name)s."
+msgstr "Diberi label %(name)s."
+
+#: web/routes.py
+msgid "Removed its tag."
+msgstr "Labelnya dihapus."
+
+#: web/routes.py
+msgid "Post deleted."
+msgstr "Kiriman dihapus."
+
+#: web/routes.py
+#, python-format
+msgid "You're ignoring %(name)s: their threads are hidden from your lists and their replies are collapsed."
+msgstr "Anda mengabaikan %(name)s: utasnya disembunyikan dari daftar Anda dan balasannya dilipat."
+
+#: web/routes.py
+#, python-format
+msgid "You're no longer ignoring %(name)s."
+msgstr "Anda tidak lagi mengabaikan %(name)s."
+
+#: web/routes.py
+msgid "Note added."
+msgstr "Catatan ditambahkan."
+
+#: web/routes.py
+msgid "No such note."
+msgstr "Catatan itu tidak ada."
+
+#: web/routes.py
+msgid "Note deleted."
+msgstr "Catatan dihapus."
+
+#: web/routes.py
+msgid "Profile saved."
+msgstr "Profil disimpan."
+
+#: web/routes.py
+msgid "Signature saved."
+msgstr "Tanda tangan disimpan."
+
+#: web/routes.py
+msgid "Signature removed."
+msgstr "Tanda tangan dihapus."
+
+#: web/routes.py
+msgid "Password changed. Any other devices you were logged in on are now logged out."
+msgstr "Kata sandi diubah. Perangkat lain tempat Anda masuk kini telah dikeluarkan."
+
+#: web/routes.py
+msgid "Display settings saved."
+msgstr "Pengaturan tampilan disimpan."
+
+#: web/routes.py
+msgid "No such icon."
+msgstr "Ikon itu tidak ada."
+
+#: web/routes.py
+msgid "No such colour."
+msgstr "Warna itu tidak ada."
+
+#: web/routes.py
+msgid "No such theme."
+msgstr "Tema itu tidak ada."
+
+#: web/routes.py
+msgid "Colours look like #3d7cff."
+msgstr "Warna ditulis seperti #3d7cff."
+
+#: web/routes.py
+msgid "No such language."
+msgstr "Bahasa itu tidak ada."
+
+#: web/routes.py
+msgid "Your account has been deleted. Goodbye!"
+msgstr "Akun Anda telah dihapus. Selamat tinggal!"
+
+#: web/routes.py
+msgid "Avatar removed."
+msgstr "Avatar dihapus."
+
+#: web/routes.py
+msgid "Avatar updated."
+msgstr "Avatar diperbarui."
+
+#: web/routes.py
+msgid "No such avatar."
+msgstr "Avatar itu tidak ada."
+
+#: web/routes.py
+msgid "All notifications marked as read."
+msgstr "Semua notifikasi ditandai sudah dibaca."
+
+#: web/routes.py
+msgid "No such notification."
+msgstr "Notifikasi itu tidak ada."
+
+#: web/routes.py
+#, python-format
+msgid "There's no user called %(handle)s here."
+msgstr "Tidak ada pengguna bernama %(handle)s di sini."
+
+#: web/routes.py
+#, python-format
+msgid "Couldn't find %(handle)s."
+msgstr "Tidak dapat menemukan %(handle)s."
+
+#: web/routes.py
+#, python-format
+msgid "%(handle)s is a forum, not a person."
+msgstr "%(handle)s adalah forum, bukan orang."
+
+#: web/routes.py
+msgid "No such conversation."
+msgstr "Percakapan itu tidak ada."
+
+#: web/routes.py
+msgid "Conversation deleted from your messages."
+msgstr "Percakapan dihapus dari pesan Anda."
+
+#: web/routes.py
+#, python-format
+msgid "Conversation with %(name)s deleted from your messages."
+msgstr "Percakapan dengan %(name)s dihapus dari pesan Anda."
+
+#: web/routes.py
+msgid "No such message."
+msgstr "Pesan itu tidak ada."
+
+#: web/routes.py
+#, python-format
+msgid "Reply in %(thread)s"
+msgstr "Balasan di %(thread)s"
+
+#: web/routes.py
+#, python-format
+msgid "Message to %(names)s"
+msgstr "Pesan kepada %(names)s"
+
+#: web/routes.py
+msgid "Unknown draft."
+msgstr "Draf tidak dikenal."
+
+#: web/routes.py
+msgid "Draft discarded."
+msgstr "Draf dibuang."
+
+#: web/routes.py
+msgid "No such image."
+msgstr "Gambar itu tidak ada."
+
+#: web/routes.py
+msgid "No such file."
+msgstr "Berkas itu tidak ada."
+
+#: web/routes.py
+msgid "Bold, italic"
+msgstr "Tebal, miring"
+
+#: web/routes.py
+msgid "Spoiler (inline)"
+msgstr "Spoiler (dalam teks)"
+
+#: web/routes.py
+msgid "Spoiler (block)"
+msgstr "Spoiler (blok)"
+
+#: web/routes.py
+msgid "Image"
+msgstr "Gambar"
+
+#: web/routes.py
+msgid "Mention someone"
+msgstr "Menyebut seseorang"
+
+#: web/routes.py
+msgid "Quote someone"
+msgstr "Mengutip seseorang"
+
+#: web/routes.py
+msgid "Plain quote"
+msgstr "Kutipan biasa"
+
+#: web/routes.py
+msgid "Inline code"
+msgstr "Kode dalam teks"
+
+#: web/routes.py
+msgid "Code block"
+msgstr "Blok kode"
+
+#: web/routes.py
+msgid "Nested list"
+msgstr "Daftar bersarang"
+
+#: web/routes.py
+msgid "Table"
+msgstr "Tabel"
+
+#: web/routes.py
+msgid "Line break"
+msgstr "Ganti baris"
+
+#: web/routes.py
+msgid "Bold, italic, underline"
+msgstr "Tebal, miring, garis bawah"
+
+#: web/routes.py
+msgid "Spoiler with title"
+msgstr "Spoiler dengan judul"
+
+#: web/routes.py
+msgid "You'd already reported this; your reason was updated."
+msgstr "Anda sudah pernah melaporkan ini; alasan Anda diperbarui."
+
+#: web/routes.py
+#, python-format
+msgid "Thanks. Your report was sent to the moderators on %(domain)s."
+msgstr "Terima kasih. Laporan Anda dikirim ke moderator di %(domain)s."
+
+#: web/routes.py
+msgid "Thanks. The moderators will take a look."
+msgstr "Terima kasih. Moderator akan memeriksanya."
+
+#: web/routes.py
+msgid "No such report."
+msgstr "Laporan itu tidak ada."
+
+#: web/routes.py
+msgid "Deleted the post and resolved the report."
+msgstr "Kiriman dihapus dan laporan diselesaikan."
+
+#: web/routes.py
+msgid "Approved: it's posted now."
+msgstr "Disetujui: kini sudah tampil."
+
+#: web/routes.py
+msgid "Report resolved."
+msgstr "Laporan diselesaikan."
+
+#: web/routes.py
+msgid "Report dismissed."
+msgstr "Laporan diabaikan."
+
+#: web/routes.py
+msgid "Report reopened."
+msgstr "Laporan dibuka lagi."
+
+#: web/routes.py
+msgid "Your password was changed, but this account is suspended."
+msgstr "Kata sandi Anda diubah, tetapi akun ini ditangguhkan."
+
+#: web/routes.py
+msgid "Your password was changed and you're logged in. Any other devices were logged out."
+msgstr "Kata sandi Anda diubah dan Anda sudah masuk. Semua perangkat lain telah dikeluarkan."
+
+#: web/routes.py
+msgid "Nothing was saved: fix the settings marked below."
+msgstr "Tidak ada yang disimpan: perbaiki setelan yang ditandai di bawah."
+
+#: web/routes.py
+msgid "No changes to save."
+msgstr "Tidak ada perubahan untuk disimpan."
+
+#: web/routes.py
+#, python-format
+msgid "Saved %(num)s setting to config.toml:"
+msgid_plural "Saved %(num)s settings to config.toml:"
+msgstr[0] "%(num)s setelan disimpan ke config.toml:"
+
+#: web/routes.py
+msgid "Ban lifted."
+msgstr "Cekal dicabut."
+
+#: web/routes.py
+#, python-format
+msgid "Banned %(address)s."
+msgstr "%(address)s dicekal."
+
+#: web/routes.py
+#, python-format
+msgid "Removed the limit on %(domain)s."
+msgstr "Batasan pada %(domain)s dicabut."
+
+#: web/routes.py
+#, python-format
+msgid "Blocked %(domain)s."
+msgstr "%(domain)s diblokir."
+
+#: web/routes.py
+#, python-format
+msgid "New posts from %(domain)s will wait for approval."
+msgstr "Kiriman baru dari %(domain)s akan menunggu persetujuan."
+
+#: web/routes.py
+#, python-format
+msgid "Added the group “%(name)s”."
+msgstr "Grup “%(name)s” ditambahkan."
+
+#: web/routes.py
+msgid "No such group."
+msgstr "Grup itu tidak ada."
+
+#: web/routes.py
+msgid "Saved the group."
+msgstr "Grup disimpan."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted the group “%(name)s”."
+msgstr "Grup “%(name)s” dihapus."
+
+#: web/routes.py
+#, python-format
+msgid "Added %(names)s."
+msgstr "%(names)s ditambahkan."
+
+#: web/routes.py
+#, python-format
+msgid "No local user called %(names)s."
+msgstr "Tidak ada pengguna lokal bernama %(names)s."
+
+#: web/routes.py
+msgid "They're already in the group."
+msgstr "Mereka sudah ada di grup."
+
+#: web/routes.py
+#, python-format
+msgid "Removed %(name)s."
+msgstr "%(name)s dikeluarkan."
+
+#: web/routes.py
+msgid "Saved who can read it."
+msgstr "Pengaturan siapa yang dapat membacanya disimpan."
+
+#: web/routes.py
+msgid "Saved who can start threads here."
+msgstr "Pengaturan siapa yang dapat memulai utas di sini disimpan."
+
+#: web/routes.py
+msgid "Saved who can reply here."
+msgstr "Pengaturan siapa yang dapat membalas di sini disimpan."
+
+#: web/routes.py
+#, python-format
+msgid "Added the category “%(name)s”."
+msgstr "Kategori “%(name)s” ditambahkan."
+
+#: web/routes.py
+msgid "Renamed the category."
+msgstr "Nama kategori diubah."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted the category “%(name)s”. Its subforums are now under Other."
+msgstr "Kategori “%(name)s” dihapus. Subforumnya kini ada di bawah Lainnya."
+
+#: web/routes.py
+msgid "Requeued failed deliveries."
+msgstr "Pengiriman yang gagal dimasukkan lagi ke antrean."
+
