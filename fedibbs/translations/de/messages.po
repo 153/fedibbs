@@ -1,0 +1,5643 @@
+# German interface of fedibbs.
+# Draft written by an AI model, not yet checked by a fluent speaker: corrections welcome.
+#
+# Terms: du; subforum = Unterforum, thread = Thema, post = Beitrag, reply = Antwort, tag = Schlagwort,
+# lock = schließen, ban = sperren, suspend = stilllegen, silence = stummschalten, handle = Adresse.
+msgid ""
+msgstr ""
+"Project-Id-Version:  fedibbs\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-17 19:43+0800\n"
+"PO-Revision-Date: 2026-12-17 11:33+0000\n"
+"Last-Translator: \n"
+"Language: de\n"
+"Language-Team: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: app.py
+msgid "Slow down a little"
+msgstr "Etwas langsamer, bitte"
+
+#: app.py
+#, python-format
+msgid "This server allows %(num)s page views a minute for visitors who aren't logged in. Try again in %(time)s."
+msgstr ""
+"Dieser Server erlaubt Besuchern, die nicht angemeldet sind, %(num)s Seitenaufrufe pro Minute. Versuche es "
+"in %(time)s noch einmal."
+
+#: avatars.py
+msgid "Uploads are turned off on this server."
+msgstr "Auf diesem Server ist das Hochladen ausgeschaltet."
+
+#: avatars.py
+msgid "Choose an image to upload."
+msgstr "Wähle ein Bild zum Hochladen aus."
+
+#: avatars.py
+#, python-format
+msgid "That image is too large (%(limit)s maximum)."
+msgstr "Das Bild ist zu groß (höchstens %(limit)s)."
+
+#: avatars.py
+msgid "Use a PNG, JPEG, GIF or WebP image."
+msgstr "Verwende ein Bild im Format PNG, JPEG, GIF oder WebP."
+
+#: avatars.py
+msgid "That image's dimensions are too large."
+msgstr "Die Abmessungen des Bildes sind zu groß."
+
+#: avatars.py
+msgid "That file isn't a readable image."
+msgstr "Diese Datei ist kein lesbares Bild."
+
+#: discovery.py
+msgid "Enter a server's domain, like forum.example."
+msgstr "Gib die Domain eines Servers ein, zum Beispiel forum.example."
+
+#: discovery.py
+msgid "That's this server."
+msgstr "Das ist dieser Server."
+
+#: discovery.py
+#, python-format
+msgid "%(domain)s is blocked."
+msgstr "%(domain)s ist blockiert."
+
+#: ratelimit.py services.py
+#, python-format
+msgid "%(num)s second"
+msgid_plural "%(num)s seconds"
+msgstr[0] "%(num)s Sekunde"
+msgstr[1] "%(num)s Sekunden"
+
+#: ratelimit.py services.py
+#, python-format
+msgid "%(num)s minute"
+msgid_plural "%(num)s minutes"
+msgstr[0] "%(num)s Minute"
+msgstr[1] "%(num)s Minuten"
+
+#: ratelimit.py
+#, python-format
+msgid "Too many wrong passwords. Try again in %(num)s minute."
+msgid_plural "Too many wrong passwords. Try again in %(num)s minutes."
+msgstr[0] "Zu viele falsche Passwörter. Versuche es in %(num)s Minute noch einmal."
+msgstr[1] "Zu viele falsche Passwörter. Versuche es in %(num)s Minuten noch einmal."
+
+#: services.py
+msgid "Until lifted"
+msgstr "Bis zur Aufhebung"
+
+#: services.py
+msgid "1 day"
+msgstr "1 Tag"
+
+#: services.py
+msgid "3 days"
+msgstr "3 Tage"
+
+#: services.py
+msgid "1 week"
+msgstr "1 Woche"
+
+#: services.py
+msgid "2 weeks"
+msgstr "2 Wochen"
+
+#: services.py
+msgid "30 days"
+msgstr "30 Tage"
+
+#: services.py
+msgid "90 days"
+msgstr "90 Tage"
+
+#: services.py
+msgid "Unknown duration."
+msgstr "Unbekannte Dauer."
+
+#: services.py
+#, python-format
+msgid "Your account is silenced until %(time)s UTC: you can read, but not post."
+msgstr "Dein Konto ist bis %(time)s UTC stummgeschaltet: Du kannst lesen, aber nichts schreiben."
+
+#: services.py
+msgid "Your account is silenced: you can read, but not post."
+msgstr "Dein Konto ist stummgeschaltet: Du kannst lesen, aber nichts schreiben."
+
+#: services.py
+msgid "This subforum is only on its own server."
+msgstr "Dieses Unterforum gibt es nur auf seinem eigenen Server."
+
+#: services.py web/routes.py
+msgid "No such subforum."
+msgstr "Dieses Unterforum gibt es nicht."
+
+#: services.py web/routes.py
+msgid "This subforum was deleted."
+msgstr "Dieses Unterforum wurde gelöscht."
+
+#: services.py
+msgid "Your account is suspended."
+msgstr "Dein Konto ist stillgelegt."
+
+#: services.py templates/subforum.html
+msgid "You are banned from this subforum."
+msgstr "Du bist in diesem Unterforum gesperrt."
+
+#: services.py
+msgid "Only moderators can start threads here."
+msgstr "Hier können nur Moderatoren Themen eröffnen."
+
+#: services.py web/routes.py
+msgid "This thread was deleted."
+msgstr "Dieses Thema wurde gelöscht."
+
+#: services.py
+msgid "This thread is locked."
+msgstr "Dieses Thema ist geschlossen."
+
+#: services.py
+msgid "Moderator permission required."
+msgstr "Dafür brauchst du Moderationsrechte."
+
+#: services.py
+#, python-format
+msgid "That can only be done on %(domain)s, the subforum's own server."
+msgstr "Das geht nur auf %(domain)s, dem eigenen Server des Unterforums."
+
+#: services.py
+msgid "Admin permission required."
+msgstr "Dafür brauchst du Adminrechte."
+
+#: services.py
+msgid "account deleted"
+msgstr "Konto gelöscht"
+
+#: services.py
+msgid "add admin"
+msgstr "Admin ernannt"
+
+#: services.py
+msgid "remove admin"
+msgstr "Admin entfernt"
+
+#: services.py
+msgid "add moderator"
+msgstr "Moderator ernannt"
+
+#: services.py
+msgid "approve"
+msgstr "freigegeben"
+
+#: services.py
+msgid "ban"
+msgstr "gesperrt"
+
+#: services.py
+msgid "block domain"
+msgstr "Domain blockiert"
+
+#: services.py
+msgid "hold domain"
+msgstr "Domain zurückgehalten"
+
+#: services.py
+msgid "change css"
+msgstr "CSS geändert"
+
+#: services.py
+msgid "change logo"
+msgstr "Logo geändert"
+
+#: services.py
+msgid "delete post"
+msgstr "Beitrag gelöscht"
+
+#: services.py
+msgid "delete subforum"
+msgstr "Unterforum gelöscht"
+
+#: services.py
+msgid "delete thread"
+msgstr "Thema gelöscht"
+
+#: services.py
+msgid "ip ban"
+msgstr "IP gesperrt"
+
+#: services.py
+msgid "ip unban"
+msgstr "IP entsperrt"
+
+#: services.py
+msgid "lock"
+msgstr "geschlossen"
+
+#: services.py
+msgid "unlock"
+msgstr "wieder geöffnet"
+
+#: services.py
+msgid "mark nsfw"
+msgstr "als NSFW markiert"
+
+#: services.py
+msgid "unmark nsfw"
+msgstr "NSFW-Markierung entfernt"
+
+#: services.py
+msgid "merge thread"
+msgstr "Thema zusammengeführt"
+
+#: services.py
+msgid "move thread"
+msgstr "Thema verschoben"
+
+#: services.py
+msgid "pin"
+msgstr "angeheftet"
+
+#: services.py
+msgid "unpin"
+msgstr "gelöst"
+
+#: services.py
+msgid "purge subforum"
+msgstr "Unterforum endgültig gelöscht"
+
+#: services.py
+msgid "reject"
+msgstr "abgelehnt"
+
+#: services.py
+msgid "remove moderator"
+msgstr "Moderator entfernt"
+
+#: services.py
+msgid "restore subforum"
+msgstr "Unterforum wiederhergestellt"
+
+#: services.py
+msgid "restore post"
+msgstr "Beitrag wiederhergestellt"
+
+#: services.py
+msgid "restore thread"
+msgstr "Thema wiederhergestellt"
+
+#: services.py
+msgid "silence"
+msgstr "stummgeschaltet"
+
+#: services.py
+msgid "unsilence"
+msgstr "Stummschaltung aufgehoben"
+
+#: services.py
+msgid "slow mode"
+msgstr "langsamer Modus"
+
+#: services.py
+msgid "split thread"
+msgstr "Thema geteilt"
+
+#: services.py
+msgid "suspend"
+msgstr "stillgelegt"
+
+#: services.py
+msgid "unsuspend"
+msgstr "Stilllegung aufgehoben"
+
+#: services.py
+msgid "unban"
+msgstr "entsperrt"
+
+#: services.py
+msgid "unblock domain"
+msgstr "Domain nicht mehr blockiert"
+
+#: services.py
+#, python-format
+msgid "%(what)s cannot be empty."
+msgstr "%(what)s darf nicht leer sein."
+
+#: services.py
+#, python-format
+msgid "%(what)s is too long (max %(limit)s characters)."
+msgstr "%(what)s ist zu lang (höchstens %(limit)s Zeichen)."
+
+#: services.py
+msgid "Username must be 2-32 characters: a-z, 0-9 and _."
+msgstr "Der Benutzername muss 2–32 Zeichen lang sein: a–z, 0–9 und _."
+
+#: services.py
+msgid "That name is taken."
+msgstr "Dieser Name ist schon vergeben."
+
+#: services.py
+msgid "Subforum name must be 2-32 characters: a-z, 0-9 and _."
+msgstr "Der Name des Unterforums muss 2–32 Zeichen lang sein: a–z, 0–9 und _."
+
+#: services.py templates/edit.html templates/mod_panel.html templates/subforum_new.html templates/thread_new.html
+msgid "Title"
+msgstr "Titel"
+
+#: services.py
+msgid "Description"
+msgstr "Beschreibung"
+
+#: services.py
+msgid "Subforum CSS is turned off on this server."
+msgstr "Auf diesem Server ist eigenes CSS für Unterforen ausgeschaltet."
+
+#: services.py
+#, python-format
+msgid "Not saved: %(problem)s"
+msgstr "Nicht gespeichert: %(problem)s"
+
+#: services.py web/routes.py
+#, python-format
+msgid "A post can have up to %(num)s attachment."
+msgid_plural "A post can have up to %(num)s attachments."
+msgstr[0] "Ein Beitrag kann höchstens %(num)s Anhang haben."
+msgstr[1] "Ein Beitrag kann höchstens %(num)s Anhänge haben."
+
+#: services.py
+#, python-format
+msgid "Your post contains “%(word)s”, which isn't allowed here. Please change it."
+msgstr "Dein Beitrag enthält „%(word)s“, das ist hier nicht erlaubt. Bitte ändere ihn."
+
+#: services.py
+#, python-format
+msgid "You're posting too quickly: wait %(num)s second and try again."
+msgid_plural "You're posting too quickly: wait %(num)s seconds and try again."
+msgstr[0] "Du schreibst zu schnell: Warte %(num)s Sekunde und versuche es noch einmal."
+msgstr[1] "Du schreibst zu schnell: Warte %(num)s Sekunden und versuche es noch einmal."
+
+#: services.py
+#, python-format
+msgid "Slow mode is on here: one post every %(time)s per person. Wait %(wait)s and try again."
+msgstr ""
+"Hier gilt der langsame Modus: ein Beitrag pro %(time)s und Person. Warte %(wait)s und versuche es noch "
+"einmal."
+
+#: services.py
+#, python-format
+msgid "%(time)s minutes"
+msgstr "%(time)s Minuten"
+
+#: services.py
+#, python-format
+msgid "%(time)s hour"
+msgid_plural "%(time)s hours"
+msgstr[0] "%(time)s Stunde"
+msgstr[1] "%(time)s Stunden"
+
+#: services.py
+msgid "Pick one of the slow mode settings."
+msgstr "Wähle eine der Einstellungen für den langsamen Modus."
+
+#: services.py
+msgid "Off"
+msgstr "Aus"
+
+#: services.py
+msgid "30 seconds"
+msgstr "30 Sekunden"
+
+#: services.py
+msgid "1 minute"
+msgstr "1 Minute"
+
+#: services.py
+msgid "2 minutes"
+msgstr "2 Minuten"
+
+#: services.py
+msgid "5 minutes"
+msgstr "5 Minuten"
+
+#: services.py
+msgid "15 minutes"
+msgstr "15 Minuten"
+
+#: services.py
+msgid "30 minutes"
+msgstr "30 Minuten"
+
+#: services.py
+msgid "1 hour"
+msgstr "1 Stunde"
+
+#: services.py
+msgid "That post isn't waiting for approval."
+msgstr "Dieser Beitrag wartet nicht auf Freigabe."
+
+#: services.py
+msgid "That post was withdrawn by its author."
+msgstr "Dieser Beitrag wurde vom Verfasser zurückgezogen."
+
+#: services.py
+msgid "Its thread was deleted (or is itself waiting for approval)."
+msgstr "Das Thema dazu wurde gelöscht (oder wartet selbst auf Freigabe)."
+
+#: services.py templates/edit.html templates/thread_new.html
+msgid "Body"
+msgstr "Text"
+
+#: services.py
+msgid "Threads in a subforum that isn't public can't be crossposted."
+msgstr "Themen aus einem nicht öffentlichen Unterforum können nicht als Crosspost geteilt werden."
+
+#: services.py templates/mod_panel.html templates/thread.html
+msgid "Reply"
+msgstr "Antworten"
+
+#: services.py
+msgid "Parent post is in a different thread."
+msgstr "Der übergeordnete Beitrag gehört zu einem anderen Thema."
+
+#: services.py
+msgid "You can only edit your own threads."
+msgstr "Du kannst nur deine eigenen Themen bearbeiten."
+
+#: services.py
+msgid "Thread was deleted."
+msgstr "Das Thema wurde gelöscht."
+
+#: services.py
+msgid "You can only edit your own posts."
+msgstr "Du kannst nur deine eigenen Beiträge bearbeiten."
+
+#: services.py
+msgid "Post was deleted."
+msgstr "Der Beitrag wurde gelöscht."
+
+#: services.py web/routes.py
+msgid "That post was deleted."
+msgstr "Dieser Beitrag wurde gelöscht."
+
+#: services.py
+msgid "You can't report your own post."
+msgstr "Du kannst deinen eigenen Beitrag nicht melden."
+
+#: services.py templates/mod_panel.html templates/modlog.html templates/subforum.html templates/thread.html
+msgid "Reason"
+msgstr "Grund"
+
+#: services.py web/routes.py
+msgid "Moderators only."
+msgstr "Nur für Moderatoren."
+
+#: services.py
+msgid "You can't handle this report."
+msgstr "Diese Meldung kannst du nicht bearbeiten."
+
+#: services.py
+msgid "This report isn't about a post."
+msgstr "Diese Meldung betrifft keinen Beitrag."
+
+#: services.py
+msgid "That post is in a subforum on another server; its moderators decide."
+msgstr "Dieser Beitrag steht in einem Unterforum auf einem anderen Server; dort entscheidet die Moderation."
+
+#: services.py
+msgid "Approve or reject a post that's waiting for approval."
+msgstr "Einen wartenden Beitrag freigeben oder ablehnen."
+
+#: services.py
+msgid "Unknown action."
+msgstr "Unbekannte Aktion."
+
+#: services.py
+msgid "Only local users can bookmark."
+msgstr "Nur hiesige Benutzer können Lesezeichen setzen."
+
+#: services.py
+msgid "You can't ignore yourself or this server's admins and moderators."
+msgstr "Dich selbst sowie Admins und Moderatoren dieses Servers kannst du nicht ignorieren."
+
+#: services.py
+msgid "Note"
+msgstr "Notiz"
+
+#: services.py
+msgid "Only the note's author or an admin can delete it."
+msgstr "Nur der Verfasser der Notiz oder ein Admin kann sie löschen."
+
+#: services.py
+msgid "Only this server's own subforums can be deleted here."
+msgstr "Hier können nur die eigenen Unterforen dieses Servers gelöscht werden."
+
+#: services.py
+#, python-format
+msgid "To delete it permanently, type its name (%(name)s) to confirm."
+msgstr "Gib zur Bestätigung den Namen (%(name)s) ein, um es endgültig zu löschen."
+
+#: services.py
+msgid "This subforum was deleted permanently and can't be restored."
+msgstr "Dieses Unterforum wurde endgültig gelöscht und kann nicht wiederhergestellt werden."
+
+#: services.py
+#, python-format
+msgid "Every thread in %(subforum)s is NSFW."
+msgstr "In %(subforum)s ist jedes Thema NSFW."
+
+#: services.py
+msgid "An admin marked this thread NSFW; only an admin can remove the mark."
+msgstr "Ein Admin hat dieses Thema als NSFW markiert; nur ein Admin kann die Markierung entfernen."
+
+#: services.py
+msgid "Only the thread's author or an admin can change its NSFW mark."
+msgstr "Nur der Verfasser des Themas oder ein Admin kann die NSFW-Markierung ändern."
+
+#: services.py
+msgid "Threads can only be moved between subforums on this server."
+msgstr "Themen können nur zwischen Unterforen dieses Servers verschoben werden."
+
+#: services.py
+msgid "The thread is already there."
+msgstr "Das Thema ist schon dort."
+
+#: services.py
+msgid "Deleted threads (and threads waiting for approval) can't be moved."
+msgstr "Gelöschte Themen (und solche, die auf Freigabe warten) können nicht verschoben werden."
+
+#: services.py
+msgid "Deleted threads (and threads waiting for approval) can't be split."
+msgstr "Gelöschte Themen (und solche, die auf Freigabe warten) können nicht geteilt werden."
+
+#: services.py templates/thread.html
+msgid "The new thread's title"
+msgstr "Der Titel des neuen Themas"
+
+#: services.py
+msgid "Select the replies to split off first (deleted ones stay where they are)."
+msgstr "Wähle zuerst die Antworten aus, die abgetrennt werden sollen (gelöschte bleiben, wo sie sind)."
+
+#: services.py
+msgid "A thread can't be merged into itself."
+msgstr "Ein Thema kann nicht mit sich selbst zusammengeführt werden."
+
+#: services.py
+msgid "Deleted threads (and threads waiting for approval) can't be merged."
+msgstr "Gelöschte Themen (und solche, die auf Freigabe warten) können nicht zusammengeführt werden."
+
+#: services.py
+#, python-format
+msgid "“%(title)s” has a poll, which a reply can't have. Merge the other thread into it instead."
+msgstr ""
+"„%(title)s“ hat eine Umfrage, und Antworten können keine haben. Führe stattdessen das andere Thema mit "
+"diesem zusammen."
+
+#: services.py
+msgid "No such thread here: paste its address, or the number at the end of it."
+msgstr "Dieses Thema gibt es hier nicht: Füge seine Adresse ein oder die Zahl am Ende davon."
+
+#: services.py
+msgid "Choose what to do with the selected threads."
+msgstr "Wähle aus, was mit den ausgewählten Themen geschehen soll."
+
+#: services.py
+msgid "Select some threads first."
+msgstr "Wähle zuerst einige Themen aus."
+
+#: services.py
+msgid "Choose where to move them."
+msgstr "Wähle aus, wohin sie verschoben werden sollen."
+
+#: services.py
+msgid "Choose a tag."
+msgstr "Wähle ein Schlagwort aus."
+
+#: services.py
+msgid "Select at least two threads to merge."
+msgstr "Wähle mindestens zwei Themen zum Zusammenführen aus."
+
+#: services.py
+msgid "Choose what to do with the selected replies."
+msgstr "Wähle aus, was mit den ausgewählten Antworten geschehen soll."
+
+#: services.py
+msgid "Select some replies first."
+msgstr "Wähle zuerst einige Antworten aus."
+
+#: services.py
+#, python-format
+msgid "The reply by %(name)s: %(problem)s"
+msgstr "Die Antwort von %(name)s: %(problem)s"
+
+#: services.py
+msgid "You cannot ban yourself."
+msgstr "Du kannst dich nicht selbst sperren."
+
+#: services.py
+msgid "Remove their moderator role first."
+msgstr "Entziehe dieser Person zuerst die Moderatorenrolle."
+
+#: services.py
+msgid "Only people with an account here can moderate a subforum that isn't public."
+msgstr "Ein nicht öffentliches Unterforum können nur Personen mit einem Konto auf diesem Server moderieren."
+
+#: services.py
+#, python-format
+msgid "%(name)s is suspended here."
+msgstr "%(name)s ist hier stillgelegt."
+
+#: services.py
+msgid "A subforum needs at least one moderator with an account here."
+msgstr "Ein Unterforum braucht mindestens einen Moderator mit einem Konto auf diesem Server."
+
+#: services.py
+#, python-format
+msgid "Password must be at least %(min)s characters."
+msgstr "Das Passwort muss mindestens %(min)s Zeichen lang sein."
+
+#: services.py
+#, python-format
+msgid "Password can be at most %(max)s characters."
+msgstr "Das Passwort darf höchstens %(max)s Zeichen lang sein."
+
+#: services.py
+msgid "Your current password isn't right."
+msgstr "Dein aktuelles Passwort stimmt nicht."
+
+#: services.py
+msgid "The two new passwords don't match."
+msgstr "Die beiden neuen Passwörter stimmen nicht überein."
+
+#: services.py
+msgid "That account was deleted."
+msgstr "Dieses Konto wurde gelöscht."
+
+#: services.py
+msgid "Only local accounts have passwords to reset."
+msgstr "Nur bei hiesigen Konten kann das Passwort zurückgesetzt werden."
+
+#: services.py templates/reset_password.html
+msgid "This password reset link has expired or was already used. Ask an admin for a new one."
+msgstr ""
+"Dieser Link zum Zurücksetzen des Passworts ist abgelaufen oder wurde schon benutzt. Bitte einen Admin um "
+"einen neuen."
+
+#: services.py
+msgid "The two passwords don't match."
+msgstr "Die beiden Passwörter stimmen nicht überein."
+
+#: services.py
+msgid "You cannot suspend yourself."
+msgstr "Du kannst dein eigenes Konto nicht stilllegen."
+
+#: services.py
+msgid "You cannot silence yourself."
+msgstr "Du kannst dich nicht selbst stummschalten."
+
+#: services.py
+msgid "Only local users can be silenced; suspend a remote user instead."
+msgstr ""
+"Nur hiesige Benutzer können stummgeschaltet werden; Konten von anderen Servern kannst du stattdessen "
+"stilllegen."
+
+#: services.py
+msgid "Only local users can be admins."
+msgstr "Nur hiesige Benutzer können Admins sein."
+
+#: services.py
+msgid "You cannot remove your own admin role."
+msgstr "Du kannst dir nicht selbst die Adminrolle entziehen."
+
+#: services.py
+msgid "Unknown kind of block."
+msgstr "Unbekannte Art der Blockierung."
+
+#: services.py
+msgid "Invalid domain."
+msgstr "Ungültige Domain."
+
+#: services.py
+msgid "Only local users have uploaded avatars."
+msgstr "Nur hiesige Benutzer haben hochgeladene Profilbilder."
+
+#: services.py
+msgid "Only local users can subscribe to threads."
+msgstr "Nur hiesige Benutzer können Themen abonnieren."
+
+#: services.py
+msgid "Only local users can edit their profile."
+msgstr "Nur hiesige Benutzer können ihr Profil bearbeiten."
+
+#: services.py
+msgid "Only local users have signatures."
+msgstr "Nur hiesige Benutzer haben Signaturen."
+
+#: services.py
+msgid "Signatures are turned off on this server."
+msgstr "Auf diesem Server sind Signaturen ausgeschaltet."
+
+#: services.py
+#, python-format
+msgid "Signatures can be at most %(limit)s characters (yours is %(length)s)."
+msgstr "Signaturen dürfen höchstens %(limit)s Zeichen lang sein (deine hat %(length)s)."
+
+#: services.py
+msgid "That account can't be deleted here."
+msgstr "Dieses Konto kann hier nicht gelöscht werden."
+
+#: services.py
+msgid "That's not your password."
+msgstr "Das ist nicht dein Passwort."
+
+#: services.py
+#, python-format
+msgid "Type your username, %(name)s, to confirm."
+msgstr "Gib zur Bestätigung deinen Benutzernamen %(name)s ein."
+
+#: services.py
+msgid "You're this server's only admin: make someone else an admin first."
+msgstr "Du bist der einzige Admin dieses Servers: Ernenne zuerst jemand anderen zum Admin."
+
+#: services.py
+msgid "That isn't an IP address or range (like 203.0.113.7 or 203.0.113.0/24)."
+msgstr "Das ist keine IP-Adresse und kein Adressbereich (wie 203.0.113.7 oder 203.0.113.0/24)."
+
+#: services.py web/routes.py
+msgid "Admins only."
+msgstr "Nur für Admins."
+
+#: services.py
+msgid "That range is too wide (at most /16 for IPv4 and /48 for IPv6)."
+msgstr "Dieser Bereich ist zu groß (höchstens /16 bei IPv4 und /48 bei IPv6)."
+
+#: services.py
+msgid "That would ban your own address."
+msgstr "Damit würdest du deine eigene Adresse sperren."
+
+#: services.py
+msgid "Only local users can send messages."
+msgstr "Nur hiesige Benutzer können Nachrichten senden."
+
+#: services.py
+msgid "Choose who to send it to."
+msgstr "Wähle aus, an wen die Nachricht gehen soll."
+
+#: services.py
+#, python-format
+msgid "A conversation can have up to %(max)s people."
+msgstr "An einer Unterhaltung können höchstens %(max)s Personen teilnehmen."
+
+#: services.py
+msgid "You can't send a message to yourself."
+msgstr "Du kannst dir nicht selbst eine Nachricht senden."
+
+#: services.py
+#, python-format
+msgid "%(name)s's account is suspended."
+msgstr "Das Konto von %(name)s ist stillgelegt."
+
+#: services.py
+#, python-format
+msgid "Messages can't be delivered to %(name)s."
+msgstr "An %(name)s können keine Nachrichten zugestellt werden."
+
+#: services.py
+#, python-format
+msgid "%(name)s is on a server (like Lemmy) where private messages are one to one: message them on their own."
+msgstr ""
+"%(name)s ist auf einem Server (wie Lemmy), auf dem private Nachrichten nur zu zweit möglich sind: Schreibe "
+"der Person einzeln."
+
+#: services.py
+#, python-format
+msgid "%(name)s isn't accepting messages from you."
+msgstr "%(name)s nimmt keine Nachrichten von dir an."
+
+#: services.py
+msgid "You're not in that conversation."
+msgstr "Du nimmst an dieser Unterhaltung nicht teil."
+
+#: services.py
+msgid "Message"
+msgstr "Nachricht"
+
+#: services.py
+msgid "There's nothing to save yet."
+msgstr "Es gibt noch nichts zu speichern."
+
+#: services.py
+#, python-format
+msgid "Drafts can be at most %(max)s characters."
+msgstr "Entwürfe dürfen höchstens %(max)s Zeichen lang sein."
+
+#: services.py
+#, python-format
+msgid "You already have %(max)s saved drafts. Post or discard some first."
+msgstr "Du hast schon %(max)s gespeicherte Entwürfe. Veröffentliche oder verwirf zuerst einige."
+
+#: services.py
+msgid "You can't like your own posts."
+msgstr "Deine eigenen Beiträge kannst du nicht mit „Gefällt mir“ markieren."
+
+#: services.py
+msgid "Give the category a name."
+msgstr "Gib der Kategorie einen Namen."
+
+#: services.py
+#, python-format
+msgid "Category names can be up to %(max)s characters."
+msgstr "Namen von Kategorien dürfen höchstens %(max)s Zeichen lang sein."
+
+#: services.py
+msgid "Only this server's subforums go on the front page."
+msgstr "Nur Unterforen dieses Servers kommen auf die Startseite."
+
+#: services.py
+msgid "This server's own subforums are always on the front page."
+msgstr "Die eigenen Unterforen dieses Servers stehen immer auf der Startseite."
+
+#: services.py
+msgid "Give the group a name."
+msgstr "Gib der Gruppe einen Namen."
+
+#: services.py
+#, python-format
+msgid "Group names can be up to %(max)s characters."
+msgstr "Namen von Gruppen dürfen höchstens %(max)s Zeichen lang sein."
+
+#: services.py
+#, python-format
+msgid "There's already a group called %(name)s."
+msgstr "Es gibt schon eine Gruppe namens %(name)s."
+
+#: services.py
+msgid "Unknown rule."
+msgstr "Unbekannte Regel."
+
+#: services.py
+#, python-format
+msgid "Only members of %(names)s can start threads here."
+msgstr "Nur Mitglieder von %(names)s können hier Themen eröffnen."
+
+#: services.py
+#, python-format
+msgid "Only members of %(names)s can reply here."
+msgstr "Nur Mitglieder von %(names)s können hier antworten."
+
+#: services.py
+msgid "Public: anyone can read it, and it federates with other servers"
+msgstr "Öffentlich: Alle können es lesen, und es wird mit anderen Servern ausgetauscht"
+
+#: services.py
+msgid "This server only: anyone can read it here, but it isn't sent to other servers"
+msgstr "Nur dieser Server: Alle können es hier lesen, aber es wird nicht an andere Server gesendet"
+
+#: services.py
+msgid "Members only: logged-in members of this server"
+msgstr "Nur Mitglieder: angemeldete Mitglieder dieses Servers"
+
+#: services.py
+msgid "Some groups only: members of the groups you choose"
+msgstr "Nur bestimmte Gruppen: Mitglieder der Gruppen, die du auswählst"
+
+#: services.py
+msgid "Only this server's subforums can be made private."
+msgstr "Nur Unterforen dieses Servers können privat sein."
+
+#: services.py web/routes.py
+msgid "Choose who can read it."
+msgstr "Wähle aus, wer es lesen kann."
+
+#: services.py web/routes.py
+msgid "Choose at least one group that can read it."
+msgstr "Wähle mindestens eine Gruppe aus, die es lesen kann."
+
+#: services.py
+msgid "Grey"
+msgstr "Grau"
+
+#: services.py themes.py
+msgid "Blue"
+msgstr "Blau"
+
+#: services.py themes.py
+msgid "Green"
+msgstr "Grün"
+
+#: services.py themes.py
+msgid "Amber"
+msgstr "Bernstein"
+
+#: services.py
+msgid "Red"
+msgstr "Rot"
+
+#: services.py
+msgid "Purple"
+msgstr "Lila"
+
+#: services.py themes.py
+msgid "Teal"
+msgstr "Petrol"
+
+#: services.py themes.py
+msgid "Pink"
+msgstr "Rosa"
+
+#: services.py
+msgid "Give the tag a name."
+msgstr "Gib dem Schlagwort einen Namen."
+
+#: services.py
+#, python-format
+msgid "Tags can be up to %(max)s characters."
+msgstr "Schlagwörter dürfen höchstens %(max)s Zeichen lang sein."
+
+#: services.py
+#, python-format
+msgid "There's already a tag called %(name)s."
+msgstr "Es gibt schon ein Schlagwort namens %(name)s."
+
+#: services.py
+#, python-format
+msgid "A subforum can have up to %(max)s tags."
+msgstr "Ein Unterforum kann höchstens %(max)s Schlagwörter haben."
+
+#: services.py
+#, python-format
+msgid "There's no tag called %(name)s here: choose one of the subforum's tags."
+msgstr "Es gibt hier kein Schlagwort namens %(name)s: Wähle eines der Schlagwörter des Unterforums."
+
+#: services.py
+msgid "You can't add tags."
+msgstr "Du kannst keine Schlagwörter hinzufügen."
+
+#: services.py
+#, python-format
+msgid "This subforum has its full %(max)s tags: choose one of them."
+msgstr "Dieses Unterforum hat schon die höchstens erlaubten %(max)s Schlagwörter: Wähle eines davon."
+
+#: services.py
+msgid "Add some tags first."
+msgstr "Füge zuerst einige Schlagwörter hinzu."
+
+#: services.py
+msgid "That tag belongs to another subforum."
+msgstr "Dieses Schlagwort gehört zu einem anderen Unterforum."
+
+#: services.py
+#, python-format
+msgid "Only moderators can tag threads %(name)s."
+msgstr "Nur Moderatoren können Themen mit dem Schlagwort %(name)s versehen."
+
+#: services.py
+msgid "Choose a tag for your thread."
+msgstr "Wähle ein Schlagwort für dein Thema."
+
+#: services.py web/routes.py
+msgid "Only the thread's author and moderators can change its tag."
+msgstr "Nur der Verfasser des Themas und Moderatoren können das Schlagwort ändern."
+
+#: services.py
+#, python-format
+msgid "Only moderators can change the %(name)s tag."
+msgstr "Nur Moderatoren können das Schlagwort %(name)s ändern."
+
+#: services.py
+msgid "Subforums can only go inside this server's (undeleted) subforums."
+msgstr "Unterforen können nur in (nicht gelöschte) Unterforen dieses Servers gelegt werden."
+
+#: services.py
+#, python-format
+msgid "You can only put subforums inside ones you moderate, and you don't moderate %(name)s."
+msgstr "Du kannst Unterforen nur in solche legen, die du moderierst, und %(name)s moderierst du nicht."
+
+#: services.py
+msgid "A subforum can't go inside itself or one of its own subforums."
+msgstr "Ein Unterforum kann nicht in sich selbst oder in einem seiner eigenen Unterforen liegen."
+
+#: services.py
+#, python-format
+msgid "Subforums can be nested at most %(max)s levels deep."
+msgstr "Unterforen können höchstens %(max)s Ebenen tief verschachtelt werden."
+
+#: services.py
+msgid "Only the moderators of the subforum it's inside can move it out."
+msgstr "Nur die Moderatoren des übergeordneten Unterforums können es herausnehmen."
+
+#: services.py templates/thread_new.html
+msgid "Never"
+msgstr "Nie"
+
+#: services.py
+msgid "A poll needs at least two different options, one per line."
+msgstr "Eine Umfrage braucht mindestens zwei verschiedene Antworten, eine pro Zeile."
+
+#: services.py
+#, python-format
+msgid "A poll can have up to %(max)s options."
+msgstr "Eine Umfrage kann höchstens %(max)s Antworten haben."
+
+#: services.py
+#, python-format
+msgid "Poll options can be up to %(max)s characters."
+msgstr "Umfrageantworten dürfen höchstens %(max)s Zeichen lang sein."
+
+#: services.py
+msgid "Choose when the poll closes."
+msgstr "Wähle aus, wann die Umfrage endet."
+
+#: services.py
+msgid "This thread has no poll."
+msgstr "Dieses Thema hat keine Umfrage."
+
+#: services.py
+msgid "That thread was deleted."
+msgstr "Dieses Thema wurde gelöscht."
+
+#: services.py
+msgid "This poll has closed."
+msgstr "Diese Umfrage ist beendet."
+
+#: services.py
+msgid "Choose an option first."
+msgstr "Wähle zuerst eine Antwort aus."
+
+#: services.py
+msgid "This poll allows only one choice."
+msgstr "Bei dieser Umfrage ist nur eine Antwort möglich."
+
+#: services.py
+msgid "You've already voted. Votes on polls from other servers can't be changed."
+msgstr "Du hast schon abgestimmt. Stimmen bei Umfragen von anderen Servern können nicht geändert werden."
+
+#: services.py
+msgid "Votes on polls from other servers can't be taken back."
+msgstr "Stimmen bei Umfragen von anderen Servern können nicht zurückgenommen werden."
+
+#: smilies.py
+msgid "Smile"
+msgstr "Lächeln"
+
+#: smilies.py
+msgid "Grin"
+msgstr "Grinsen"
+
+#: smilies.py
+msgid "Laughing"
+msgstr "Lachen"
+
+#: smilies.py
+msgid "Wink"
+msgstr "Zwinkern"
+
+#: smilies.py
+msgid "Tongue out"
+msgstr "Zunge raus"
+
+#: smilies.py
+msgid "Cool"
+msgstr "Cool"
+
+#: smilies.py
+msgid "Blushing"
+msgstr "Verlegen"
+
+#: smilies.py
+msgid "Neutral"
+msgstr "Neutral"
+
+#: smilies.py
+msgid "Confused"
+msgstr "Verwirrt"
+
+#: smilies.py
+msgid "Rolling eyes"
+msgstr "Augenrollen"
+
+#: smilies.py
+msgid "Surprised"
+msgstr "Überrascht"
+
+#: smilies.py
+msgid "Shocked"
+msgstr "Schockiert"
+
+#: smilies.py
+msgid "Sad"
+msgstr "Traurig"
+
+#: smilies.py
+msgid "Crying"
+msgstr "Weinen"
+
+#: smilies.py
+msgid "Angry"
+msgstr "Wütend"
+
+#: smilies.py
+msgid "Heart"
+msgstr "Herz"
+
+#: subforum_css.py
+#, python-format
+msgid "A quoted text isn't closed on line %(line)s."
+msgstr "Ein Text in Anführungszeichen ist in Zeile %(line)s nicht geschlossen."
+
+#: subforum_css.py
+#, python-format
+msgid "A comment isn't closed: it starts on line %(line)s."
+msgstr "Ein Kommentar ist nicht geschlossen: Er beginnt in Zeile %(line)s."
+
+#: subforum_css.py
+#, python-format
+msgid "There's a “%(char)s” too many on line %(line)s."
+msgstr "In Zeile %(line)s steht ein „%(char)s“ zu viel."
+
+#: subforum_css.py
+#, python-format
+msgid "A “%(char)s” is missing."
+msgstr "Es fehlt ein „%(char)s“."
+
+#: subforum_css.py
+msgid "There's an empty selector (a comma too many?)."
+msgstr "Es gibt einen leeren Selektor (ein Komma zu viel?)."
+
+#: subforum_css.py
+msgid "Nested rules (&) aren't supported."
+msgstr "Verschachtelte Regeln (&) werden nicht unterstützt."
+
+#: subforum_css.py
+#, python-format
+msgid "“%(selector)s” can't start with “%(char)s”."
+msgstr "„%(selector)s“ darf nicht mit „%(char)s“ beginnen."
+
+#: subforum_css.py
+#, python-format
+msgid "“%(selector)s” isn't supported."
+msgstr "„%(selector)s“ wird nicht unterstützt."
+
+#: subforum_css.py
+msgid "Too many rules inside each other."
+msgstr "Zu viele ineinander verschachtelte Regeln."
+
+#: subforum_css.py
+#, python-brace-format, python-format
+msgid "“%(rule)s” isn't followed by a { } block."
+msgstr "Auf „%(rule)s“ folgt kein { }-Block."
+
+#: subforum_css.py
+#, python-format
+msgid "There's a “}” too many on line %(line)s."
+msgstr "In Zeile %(line)s steht ein „}“ zu viel."
+
+#: subforum_css.py
+#, python-format
+msgid "%(rule)s isn't allowed here."
+msgstr "%(rule)s ist hier nicht erlaubt."
+
+#: subforum_css.py
+#, python-format
+msgid "There's a stray “;” on line %(line)s."
+msgstr "In Zeile %(line)s steht ein überflüssiges „;“."
+
+#: subforum_css.py
+#, python-format
+msgid "The “{” on line %(line)s isn't closed."
+msgstr "Das „{“ in Zeile %(line)s ist nicht geschlossen."
+
+#: subforum_css.py
+#, python-format
+msgid "@%(name)s isn't allowed here."
+msgstr "@%(name)s ist hier nicht erlaubt."
+
+#: subforum_css.py
+#, python-format
+msgid "Rules inside rules aren't supported (line %(line)s)."
+msgstr "Regeln innerhalb von Regeln werden nicht unterstützt (Zeile %(line)s)."
+
+#: subforum_css.py
+#, python-format
+msgid "“%(part)s” isn't a keyframe: use from, to or a percentage."
+msgstr "„%(part)s“ ist kein Keyframe: Verwende from, to oder eine Prozentangabe."
+
+#: subforum_css.py
+#, python-format
+msgid "That's too long (max %(max)s characters)."
+msgstr "Das ist zu lang (höchstens %(max)s Zeichen)."
+
+#: subforum_css.py
+msgid "Backslashes aren't allowed: type the character itself."
+msgstr "Umgekehrte Schrägstriche sind nicht erlaubt: Gib das Zeichen selbst ein."
+
+#: subforum_css.py
+msgid "Leave out <!-- and -->: only CSS goes here."
+msgstr "Lass <!-- und --> weg: Hier steht nur CSS."
+
+#: subforum_css.py
+msgid "Nothing can be loaded from an address."
+msgstr "Es kann nichts von einer Adresse geladen werden."
+
+#: subforum_css.py
+#, python-format
+msgid "%(name)s() isn't allowed (line %(line)s).%(why)s"
+msgstr "%(name)s() ist nicht erlaubt (Zeile %(line)s).%(why)s"
+
+#: themes.py
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: themes.py
+msgid "Light or dark, following your device"
+msgstr "Hell oder dunkel, je nach deinem Gerät"
+
+#: themes.py
+msgid "Light"
+msgstr "Hell"
+
+#: themes.py
+msgid "Cool greys and orange-red"
+msgstr "Kühle Grautöne und Orangerot"
+
+#: themes.py
+msgid "Dark"
+msgstr "Dunkel"
+
+#: themes.py
+msgid "Easy on the eyes at night"
+msgstr "Nachts angenehm für die Augen"
+
+#: themes.py
+msgid "Paper"
+msgstr "Papier"
+
+#: themes.py
+msgid "Warm cream with a serif font"
+msgstr "Warmes Creme mit Serifenschrift"
+
+#: themes.py
+msgid "Terminal"
+msgstr "Terminal"
+
+#: themes.py
+msgid "Green phosphor, monospace, square corners"
+msgstr "Grüner Phosphor, Festbreitenschrift, eckige Kanten"
+
+#: themes.py
+msgid "Amber phosphor, monospace, square corners"
+msgstr "Bernsteinfarbener Phosphor, Festbreitenschrift, eckige Kanten"
+
+#: themes.py
+msgid "High contrast"
+msgstr "Hoher Kontrast"
+
+#: themes.py
+msgid "Black and white, yellow links, underlined"
+msgstr "Schwarz und Weiß, gelbe Links, unterstrichen"
+
+#: themes.py
+msgid "Orange-red"
+msgstr "Orangerot"
+
+#: themes.py
+msgid "Violet"
+msgstr "Violett"
+
+#: themes.py
+msgid "Orange"
+msgstr "Orange"
+
+#: themes.py
+msgid "Slate"
+msgstr "Schiefer"
+
+#: uploads.py
+#, python-format
+msgid "%(kinds)s or %(last)s"
+msgstr "%(kinds)s oder %(last)s"
+
+#: uploads.py
+#, python-format
+msgid "%(kinds)s, up to %(size)s"
+msgstr "%(kinds)s, bis %(size)s"
+
+#: uploads.py
+#, python-format
+msgid "%(num)s bytes"
+msgstr "%(num)s Byte"
+
+#: uploads.py
+msgid "Attachments are turned off on this server."
+msgstr "Auf diesem Server sind Anhänge ausgeschaltet."
+
+#: uploads.py
+#, python-format
+msgid "That kind of file isn't allowed. Attach %(kinds)s."
+msgstr "Diese Art von Datei ist nicht erlaubt. Erlaubt sind: %(kinds)s."
+
+#: uploads.py
+msgid "The attached file is empty."
+msgstr "Die angehängte Datei ist leer."
+
+#: uploads.py
+#, python-format
+msgid "The attached file is too big (%(size)s). The limit is %(limit)s."
+msgstr "Die angehängte Datei ist zu groß (%(size)s). Die Grenze liegt bei %(limit)s."
+
+#: uploads.py
+msgid "The attached file isn't a valid image."
+msgstr "Die angehängte Datei ist kein gültiges Bild."
+
+#: uploads.py
+msgid "The attached file isn't a JPEG, PNG, GIF or WebP image."
+msgstr "Die angehängte Datei ist kein JPEG-, PNG-, GIF- oder WebP-Bild."
+
+#: uploads.py
+msgid "The attached image has too many pixels."
+msgstr "Das angehängte Bild hat zu viele Pixel."
+
+#: static/site.js templates/thread.html
+#, python-format
+msgid "Reply to post #%(num)s"
+msgstr "Antwort auf Beitrag #%(num)s"
+
+#: static/site.js
+msgid "Copied"
+msgstr "Kopiert"
+
+#: static/site.js
+msgid "Copy this address:"
+msgstr "Kopiere diese Adresse:"
+
+#: static/site.js
+msgid "Long quote: show all"
+msgstr "Langes Zitat: ganz anzeigen"
+
+#: static/site.js
+msgid "Show less"
+msgstr "Weniger anzeigen"
+
+#: static/site.js templates/bookmarks.html templates/macros.html
+msgid "Remove"
+msgstr "Entfernen"
+
+#: static/site.js
+#, python-format
+msgid "Only %(max)s can be attached here: remove %(num)s."
+msgstr "Hier können nur %(max)s angehängt werden: Entferne %(num)s."
+
+#: static/site.js
+msgid "bold text"
+msgstr "fetter Text"
+
+#: static/site.js
+msgid "italic text"
+msgstr "kursiver Text"
+
+#: static/site.js
+msgid "underlined text"
+msgstr "unterstrichener Text"
+
+#: static/site.js
+msgid "struck text"
+msgstr "durchgestrichener Text"
+
+#: static/site.js
+msgid "Link to which address?"
+msgstr "Auf welche Adresse soll der Link zeigen?"
+
+#: static/site.js
+msgid "link text"
+msgstr "Linktext"
+
+#: static/site.js
+msgid "Address of the picture?"
+msgstr "Adresse des Bildes?"
+
+#: static/site.js
+msgid "quoted text"
+msgstr "zitierter Text"
+
+#: static/site.js
+msgid "hidden text"
+msgstr "verborgener Text"
+
+#: static/site.js
+msgid "first item"
+msgstr "erster Punkt"
+
+#: static/site.js templates/macros.html web/routes.py
+msgid "Heading"
+msgstr "Überschrift"
+
+#: static/site.js
+msgid "Address of the YouTube video? (Only a post's first video is shown as a player.)"
+msgstr "Adresse des YouTube-Videos? (Nur das erste Video eines Beitrags wird als Player angezeigt.)"
+
+#: static/site.js
+msgid "That doesn't look like a YouTube address (youtube.com/… or youtu.be/…)."
+msgstr "Das sieht nicht nach einer YouTube-Adresse aus (youtube.com/… oder youtu.be/…)."
+
+#: static/site.js
+msgid "Not saving automatically while an older draft is waiting: load or discard it."
+msgstr "Es wird nicht automatisch gespeichert, solange ein älterer Entwurf wartet: Lade oder verwirf ihn."
+
+#: static/site.js
+#, python-format
+msgid "Draft saved at %(time)s."
+msgstr "Entwurf um %(time)s gespeichert."
+
+#: static/site.js
+msgid "Couldn't save the draft."
+msgstr "Der Entwurf konnte nicht gespeichert werden."
+
+#: static/site.js
+msgid "Load more"
+msgstr "Mehr laden"
+
+#: static/site.js
+msgid "Loading…"
+msgstr "Lädt …"
+
+#: static/site.js
+#, python-format
+msgid "%(num)s selected"
+msgstr "%(num)s ausgewählt"
+
+#: static/site.js templates/subforum.html templates/thread.html
+msgid "None selected"
+msgstr "Nichts ausgewählt"
+
+#: static/site.js
+#, python-format
+msgid "Delete the selected replies (%(num)s)?"
+msgstr "Ausgewählte Antworten (%(num)s) löschen?"
+
+#: static/site.js
+#, python-format
+msgid "Delete the selected threads (%(num)s)?"
+msgstr "Ausgewählte Themen (%(num)s) löschen?"
+
+#: static/site.js
+msgid "This is taking a while. Reload the page later to see new threads."
+msgstr "Das dauert länger. Lade die Seite später neu, um neue Themen zu sehen."
+
+#: templates/auth.html templates/base.html
+msgid "Sign up"
+msgstr "Registrieren"
+
+#: templates/auth.html templates/base.html templates/reset_password.html
+msgid "Log in"
+msgstr "Anmelden"
+
+#: templates/auth.html
+msgid "Create an account"
+msgstr "Konto erstellen"
+
+#: templates/auth.html
+msgid "Username"
+msgstr "Benutzername"
+
+#: templates/auth.html
+#, python-format
+msgid "2–32 characters: lowercase letters, digits, underscore. Your handle will be <code>@name@%(domain)s</code>."
+msgstr ""
+"2–32 Zeichen: Kleinbuchstaben, Ziffern, Unterstrich. Deine Adresse lautet dann "
+"<code>@name@%(domain)s</code>."
+
+#: templates/auth.html
+msgid "Display name (optional)"
+msgstr "Anzeigename (optional)"
+
+#: templates/auth.html templates/settings.html
+msgid "Password"
+msgstr "Passwort"
+
+#: templates/auth.html
+msgid "Type the characters in the image"
+msgstr "Gib die Zeichen aus dem Bild ein"
+
+#: templates/auth.html
+msgid "A distorted image of 5 letters and digits"
+msgstr "Ein verzerrtes Bild mit 5 Buchstaben und Ziffern"
+
+#: templates/auth.html
+msgid "Not case-sensitive. Can't read it? <a href=\"/register\">Show a different image</a>."
+msgstr "Groß- und Kleinschreibung ist egal. Nicht lesbar? <a href=\"/register\">Anderes Bild anzeigen</a>."
+
+#: templates/auth.html templates/nsfw_gate.html templates/settings.html
+msgid "I'm 18 or older and want to see NSFW content"
+msgstr "Ich bin mindestens 18 und möchte NSFW-Inhalte sehen"
+
+#: templates/auth.html
+msgid "Optional. You can change it later in your settings."
+msgstr "Freiwillig. Du kannst es später in deinen Einstellungen ändern."
+
+#: templates/auth.html
+msgid "Already have an account? <a href=\"/login\">Log in</a>"
+msgstr "Schon ein Konto? <a href=\"/login\">Anmelden</a>"
+
+#: templates/auth.html
+msgid "No account? <a href=\"/register\">Sign up</a>"
+msgstr "Noch kein Konto? <a href=\"/register\">Registrieren</a>"
+
+#: templates/base.html
+msgid "Search, or !forum@other.server"
+msgstr "Suchen, oder !forum@anderer.server"
+
+#: templates/base.html templates/discover.html templates/search.html
+msgid "Search"
+msgstr "Suchen"
+
+#: templates/base.html
+msgid "Switch between light and dark"
+msgstr "Zwischen hell und dunkel wechseln"
+
+#: templates/base.html
+msgid "Threads with posts you haven't read"
+msgstr "Themen mit Beiträgen, die du noch nicht gelesen hast"
+
+#: templates/base.html templates/notifications.html templates/unread.html
+msgid "Unread"
+msgstr "Ungelesen"
+
+#: templates/base.html
+msgid "Reports waiting for a moderator"
+msgstr "Meldungen, die auf die Moderation warten"
+
+#: templates/base.html
+#, python-format
+msgid "Reports (%(num)s)"
+msgstr "Meldungen (%(num)s)"
+
+#: templates/base.html
+#, python-format
+msgid "Private messages (%(num)s unread)"
+msgstr "Private Nachrichten (%(num)s ungelesen)"
+
+#: templates/base.html templates/messages.html
+msgid "Private messages"
+msgstr "Private Nachrichten"
+
+#: templates/base.html
+#, python-format
+msgid "Private messages, %(num)s unread"
+msgstr "Private Nachrichten, %(num)s ungelesen"
+
+#: templates/base.html
+#, python-format
+msgid "Notifications (%(num)s unread)"
+msgstr "Benachrichtigungen (%(num)s ungelesen)"
+
+#: templates/base.html templates/notifications.html
+msgid "Notifications"
+msgstr "Benachrichtigungen"
+
+#: templates/base.html
+#, python-format
+msgid "Notifications, %(num)s unread"
+msgstr "Benachrichtigungen, %(num)s ungelesen"
+
+#: templates/base.html
+msgid "Your account"
+msgstr "Dein Konto"
+
+#: templates/base.html
+#, python-format
+msgid "Account menu for %(username)s"
+msgstr "Kontomenü für %(username)s"
+
+#: templates/base.html
+#, python-format
+msgid "Signed in as @%(username)s"
+msgstr "Angemeldet als @%(username)s"
+
+#: templates/base.html
+msgid "Your profile"
+msgstr "Dein Profil"
+
+#: templates/base.html templates/bookmarks.html
+msgid "Bookmarks"
+msgstr "Lesezeichen"
+
+#: templates/base.html templates/drafts.html
+msgid "Drafts"
+msgstr "Entwürfe"
+
+#: templates/base.html templates/mod_panel.html templates/settings.html
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: templates/base.html templates/index.html templates/subforum_new.html
+msgid "New subforum"
+msgstr "Neues Unterforum"
+
+#: templates/base.html templates/user.html
+msgid "Admin"
+msgstr "Admin"
+
+#: templates/base.html
+msgid "Log out"
+msgstr "Abmelden"
+
+#: templates/base.html
+#, python-format
+msgid "Your account is silenced until %(time)s UTC: you can read, but not post or send messages."
+msgstr ""
+"Dein Konto ist bis %(time)s UTC stummgeschaltet: Du kannst lesen, aber nichts schreiben und keine "
+"Nachrichten senden."
+
+#: templates/base.html
+msgid "Your account is silenced: you can read, but not post or send messages."
+msgstr "Dein Konto ist stummgeschaltet: Du kannst lesen, aber nichts schreiben und keine Nachrichten senden."
+
+#: templates/base.html templates/settings.html
+msgid "Theme"
+msgstr "Design"
+
+#: templates/base.html
+msgid "Use"
+msgstr "Übernehmen"
+
+#: templates/base.html
+msgid "Accent colour: links, buttons and highlights"
+msgstr "Akzentfarbe: Links, Schaltflächen und Hervorhebungen"
+
+#: templates/base.html
+msgid "Accent"
+msgstr "Akzent"
+
+#: templates/base.html
+msgid "Use the site's own accent colour"
+msgstr "Die eigene Akzentfarbe der Website verwenden"
+
+#: templates/base.html
+msgid "reset"
+msgstr "zurücksetzen"
+
+#: templates/base.html templates/settings.html
+msgid "Language"
+msgstr "Sprache"
+
+#: templates/base.html templates/discover.html
+msgid "Discover forums"
+msgstr "Foren entdecken"
+
+#: templates/base.html templates/modlog.html
+msgid "Moderation log"
+msgstr "Moderationsprotokoll"
+
+#: templates/base.html templates/formatting_help.html templates/macros.html
+msgid "Formatting help"
+msgstr "Hilfe zur Formatierung"
+
+#: templates/base.html
+msgid "federated via ActivityPub"
+msgstr "föderiert über ActivityPub"
+
+#: templates/bookmarks.html templates/history.html templates/reports.html
+#, python-format
+msgid "Reply by %(name)s"
+msgstr "Antwort von %(name)s"
+
+#: templates/bookmarks.html
+#, python-format
+msgid "Thread by %(name)s"
+msgstr "Thema von %(name)s"
+
+#: templates/bookmarks.html
+#, python-format
+msgid "in <a href=\"%(url)s\">%(title)s</a> (%(subforum)s)"
+msgstr "in <a href=\"%(url)s\">%(title)s</a> (%(subforum)s)"
+
+#: templates/bookmarks.html templates/drafts.html
+#, python-format
+msgid "saved %(time)s"
+msgstr "gespeichert %(time)s"
+
+#: templates/bookmarks.html
+msgid "No bookmarks yet. Use <strong>Bookmark</strong> under any post to save it here."
+msgstr "Noch keine Lesezeichen. Klicke unter einem Beitrag auf <strong>Merken</strong>, um ihn hier zu speichern."
+
+#: templates/conversation.html
+msgid "and"
+msgstr "und"
+
+#: templates/conversation.html
+#, python-format
+msgid "Messages with %(names)s"
+msgstr "Nachrichten mit %(names)s"
+
+#: templates/conversation.html templates/messages.html
+msgid "Messages"
+msgstr "Nachrichten"
+
+#: templates/conversation.html
+#, python-format
+msgid "Conversation with %(names)s"
+msgstr "Unterhaltung mit %(names)s"
+
+#: templates/conversation.html
+#, python-format
+msgid "New conversation with %(names)s"
+msgstr "Neue Unterhaltung mit %(names)s"
+
+#: templates/conversation.html
+msgid "Removes it from your messages only; the others keep their copy"
+msgstr "Entfernt sie nur aus deinen Nachrichten; die anderen behalten ihre Kopie"
+
+#: templates/conversation.html
+msgid "Delete conversation"
+msgstr "Unterhaltung löschen"
+
+#: templates/conversation.html
+#, python-format
+msgid "%(num)s people: you, %(names)s."
+msgstr "%(num)s Personen: du, %(names)s."
+
+#: templates/conversation.html templates/history.html templates/thread.html templates/user.html
+msgid "edited"
+msgstr "bearbeitet"
+
+#: templates/conversation.html
+msgid "read"
+msgstr "gelesen"
+
+#: templates/conversation.html
+msgid "read by everyone"
+msgstr "von allen gelesen"
+
+#: templates/conversation.html
+msgid "not read yet"
+msgstr "noch nicht gelesen"
+
+#: templates/conversation.html
+#, python-format
+msgid "%(name)s deleted this message."
+msgstr "%(name)s hat diese Nachricht gelöscht."
+
+#: templates/conversation.html
+#, python-format
+msgid "No messages with %(names)s yet."
+msgstr "Noch keine Nachrichten mit %(names)s."
+
+#: templates/conversation.html
+#, python-format
+msgid "Write to %(names)s"
+msgstr "An %(names)s schreiben"
+
+#: templates/conversation.html
+#, python-format
+msgid "Send a message to %(names)s"
+msgstr "Nachricht an %(names)s senden"
+
+#: templates/conversation.html
+msgid "Write a private message"
+msgstr "Schreibe eine private Nachricht"
+
+#: templates/conversation.html
+msgid "Send"
+msgstr "Senden"
+
+#: templates/conversation.html
+msgid "Messages to people on other servers are delivered to those servers, whose admins can read them too."
+msgstr ""
+"Nachrichten an Personen auf anderen Servern werden an diese Server zugestellt; deren Admins können sie "
+"ebenfalls lesen."
+
+#: templates/conversation.html
+msgid "Lemmy shows messages as one-to-one chats."
+msgstr "Lemmy zeigt Nachrichten als Unterhaltungen zu zweit an."
+
+#: templates/crosspost.html templates/thread.html
+msgid "Crosspost"
+msgstr "Crosspost"
+
+#: templates/crosspost.html
+msgid "Crosspost this thread"
+msgstr "Dieses Thema als Crosspost teilen"
+
+#: templates/crosspost.html
+msgid "Start a thread about it in another subforum. You can change the text before posting."
+msgstr "Eröffne dazu ein Thema in einem anderen Unterforum. Du kannst den Text vor dem Veröffentlichen ändern."
+
+#: templates/crosspost.html
+msgid "Already posted in:"
+msgstr "Schon veröffentlicht in:"
+
+#: templates/crosspost.html
+msgid "Post it in"
+msgstr "Veröffentlichen in"
+
+#: templates/crosspost.html
+msgid "Continue"
+msgstr "Weiter"
+
+#: templates/crosspost.html
+msgid "These are the subforums here that you can start threads in, and the ones you follow on other servers."
+msgstr ""
+"Das sind die Unterforen hier, in denen du Themen eröffnen kannst, und die, denen du auf anderen Servern "
+"folgst."
+
+#: templates/crosspost.html
+msgid "There's no other subforum you can start threads in."
+msgstr "Es gibt kein anderes Unterforum, in dem du Themen eröffnen kannst."
+
+#: templates/discover.html
+msgid "unfeature"
+msgstr "nicht mehr empfehlen"
+
+#: templates/discover.html
+msgid "feature"
+msgstr "empfehlen"
+
+#: templates/discover.html
+msgid "unhide"
+msgstr "einblenden"
+
+#: templates/discover.html
+msgid "hide"
+msgstr "ausblenden"
+
+#: templates/discover.html templates/index.html templates/macros.html templates/nsfw_gate.html
+#: templates/subforum.html templates/thread.html
+msgid "Adult content"
+msgstr "Inhalte für Erwachsene"
+
+#: templates/discover.html
+msgid "Featured"
+msgstr "Empfohlen"
+
+#: templates/discover.html
+msgid "Hidden"
+msgstr "Ausgeblendet"
+
+#: templates/discover.html templates/user.html
+#, python-format
+msgid "%(num)s thread"
+msgid_plural "%(num)s threads"
+msgstr[0] "%(num)s Thema"
+msgstr[1] "%(num)s Themen"
+
+#: templates/discover.html templates/user.html
+#, python-format
+msgid "%(num)s post"
+msgid_plural "%(num)s posts"
+msgstr[0] "%(num)s Beitrag"
+msgstr[1] "%(num)s Beiträge"
+
+#: templates/discover.html templates/macros.html
+#, python-format
+msgid "active %(time)s"
+msgstr "zuletzt aktiv %(time)s"
+
+#: templates/discover.html
+msgid "Browse here"
+msgstr "Hier ansehen"
+
+#: templates/discover.html
+#, python-format
+msgid "Visit on %(domain)s"
+msgstr "Auf %(domain)s besuchen"
+
+#: templates/discover.html
+msgid "All servers"
+msgstr "Alle Server"
+
+#: templates/discover.html
+#, python-format
+msgid "%(num)s user"
+msgid_plural "%(num)s users"
+msgstr[0] "%(num)s Benutzer"
+msgstr[1] "%(num)s Benutzer"
+
+#: templates/discover.html
+msgid "open sign-ups"
+msgstr "Registrierung offen"
+
+#: templates/discover.html
+msgid "visit the site"
+msgstr "Website besuchen"
+
+#: templates/discover.html
+msgid "Admin:"
+msgstr "Admin:"
+
+#: templates/discover.html
+msgid "all known servers"
+msgstr "alle bekannten Server"
+
+#: templates/discover.html
+#, python-format
+msgid ""
+"Following forums on %(domain)s: %(num)s of %(total)s done. <a href=\"%(url)s\">Reload</a> to see how far "
+"it's got."
+msgstr ""
+"Foren auf %(domain)s werden abonniert: %(num)s von %(total)s erledigt. <a href=\"%(url)s\">Lade neu</a>, um"
+" den Fortschritt zu sehen."
+
+#: templates/discover.html
+#, python-format
+msgid "Followed %(num)s forum on %(domain)s"
+msgid_plural "Followed %(num)s forums on %(domain)s"
+msgstr[0] "Du folgst jetzt %(num)s Forum auf %(domain)s"
+msgstr[1] "Du folgst jetzt %(num)s Foren auf %(domain)s"
+
+#: templates/discover.html
+#, python-format
+msgid "(%(num)s already followed)"
+msgstr "(%(num)s schon vorher)"
+
+#: templates/discover.html
+#, python-format
+msgid "%(num)s couldn't be reached"
+msgstr "%(num)s nicht erreichbar"
+
+#: templates/discover.html
+msgid "Follow them from your account, so their new threads come to this server"
+msgstr "Mit deinem Konto folgen, damit neue Themen auf diesem Server ankommen"
+
+#: templates/discover.html
+#, python-format
+msgid "Follow all %(num)s forums"
+msgstr "Allen %(num)s Foren folgen"
+
+#: templates/discover.html
+#, python-format
+msgid "Follow the %(num)s most followed forums"
+msgstr "Den %(num)s beliebtesten Foren folgen"
+
+#: templates/discover.html
+#, python-format
+msgid "and the %(num)s NSFW ones"
+msgstr "und den %(num)s NSFW-Foren"
+
+#: templates/discover.html
+#, python-format
+msgid "From your account, so their new threads come to %(domain)s."
+msgstr "Mit deinem Konto, damit neue Themen auf %(domain)s ankommen."
+
+#: templates/discover.html
+#, python-format
+msgid ""
+"Forums on other servers that federate with %(domain)s: fedibbs servers first, then Lemmy, PieFed, Mbin and "
+"others. Following one here brings its threads to %(site)s and lets you reply from your account here."
+msgstr ""
+"Foren auf anderen Servern, die sich mit %(domain)s austauschen: zuerst fedibbs-Server, dann Lemmy, PieFed, "
+"Mbin und andere. Wenn du hier einem folgst, kommen seine Themen zu %(site)s, und du kannst mit deinem Konto"
+" von hier antworten."
+
+#: templates/discover.html
+msgid "Search this server’s forums"
+msgstr "Foren dieses Servers durchsuchen"
+
+#: templates/discover.html
+msgid "Search forums and servers"
+msgstr "Foren und Server durchsuchen"
+
+#: templates/discover.html
+msgid "Search the directory"
+msgstr "Verzeichnis durchsuchen"
+
+#: templates/discover.html
+msgid "Software"
+msgstr "Software"
+
+#: templates/discover.html
+msgid "Any software"
+msgstr "Jede Software"
+
+#: templates/discover.html
+msgid "NSFW forums are shown."
+msgstr "NSFW-Foren werden angezeigt."
+
+#: templates/discover.html
+msgid "Hide them"
+msgstr "Ausblenden"
+
+#: templates/discover.html
+msgid "NSFW forums are hidden."
+msgstr "NSFW-Foren sind ausgeblendet."
+
+#: templates/discover.html templates/subforum.html
+msgid "I'm 18 or older"
+msgstr "Ich bin mindestens 18"
+
+#: templates/discover.html
+msgid "Show them"
+msgstr "Anzeigen"
+
+#: templates/discover.html
+#, python-format
+msgid "Featured by %(site)s"
+msgstr "Empfohlen von %(site)s"
+
+#: templates/discover.html
+msgid "Forum"
+msgstr "Forum"
+
+#: templates/discover.html
+msgid "Subscribers"
+msgstr "Abonnenten"
+
+#: templates/discover.html
+msgid "fedibbs forums"
+msgstr "fedibbs-Foren"
+
+#: templates/discover.html
+msgid "Other federated forums"
+msgstr "Andere föderierte Foren"
+
+#: templates/discover.html
+#, python-format
+msgid "All %(num)s forums on %(domain)s →"
+msgstr "Alle %(num)s Foren auf %(domain)s →"
+
+#: templates/discover.html
+#, python-format
+msgid "No forums matching “%(words)s”."
+msgstr "Keine Foren zu „%(words)s“ gefunden."
+
+#: templates/discover.html
+msgid "No forums listed yet."
+msgstr "Noch keine Foren aufgeführt."
+
+#: templates/discover.html
+#, python-format
+msgid "This server doesn't list its forums. Search for one by its handle, like <code>!name@%(domain)s</code>."
+msgstr ""
+"Dieser Server veröffentlicht keine Liste seiner Foren. Suche eines über seine Adresse, zum Beispiel "
+"<code>!name@%(domain)s</code>."
+
+#: templates/discover.html
+msgid "Nothing matches."
+msgstr "Nichts gefunden."
+
+#: templates/discover.html
+msgid "No other fedibbs servers known yet."
+msgstr "Noch keine anderen fedibbs-Server bekannt."
+
+#: templates/discover.html
+msgid "None known yet."
+msgstr "Noch keine bekannt."
+
+#: templates/discover.html
+#, python-format
+msgid ""
+"Servers appear here once something from them reaches %(domain)s, or when an admin adds one. Know a forum's "
+"address? Paste it into the search box at the top, like <code>!community@lemmy.example</code>"
+msgstr ""
+"Server erscheinen hier, sobald etwas von ihnen bei %(domain)s ankommt oder ein Admin sie hinzufügt. Du "
+"kennst die Adresse eines Forums? Füge sie oben in das Suchfeld ein, zum Beispiel "
+"<code>!community@lemmy.example</code>"
+
+#: templates/discover.html
+msgid "(log in first)"
+msgstr "(zuerst anmelden)"
+
+#: templates/drafts.html
+msgid "Saved drafts"
+msgstr "Gespeicherte Entwürfe"
+
+#: templates/drafts.html
+msgid "Discard"
+msgstr "Verwerfen"
+
+#: templates/drafts.html
+msgid "No saved drafts. Use \"Save draft\" while writing a thread, reply or message to keep it for later."
+msgstr ""
+"Keine gespeicherten Entwürfe. Mit „Entwurf speichern“ kannst du ein Thema, eine Antwort oder eine Nachricht"
+" beim Schreiben für später aufheben."
+
+#: templates/edit.html templates/thread.html
+msgid "Edit"
+msgstr "Bearbeiten"
+
+#: templates/edit.html
+msgid "Edit thread"
+msgstr "Thema bearbeiten"
+
+#: templates/edit.html
+msgid "Edit post"
+msgstr "Beitrag bearbeiten"
+
+#: templates/edit.html templates/mod_panel.html templates/settings.html templates/thread.html
+msgid "Save"
+msgstr "Speichern"
+
+#: templates/error.html
+msgid "Error"
+msgstr "Fehler"
+
+#: templates/error.html
+msgid "Something went wrong"
+msgstr "Etwas ist schiefgegangen"
+
+#: templates/error.html
+msgid "Members aren't limited: <a href=\"/login\">log in</a> or <a href=\"/register\">sign up</a>."
+msgstr ""
+"Für Mitglieder gilt das nicht: <a href=\"/login\">Melde dich an</a> oder <a href=\"/register\">registriere "
+"dich</a>."
+
+#: templates/error.html templates/nsfw_gate.html
+msgid "Back to the front page"
+msgstr "Zurück zur Startseite"
+
+#: templates/formatting_help.html
+msgid ""
+"Posts can be written in <a href=\"#markdown\">Markdown</a> (CommonMark) or <a href=\"#bbcode\">BBCode</a>. "
+"Pick one with the <strong>Markdown / BBCode</strong> switch above the text box; your last choice is "
+"remembered. The <strong>Quote</strong> button under a post adds a quote of it to your reply in whichever "
+"syntax is selected."
+msgstr ""
+"Beiträge kannst du in <a href=\"#markdown\">Markdown</a> (CommonMark) oder <a href=\"#bbcode\">BBCode</a> "
+"schreiben. Wähle mit dem Schalter <strong>Markdown / BBCode</strong> über dem Textfeld; deine letzte Wahl "
+"wird gemerkt. Der Knopf <strong>Zitieren</strong> unter einem Beitrag fügt ein Zitat davon in der gewählten"
+" Schreibweise in deine Antwort ein."
+
+#: templates/formatting_help.html
+msgid ""
+"<strong>YouTube videos:</strong> paste a YouTube link anywhere in your post (in either syntax) and the "
+"video is shown under the post. Only the first YouTube link in a post becomes a video."
+msgstr ""
+"<strong>YouTube-Videos:</strong> Füge irgendwo in deinen Beitrag einen YouTube-Link ein (in beiden "
+"Schreibweisen), dann wird das Video unter dem Beitrag angezeigt. Nur der erste YouTube-Link eines Beitrags "
+"wird zum Video."
+
+#: templates/formatting_help.html
+#, python-format
+msgid ""
+"<strong>Attachments:</strong> each thread or reply can have up to %(num)s attached files (%(kinds)s). "
+"Images are shown under the post."
+msgstr ""
+"<strong>Anhänge:</strong> Jedes Thema und jede Antwort kann bis zu %(num)s angehängte Dateien haben "
+"(%(kinds)s). Bilder werden unter dem Beitrag angezeigt."
+
+#: templates/formatting_help.html
+msgid "You type"
+msgstr "Du schreibst"
+
+#: templates/formatting_help.html
+msgid "You get"
+msgstr "Du bekommst"
+
+#: templates/formatting_help.html
+msgid ""
+"Markdown here is <a href=\"https://commonmark.org/help/\">CommonMark</a>, the same standard Lemmy, Mbin and"
+" most of the fediverse use, so posts look much the same there as here. On top of it you get GitHub-style "
+"tables and strikethrough, Lemmy-style spoilers, and a line break wherever you press Enter. To nest a list, "
+"indent the inner items to line up with the text of the item above (two spaces after <code>-</code>, three "
+"after <code>1.</code>)."
+msgstr ""
+"Markdown bedeutet hier <a href=\"https://commonmark.org/help/\">CommonMark</a>, derselbe Standard, den auch"
+" Lemmy, Mbin und der größte Teil des Fediverse verwenden; Beiträge sehen dort also fast genauso aus wie "
+"hier. Dazu kommen Tabellen und Durchstreichungen wie bei GitHub, Spoiler wie bei Lemmy und ein "
+"Zeilenumbruch überall, wo du die Eingabetaste drückst. Um eine Liste zu verschachteln, rücke die inneren "
+"Punkte so weit ein, dass sie unter dem Text des Punktes darüber stehen (zwei Leerzeichen nach "
+"<code>-</code>, drei nach <code>1.</code>)."
+
+#: templates/formatting_help.html
+msgid ""
+"Inline spoilers are revealed by hovering over them or tapping them. Other fediverse software may show "
+"spoilers and quote headers as plain text."
+msgstr ""
+"Spoiler im Text werden sichtbar, wenn du mit der Maus darüberfährst oder sie antippst. Andere Fediverse-"
+"Software zeigt Spoiler und Zitatköpfe eventuell als einfachen Text an."
+
+#: templates/formatting_help.html
+msgid "Tags can be nested, e.g. <code>[b][i]bold italic[/i][/b]</code>. Tags that aren't closed are shown as typed."
+msgstr ""
+"Codes können verschachtelt werden, z. B. <code>[b][i]fett kursiv[/i][/b]</code>. Nicht geschlossene Codes "
+"werden so angezeigt, wie du sie eingibst."
+
+#: templates/history.html
+msgid "Edit history"
+msgstr "Bearbeitungsverlauf"
+
+#: templates/history.html templates/reports.html
+#, python-format
+msgid "Opening post by %(name)s"
+msgstr "Eröffnungsbeitrag von %(name)s"
+
+#: templates/history.html
+#, python-format
+msgid "%(num)s earlier version, newest first."
+msgid_plural "%(num)s earlier versions, newest first."
+msgstr[0] "%(num)s frühere Fassung, neueste zuerst."
+msgstr[1] "%(num)s frühere Fassungen, neueste zuerst."
+
+#: templates/history.html
+msgid "Only the author, moderators and admins can see this page."
+msgstr "Nur der Verfasser, Moderatoren und Admins können diese Seite sehen."
+
+#: templates/history.html
+msgid "Current version"
+msgstr "Aktuelle Fassung"
+
+#: templates/history.html
+msgid "view in thread"
+msgstr "im Thema ansehen"
+
+#: templates/history.html
+#, python-format
+msgid "Version %(num)s"
+msgstr "Fassung %(num)s"
+
+#: templates/history.html
+msgid "written"
+msgstr "geschrieben"
+
+#: templates/history.html
+msgid "replaced"
+msgstr "ersetzt"
+
+#: templates/history.html
+msgid "Source"
+msgstr "Quelltext"
+
+#: templates/index.html templates/search.html templates/subforum.html
+msgid "Subforums"
+msgstr "Unterforen"
+
+#: templates/index.html
+msgid "Discover"
+msgstr "Entdecken"
+
+#: templates/index.html
+msgid "Subforum"
+msgstr "Unterforum"
+
+#: templates/index.html
+msgid "Other"
+msgstr "Sonstige"
+
+#: templates/index.html templates/subforum.html
+msgid "Threads"
+msgstr "Themen"
+
+#: templates/index.html templates/subforum.html
+msgid "Has threads with posts you haven't read"
+msgstr "Hat Themen mit Beiträgen, die du noch nicht gelesen hast"
+
+#: templates/index.html templates/subforum.html
+msgid "New posts"
+msgstr "Neue Beiträge"
+
+#: templates/index.html
+msgid "Subscribed"
+msgstr "Abonniert"
+
+#: templates/index.html templates/subforum.html
+msgid "Subforums:"
+msgstr "Unterforen:"
+
+#: templates/index.html
+msgid "No subforums yet."
+msgstr "Noch keine Unterforen."
+
+#: templates/index.html
+msgid "Create the first one."
+msgstr "Erstelle das erste."
+
+#: templates/index.html
+msgid "From other servers"
+msgstr "Von anderen Servern"
+
+#: templates/index.html
+msgid "Following"
+msgstr "Gefolgt"
+
+#: templates/index.html
+msgid "Followed from other servers"
+msgstr "Gefolgt auf anderen Servern"
+
+#: templates/index.html
+msgid "Recent activity"
+msgstr "Neueste Aktivität"
+
+#: templates/index.html templates/mod_panel.html
+msgid "Nothing yet."
+msgstr "Noch nichts."
+
+#: templates/index.html
+msgid "Join a subforum on another server"
+msgstr "Einem Unterforum auf einem anderen Server beitreten"
+
+#: templates/index.html
+msgid "<a href=\"/discover\">Browse the directory</a> of fedibbs, Lemmy and other forums"
+msgstr "<a href=\"/discover\">Durchstöbere das Verzeichnis</a> von fedibbs-, Lemmy- und anderen Foren"
+
+#: templates/index.html
+msgid "Or enter one's address:"
+msgstr "Oder gib die Adresse eines Unterforums ein:"
+
+#: templates/index.html
+msgid "Find"
+msgstr "Suchen"
+
+#: templates/macros.html templates/mod_panel.html
+msgid "Who can read it"
+msgstr "Wer es lesen kann"
+
+#: templates/macros.html
+msgid "Groups that can read it, for “Some groups only”:"
+msgstr "Gruppen, die es lesen können (für „Nur bestimmte Gruppen“):"
+
+#: templates/macros.html
+msgid "“Some groups only” needs groups: make them in Admin › Groups."
+msgstr "„Nur bestimmte Gruppen“ braucht Gruppen: Lege sie unter Admin › Gruppen an."
+
+#: templates/macros.html
+msgid "Moderators and admins can always read it. Anything sent to other servers while it was public stays there."
+msgstr ""
+"Moderatoren und Admins können es immer lesen. Was an andere Server gesendet wurde, solange es öffentlich "
+"war, bleibt dort."
+
+#: templates/macros.html
+msgid "Moderate several at once"
+msgstr "Mehrere auf einmal moderieren"
+
+#: templates/macros.html
+msgid "Tag"
+msgstr "Schlagwort"
+
+#: templates/macros.html
+msgid "(optional)"
+msgstr "(optional)"
+
+#: templates/macros.html
+msgid "Pick one or type a new one"
+msgstr "Wähle eines oder gib ein neues ein"
+
+#: templates/macros.html
+msgid "Choose a tag"
+msgstr "Wähle ein Schlagwort"
+
+#: templates/macros.html
+msgid "No tag"
+msgstr "Kein Schlagwort"
+
+#: templates/macros.html
+msgid "Not sent to other servers"
+msgstr "Wird nicht an andere Server gesendet"
+
+#: templates/macros.html
+msgid "Only members of this server can read it"
+msgstr "Nur Mitglieder dieses Servers können es lesen"
+
+#: templates/macros.html
+msgid "Only some groups can read it"
+msgstr "Nur bestimmte Gruppen können es lesen"
+
+#: templates/macros.html
+msgid "This server only"
+msgstr "Nur dieser Server"
+
+#: templates/macros.html
+msgid "Members only"
+msgstr "Nur Mitglieder"
+
+#: templates/macros.html
+msgid "Private"
+msgstr "Privat"
+
+#: templates/macros.html
+#, python-format
+msgid "Copy @%(handle)s, for mentions and messages"
+msgstr "@%(handle)s kopieren, für Erwähnungen und Nachrichten"
+
+#: templates/macros.html
+#, python-format
+msgid "Copy @%(handle)s"
+msgstr "@%(handle)s kopieren"
+
+#: templates/macros.html
+#, python-format
+msgid "Threads tagged %(name)s"
+msgstr "Themen mit dem Schlagwort %(name)s"
+
+#: templates/macros.html
+msgid "Home"
+msgstr "Startseite"
+
+#: templates/macros.html
+#, python-format
+msgid "Select “%(title)s”"
+msgstr "„%(title)s“ auswählen"
+
+#: templates/macros.html templates/thread.html
+msgid "Pinned"
+msgstr "Angeheftet"
+
+#: templates/macros.html templates/thread.html
+msgid "Locked"
+msgstr "Geschlossen"
+
+#: templates/macros.html
+msgid "Go to the first unread post"
+msgstr "Zum ersten ungelesenen Beitrag"
+
+#: templates/macros.html templates/thread.html
+msgid "New"
+msgstr "Neu"
+
+#: templates/macros.html
+#, python-format
+msgid "last post by %(name)s"
+msgstr "letzter Beitrag von %(name)s"
+
+#: templates/macros.html templates/thread.html
+#, python-format
+msgid "in %(subforum)s"
+msgstr "in %(subforum)s"
+
+#: templates/macros.html
+msgid "Go to the last post"
+msgstr "Zum letzten Beitrag"
+
+#: templates/macros.html templates/reports.html
+#, python-format
+msgid "by %(name)s"
+msgstr "von %(name)s"
+
+#: templates/macros.html
+msgid "reply"
+msgid_plural "replies"
+msgstr[0] "Antwort"
+msgstr[1] "Antworten"
+
+#: templates/macros.html
+#, python-format
+msgid "last by %(name)s"
+msgstr "zuletzt von %(name)s"
+
+#: templates/macros.html
+msgid "Go to the last reply"
+msgstr "Zur letzten Antwort"
+
+#: templates/macros.html templates/search.html
+msgid "Posts"
+msgstr "Beiträge"
+
+#: templates/macros.html
+msgid "Likes"
+msgstr "Gefällt mir"
+
+#: templates/macros.html
+msgid "Joined"
+msgstr "Dabei seit"
+
+#: templates/macros.html
+msgid "Unlike"
+msgstr "Gefällt mir nicht mehr"
+
+#: templates/macros.html
+msgid "Like this post"
+msgstr "Dieser Beitrag gefällt mir"
+
+#: templates/macros.html
+msgid "Liked"
+msgstr "Gefällt dir"
+
+#: templates/macros.html
+msgid "Like"
+msgstr "Gefällt mir"
+
+#: templates/macros.html
+#, python-format
+msgid "Liked by %(names)s and %(num)s more"
+msgstr "Gefällt %(names)s und %(num)s weiteren"
+
+#: templates/macros.html
+#, python-format
+msgid "Liked by %(names)s"
+msgstr "Gefällt %(names)s"
+
+#: templates/macros.html
+#, python-format
+msgid "%(num)s like"
+msgid_plural "%(num)s likes"
+msgstr[0] "%(num)s Mal „Gefällt mir“"
+msgstr[1] "%(num)s Mal „Gefällt mir“"
+
+#: templates/macros.html
+msgid "Preview"
+msgstr "Vorschau"
+
+#: templates/macros.html
+msgid "Formatting syntax"
+msgstr "Schreibweise"
+
+#: templates/macros.html
+msgid "Formatting"
+msgstr "Formatierung"
+
+#: templates/macros.html
+msgid "Bold (Ctrl+B)"
+msgstr "Fett (Strg+B)"
+
+#: templates/macros.html
+msgid "Bold"
+msgstr "Fett"
+
+#: templates/macros.html
+msgid "Italic (Ctrl+I)"
+msgstr "Kursiv (Strg+I)"
+
+#: templates/macros.html
+msgid "Italic"
+msgstr "Kursiv"
+
+#: templates/macros.html
+msgid "Underline (BBCode only)"
+msgstr "Unterstrichen (nur BBCode)"
+
+#: templates/macros.html
+msgid "Underline"
+msgstr "Unterstrichen"
+
+#: templates/macros.html web/routes.py
+msgid "Strikethrough"
+msgstr "Durchgestrichen"
+
+#: templates/macros.html
+msgid "Heading (Markdown only)"
+msgstr "Überschrift (nur Markdown)"
+
+#: templates/macros.html
+msgid "Link (Ctrl+K)"
+msgstr "Link (Strg+K)"
+
+#: templates/macros.html web/routes.py
+msgid "Link"
+msgstr "Link"
+
+#: templates/macros.html
+msgid "Picture from a web address"
+msgstr "Bild von einer Webadresse"
+
+#: templates/macros.html
+msgid "Picture"
+msgstr "Bild"
+
+#: templates/macros.html templates/thread.html
+msgid "Quote"
+msgstr "Zitieren"
+
+#: templates/macros.html web/routes.py
+msgid "Code"
+msgstr "Code"
+
+#: templates/macros.html web/routes.py
+msgid "Spoiler"
+msgstr "Spoiler"
+
+#: templates/macros.html web/routes.py
+msgid "List"
+msgstr "Liste"
+
+#: templates/macros.html web/routes.py
+msgid "Numbered list"
+msgstr "Nummerierte Liste"
+
+#: templates/macros.html
+msgid "Horizontal rule (Markdown only)"
+msgstr "Trennlinie (nur Markdown)"
+
+#: templates/macros.html
+msgid "Horizontal rule"
+msgstr "Trennlinie"
+
+#: templates/macros.html
+msgid "YouTube video"
+msgstr "YouTube-Video"
+
+#: templates/macros.html
+msgid "Smilies and emoji"
+msgstr "Smileys und Emojis"
+
+#: templates/macros.html
+msgid "Smilies"
+msgstr "Smileys"
+
+#: templates/macros.html
+msgid "Emoji"
+msgstr "Emojis"
+
+#: templates/macros.html
+msgid "Pages"
+msgstr "Seiten"
+
+#: templates/macros.html
+msgid "&larr; Prev"
+msgstr "&larr; Zurück"
+
+#: templates/macros.html
+msgid "Next &rarr;"
+msgstr "Weiter &rarr;"
+
+#: templates/macros.html
+msgid "Attached image"
+msgstr "Angehängtes Bild"
+
+#: templates/macros.html
+msgid "file"
+msgstr "Datei"
+
+#: templates/macros.html
+msgid "Add files"
+msgstr "Dateien hinzufügen"
+
+#: templates/macros.html
+msgid "Attach files"
+msgstr "Dateien anhängen"
+
+#: templates/macros.html
+#, python-format
+msgid "(optional; up to %(num)s per post; %(kinds)s)"
+msgstr "(optional; bis zu %(num)s pro Beitrag; %(kinds)s)"
+
+#: templates/macros.html
+msgid "You can also paste images into the text box, or drop files onto it."
+msgstr "Du kannst auch Bilder in das Textfeld einfügen oder Dateien darauf ziehen."
+
+#: templates/macros.html
+#, python-format
+msgid "You're editing your draft saved %(time)s."
+msgstr "Du bearbeitest deinen Entwurf, gespeichert %(time)s."
+
+#: templates/macros.html
+#, python-format
+msgid "You have a draft saved %(time)s."
+msgstr "Du hast einen Entwurf, gespeichert %(time)s."
+
+#: templates/macros.html
+msgid "Load draft"
+msgstr "Entwurf laden"
+
+#: templates/macros.html
+msgid "Discard draft"
+msgstr "Entwurf verwerfen"
+
+#: templates/macros.html
+msgid "View live preview of post"
+msgstr "Live-Vorschau des Beitrags anzeigen"
+
+#: templates/macros.html
+msgid "Save draft"
+msgstr "Entwurf speichern"
+
+#: templates/macros.html
+msgid "Poll"
+msgstr "Umfrage"
+
+#: templates/macros.html
+msgid "Choose one or more"
+msgstr "Wähle eine oder mehrere Antworten"
+
+#: templates/macros.html
+msgid "Choose one"
+msgstr "Wähle eine Antwort"
+
+#: templates/macros.html
+msgid "Closed"
+msgstr "Beendet"
+
+#: templates/macros.html
+#, python-format
+msgid "closes %(time)s"
+msgstr "endet %(time)s"
+
+#: templates/macros.html
+msgid "Change vote"
+msgstr "Stimme ändern"
+
+#: templates/macros.html
+msgid "Vote"
+msgstr "Abstimmen"
+
+#: templates/macros.html templates/report.html
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: templates/macros.html
+msgid "Show results"
+msgstr "Ergebnisse anzeigen"
+
+#: templates/macros.html
+#, python-format
+msgid "Your vote goes to %(domain)s and can't be changed."
+msgstr "Deine Stimme wird an %(domain)s gesendet und kann nicht geändert werden."
+
+#: templates/macros.html
+msgid "Your vote"
+msgstr "Deine Stimme"
+
+#: templates/macros.html
+#, python-format
+msgid "%(num)s person voted"
+msgid_plural "%(num)s people voted"
+msgstr[0] "%(num)s Person hat abgestimmt"
+msgstr[1] "%(num)s Personen haben abgestimmt"
+
+#: templates/macros.html
+#, python-format
+msgid "counts from %(domain)s"
+msgstr "Zählung von %(domain)s"
+
+#: templates/macros.html
+msgid "Change your vote"
+msgstr "Deine Stimme ändern"
+
+#: templates/macros.html templates/subforum.html
+msgid "Remove it"
+msgstr "Zurücknehmen"
+
+#: templates/macros.html
+msgid "your vote was sent and can't be changed"
+msgstr "deine Stimme wurde gesendet und kann nicht geändert werden"
+
+#: templates/macros.html web/routes.py
+msgid "Log in to vote."
+msgstr "Melde dich an, um abzustimmen."
+
+#: templates/macros.html
+msgid "Log in to vote"
+msgstr "Melde dich an, um abzustimmen"
+
+#: templates/macros.html
+msgid "Reason (optional, shown in the moderation log)"
+msgstr "Grund (optional, steht im Moderationsprotokoll)"
+
+#: templates/macros.html
+msgid ""
+"Delete permanently: erase all its threads, replies, attachments, followers and moderators. This can't be "
+"undone."
+msgstr ""
+"Endgültig löschen: alle Themen, Antworten, Anhänge, Abonnenten und Moderatoren entfernen. Das lässt sich "
+"nicht rückgängig machen."
+
+#: templates/macros.html
+#, python-format
+msgid "For a permanent delete, type its name, <code>%(name)s</code>, to confirm"
+msgstr "Gib zum endgültigen Löschen den Namen <code>%(name)s</code> zur Bestätigung ein"
+
+#: templates/macros.html
+#, python-format
+msgid "Type its name, <code>%(name)s</code>, to confirm"
+msgstr "Gib den Namen <code>%(name)s</code> zur Bestätigung ein"
+
+#: templates/macros.html
+msgid "Delete permanently"
+msgstr "Endgültig löschen"
+
+#: templates/macros.html
+msgid "Delete subforum"
+msgstr "Unterforum löschen"
+
+#: templates/messages.html
+msgid "Username, or several with commas"
+msgstr "Benutzername, oder mehrere mit Komma getrennt"
+
+#: templates/messages.html
+msgid "Who to message: usernames, or name@server for someone elsewhere"
+msgstr "Empfänger: Benutzernamen, oder name@server für Personen auf anderen Servern"
+
+#: templates/messages.html
+msgid "New message"
+msgstr "Neue Nachricht"
+
+#: templates/messages.html
+#, python-format
+msgid "%(num)s person"
+msgid_plural "%(num)s people"
+msgstr[0] "%(num)s Person"
+msgstr[1] "%(num)s Personen"
+
+#: templates/messages.html
+#, python-format
+msgid "%(num)s new"
+msgstr "%(num)s neu"
+
+#: templates/messages.html
+msgid "You:"
+msgstr "Du:"
+
+#: templates/messages.html
+msgid "deleted"
+msgstr "gelöscht"
+
+#: templates/messages.html
+msgid ""
+"No messages yet. To start a conversation, enter a username above or use \"Send a private message\" on "
+"someone's profile."
+msgstr ""
+"Noch keine Nachrichten. Um eine Unterhaltung zu beginnen, gib oben einen Benutzernamen ein oder klicke in "
+"einem Profil auf „Private Nachricht senden“."
+
+#: templates/messages.html
+msgid ""
+"Private messages are only visible to the people in the conversation (and this server's admins can read the "
+"database). To write to several people at once, separate their names with commas. People on other servers "
+"work too: enter them as <code>name@server</code>. Lemmy only has one-to-one messages, so its users can't be"
+" added to a group."
+msgstr ""
+"Private Nachrichten sehen nur die Personen in der Unterhaltung (und die Admins dieses Servers können die "
+"Datenbank lesen). Um mehreren Personen zugleich zu schreiben, trenne ihre Namen mit Kommas. Auch Personen "
+"auf anderen Servern sind möglich: Gib sie als <code>name@server</code> ein. Lemmy kennt nur Nachrichten zu "
+"zweit, deshalb können Benutzer von dort nicht in eine Gruppe aufgenommen werden."
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Moderate %(subforum)s"
+msgstr "%(subforum)s moderieren"
+
+#: templates/mod_panel.html
+msgid "Moderation"
+msgstr "Moderation"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Moderation: %(subforum)s"
+msgstr "Moderation: %(subforum)s"
+
+#: templates/mod_panel.html
+#, python-format
+msgid ""
+"You moderate this subforum from here: what you do is sent to %(domain)s, its own server, which passes it "
+"on. You can lock, pin and delete in its threads, and ban people below. Its settings and moderators are "
+"changed there."
+msgstr ""
+"Du moderierst dieses Unterforum von hier aus: Was du tust, wird an %(domain)s gesendet, den eigenen Server "
+"des Unterforums, der es weitergibt. Du kannst in seinen Themen schließen, anheften und löschen und unten "
+"Personen sperren. Einstellungen und Moderatoren werden dort geändert."
+
+#: templates/mod_panel.html templates/reports.html
+msgid "Reports"
+msgstr "Meldungen"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "(%(num)s open)"
+msgstr "(%(num)s offen)"
+
+#: templates/mod_panel.html templates/subforum_new.html
+msgid "Description (Markdown)"
+msgstr "Beschreibung (Markdown)"
+
+#: templates/mod_panel.html templates/subforum_new.html
+msgid "Only moderators can start threads"
+msgstr "Nur Moderatoren können Themen eröffnen"
+
+#: templates/mod_panel.html templates/subforum_new.html
+msgid "NSFW: this subforum is for adult content"
+msgstr "NSFW: Dieses Unterforum enthält Inhalte für Erwachsene"
+
+#: templates/mod_panel.html
+msgid "Save settings"
+msgstr "Einstellungen speichern"
+
+#: templates/mod_panel.html
+msgid "Logo and CSS"
+msgstr "Logo und CSS"
+
+#: templates/mod_panel.html
+msgid "This subforum's logo"
+msgstr "Das Logo dieses Unterforums"
+
+#: templates/mod_panel.html
+msgid "Logo"
+msgstr "Logo"
+
+#: templates/mod_panel.html templates/settings.html
+#, python-format
+msgid "PNG, JPEG, GIF or WebP, up to %(size)s. It's cropped to a square and shrunk to 128×128."
+msgstr "PNG, JPEG, GIF oder WebP, bis %(size)s. Das Bild wird quadratisch zugeschnitten und auf 128×128 verkleinert."
+
+#: templates/mod_panel.html
+msgid "Other servers show it too."
+msgstr "Andere Server zeigen es ebenfalls an."
+
+#: templates/mod_panel.html
+msgid "Replace logo"
+msgstr "Logo ersetzen"
+
+#: templates/mod_panel.html
+msgid "Upload logo"
+msgstr "Logo hochladen"
+
+#: templates/mod_panel.html
+msgid "Remove logo"
+msgstr "Logo entfernen"
+
+#: templates/mod_panel.html
+msgid "CSS for this subforum and its threads"
+msgstr "CSS für dieses Unterforum und seine Themen"
+
+#: templates/mod_panel.html
+msgid "What you can use"
+msgstr "Was du verwenden kannst"
+
+#: templates/mod_panel.html
+msgid ""
+"It styles everything below the site's header, on this server only. This page never uses it, so you can "
+"always come back and fix it. Readers can turn it off in their settings."
+msgstr ""
+"Es gestaltet alles unterhalb des Seitenkopfs, nur auf diesem Server. Diese Seite verwendet es nie, du "
+"kannst also immer zurückkommen und es korrigieren. Leser können es in ihren Einstellungen ausschalten."
+
+#: templates/mod_panel.html
+msgid ""
+"<code>:root</code> is the whole area. Set the site's colours there: <code>--bg</code>, "
+"<code>--panel</code>, <code>--text</code>, <code>--muted</code>, <code>--line</code>, "
+"<code>--accent</code>, <code>--accent-ink</code> (text on the accent) and <code>--tag</code>; also "
+"<code>--radius</code> and <code>--font</code>."
+msgstr ""
+"<code>:root</code> ist der ganze Bereich. Setze dort die Farben der Website: <code>--bg</code>, "
+"<code>--panel</code>, <code>--text</code>, <code>--muted</code>, <code>--line</code>, "
+"<code>--accent</code>, <code>--accent-ink</code> (Text auf der Akzentfarbe) und <code>--tag</code>; "
+"außerdem <code>--radius</code> und <code>--font</code>."
+
+#: templates/mod_panel.html
+#, python-brace-format
+msgid "Colours set there replace every theme's. For one theme: <code>[data-theme=dark] { --bg: #101810; }</code>"
+msgstr ""
+"Dort gesetzte Farben ersetzen die jedes Designs. Für ein einzelnes Design: <code>[data-theme=dark] { --bg: "
+"#101810; }</code>"
+
+#: templates/mod_panel.html
+msgid ""
+"Useful classes: <code>.heading-row</code>, <code>.threads</code>, <code>.thread-row</code>, "
+"<code>.post</code>, <code>.post-author</code>, <code>.post-body</code>, <code>.box</code>, "
+"<code>.btn</code>"
+msgstr ""
+"Nützliche Klassen: <code>.heading-row</code>, <code>.threads</code>, <code>.thread-row</code>, "
+"<code>.post</code>, <code>.post-author</code>, <code>.post-body</code>, <code>.box</code>, "
+"<code>.btn</code>"
+
+#: templates/mod_panel.html
+msgid ""
+"Not allowed: <code>url()</code>, <code>@import</code>, <code>@font-face</code>, rules inside rules, and "
+"backslashes."
+msgstr ""
+"Nicht erlaubt: <code>url()</code>, <code>@import</code>, <code>@font-face</code>, Regeln innerhalb von "
+"Regeln und umgekehrte Schrägstriche."
+
+#: templates/mod_panel.html
+msgid "Save CSS"
+msgstr "CSS speichern"
+
+#: templates/mod_panel.html
+msgid "This subforum has CSS, but an admin turned subforum CSS off."
+msgstr "Dieses Unterforum hat CSS, aber ein Admin hat eigenes CSS für Unterforen ausgeschaltet."
+
+#: templates/mod_panel.html
+msgid "Where it's shown"
+msgstr "Wo es angezeigt wird"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Inside <a href=\"%(url)s\">%(subforum)s</a>."
+msgstr "In <a href=\"%(url)s\">%(subforum)s</a>."
+
+#: templates/mod_panel.html
+#, python-format
+msgid "On the front page, under %(category)s."
+msgstr "Auf der Startseite, unter %(category)s."
+
+#: templates/mod_panel.html
+msgid "On the front page."
+msgstr "Auf der Startseite."
+
+#: templates/mod_panel.html
+msgid "Show it inside"
+msgstr "Anzeigen in"
+
+#: templates/mod_panel.html
+msgid "On the front page"
+msgstr "Auf der Startseite"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Inside %(depth)s%(name)s"
+msgstr "In %(depth)s%(name)s"
+
+#: templates/mod_panel.html templates/thread.html
+msgid "Move"
+msgstr "Verschieben"
+
+#: templates/mod_panel.html
+msgid ""
+"You can put it inside a subforum you moderate. Only this server shows the nesting: to other servers it's a "
+"forum of its own."
+msgstr ""
+"Du kannst es in ein Unterforum legen, das du moderierst. Die Verschachtelung zeigt nur dieser Server: Für "
+"andere Server ist es ein eigenständiges Forum."
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Only the moderators of %(subforum)s can move it out."
+msgstr "Nur die Moderatoren von %(subforum)s können es herausnehmen."
+
+#: templates/mod_panel.html
+msgid "Thread tags"
+msgstr "Schlagwörter für Themen"
+
+#: templates/mod_panel.html
+msgid ""
+"Labels people pick for their threads, such as Question or Review. They're shown before the title, and "
+"readers can list just the threads with one. Only this server shows them. Tick <em>Moderators only</em> for "
+"tags such as Announcement or Solved, which only moderators can put on or take off."
+msgstr ""
+"Schlagwörter, die man für seine Themen auswählt, zum Beispiel Frage oder Rezension. Sie stehen vor dem "
+"Titel, und Leser können sich nur die Themen mit einem bestimmten Schlagwort anzeigen lassen. Nur dieser "
+"Server zeigt sie an. Setze bei Schlagwörtern wie Ankündigung oder Gelöst einen Haken bei <em>Nur "
+"Moderatoren</em>; dann können nur Moderatoren sie vergeben oder entfernen."
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Name of %(name)s"
+msgstr "Name von %(name)s"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Colour of %(name)s"
+msgstr "Farbe von %(name)s"
+
+#: templates/mod_panel.html
+msgid "Only moderators can put it on a thread or take it off"
+msgstr "Nur Moderatoren können es einem Thema geben oder davon entfernen"
+
+#: templates/mod_panel.html
+msgid "Moderators only"
+msgstr "Nur Moderatoren"
+
+#: templates/mod_panel.html
+msgid "Move up"
+msgstr "Nach oben"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Move %(name)s up"
+msgstr "%(name)s nach oben verschieben"
+
+#: templates/mod_panel.html
+msgid "Move down"
+msgstr "Nach unten"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "Move %(name)s down"
+msgstr "%(name)s nach unten verschieben"
+
+#: templates/mod_panel.html
+msgid "Its threads lose the tag"
+msgstr "Die Themen verlieren dieses Schlagwort"
+
+#: templates/mod_panel.html templates/subforum.html templates/thread.html templates/user.html
+msgid "Delete"
+msgstr "Löschen"
+
+#: templates/mod_panel.html
+msgid "New tag, such as Question"
+msgstr "Neues Schlagwort, zum Beispiel Frage"
+
+#: templates/mod_panel.html
+msgid "New tag"
+msgstr "Neues Schlagwort"
+
+#: templates/mod_panel.html
+msgid "Colour"
+msgstr "Farbe"
+
+#: templates/mod_panel.html
+msgid "Add tag"
+msgstr "Schlagwort hinzufügen"
+
+#: templates/mod_panel.html
+msgid "Anyone posting here can add a tag by typing a new one; it joins this list."
+msgstr "Wer hier schreibt, kann ein neues Schlagwort eintippen und damit dieser Liste hinzufügen."
+
+#: templates/mod_panel.html
+msgid "People pick from these tags; only moderators add them."
+msgstr "Alle wählen aus diesen Schlagwörtern; nur Moderatoren fügen neue hinzu."
+
+#: templates/mod_panel.html
+msgid "Only let moderators add tags"
+msgstr "Nur Moderatoren Schlagwörter hinzufügen lassen"
+
+#: templates/mod_panel.html
+msgid "Let members add tags"
+msgstr "Mitglieder Schlagwörter hinzufügen lassen"
+
+#: templates/mod_panel.html
+msgid "New threads need a tag (moderators aside)."
+msgstr "Neue Themen brauchen ein Schlagwort (außer bei Moderatoren)."
+
+#: templates/mod_panel.html
+msgid "Tags are optional."
+msgstr "Schlagwörter sind optional."
+
+#: templates/mod_panel.html
+msgid "Make them optional"
+msgstr "Optional machen"
+
+#: templates/mod_panel.html
+msgid "Require one on new threads"
+msgstr "Für neue Themen verlangen"
+
+#: templates/mod_panel.html
+msgid ""
+"It's inside a subforum that isn't public, so it stays on this server too, and only those who can read that "
+"one can read it."
+msgstr ""
+"Es liegt in einem nicht öffentlichen Unterforum, bleibt also ebenfalls auf diesem Server, und nur wer jenes"
+" lesen kann, kann auch dieses lesen."
+
+#: templates/mod_panel.html
+msgid "Who can post"
+msgstr "Wer schreiben kann"
+
+#: templates/mod_panel.html
+msgid ""
+"Limit starting threads or replying to members of some groups. Tick none for no limit. Moderators can always"
+" post; people on other servers can't be in groups, so a limit shuts them out."
+msgstr ""
+"Beschränke das Eröffnen von Themen oder das Antworten auf Mitglieder bestimmter Gruppen. Ohne Auswahl gibt "
+"es keine Beschränkung. Moderatoren können immer schreiben; Personen auf anderen Servern können in keiner "
+"Gruppe sein und werden durch eine Beschränkung ausgeschlossen."
+
+#: templates/mod_panel.html
+msgid "Start threads"
+msgstr "Themen eröffnen"
+
+#: templates/mod_panel.html
+msgid "only these groups"
+msgstr "nur diese Gruppen"
+
+#: templates/mod_panel.html
+msgid "everyone"
+msgstr "alle"
+
+#: templates/mod_panel.html
+msgid ""
+"An admin can make groups of members (Admin › Groups); you can then let only some groups start threads or "
+"reply here."
+msgstr ""
+"Ein Admin kann Mitglieder in Gruppen einteilen (Admin › Gruppen); dann kannst du festlegen, dass hier nur "
+"bestimmte Gruppen Themen eröffnen oder antworten."
+
+#: templates/mod_panel.html
+msgid "Slow mode"
+msgstr "Langsamer Modus"
+
+#: templates/mod_panel.html
+msgid ""
+"For when a crowd turns up: each person can post here only once in the time you choose. Moderators aren't "
+"limited. People on other servers who post again too soon have their posts held for you to check."
+msgstr ""
+"Für den Fall, dass plötzlich viele kommen: Jede Person kann hier in der gewählten Zeit nur einmal "
+"schreiben. Für Moderatoren gilt das nicht. Schreibt jemand auf einem anderen Server zu früh erneut, wird "
+"der Beitrag zurückgehalten, damit du ihn prüfen kannst."
+
+#: templates/mod_panel.html
+msgid "One post per person every"
+msgstr "Ein Beitrag pro Person und"
+
+#: templates/mod_panel.html
+#, python-format
+msgid "One post every %(time)s"
+msgstr "Ein Beitrag pro %(time)s"
+
+#: templates/mod_panel.html
+msgid "Bans"
+msgstr "Sperren"
+
+#: templates/mod_panel.html
+msgid "user or user@other.server"
+msgstr "benutzer oder benutzer@anderer.server"
+
+#: templates/mod_panel.html templates/thread.html
+msgid "How long"
+msgstr "Wie lange"
+
+#: templates/mod_panel.html
+msgid "Delete their content here"
+msgstr "Inhalte dieser Person hier löschen"
+
+#: templates/mod_panel.html
+msgid "Ban"
+msgstr "Sperren"
+
+#: templates/mod_panel.html
+msgid "User"
+msgstr "Benutzer"
+
+#: templates/mod_panel.html
+msgid "Since"
+msgstr "Seit"
+
+#: templates/mod_panel.html
+msgid "Until"
+msgstr "Bis"
+
+#: templates/mod_panel.html
+msgid "Until a moderator lifts it"
+msgstr "Bis die Moderation sie aufhebt"
+
+#: templates/mod_panel.html
+msgid "ended"
+msgstr "beendet"
+
+#: templates/mod_panel.html
+msgid "Unban"
+msgstr "Entsperren"
+
+#: templates/mod_panel.html
+msgid "No bans."
+msgstr "Keine Sperren."
+
+#: templates/mod_panel.html
+msgid "Delete this subforum"
+msgstr "Dieses Unterforum löschen"
+
+#: templates/mod_panel.html
+msgid ""
+"Admins only. It disappears for everyone but admins, with all its threads, and stops taking posts; servers "
+"that follow it are told it's gone. An admin can restore it later from the Admin page, unless it was deleted"
+" permanently. Its name stays taken either way."
+msgstr ""
+"Nur für Admins. Es verschwindet mit allen Themen für alle außer Admins und nimmt keine Beiträge mehr an; "
+"Server, die ihm folgen, erfahren, dass es weg ist. Ein Admin kann es später auf der Adminseite "
+"wiederherstellen, außer es wurde endgültig gelöscht. Der Name bleibt in jedem Fall vergeben."
+
+#: templates/mod_panel.html templates/subforum.html
+msgid "Moderators"
+msgstr "Moderatoren"
+
+#: templates/mod_panel.html
+msgid "remove"
+msgstr "entfernen"
+
+#: templates/mod_panel.html
+msgid "user"
+msgstr "benutzer"
+
+#: templates/mod_panel.html
+msgid "New moderator"
+msgstr "Neuer Moderator"
+
+#: templates/mod_panel.html
+msgid "Add moderator"
+msgstr "Moderator hinzufügen"
+
+#: templates/mod_panel.html
+msgid ""
+"Someone on another server moderates from there: they can delete, lock, pin and ban, if their server lets "
+"them. Settings, tags, approvals, moving, merging and splitting are only done here."
+msgstr ""
+"Wer ein Konto auf einem anderen Server hat, moderiert von dort aus: löschen, schließen, anheften und "
+"sperren, sofern der eigene Server das erlaubt. Einstellungen, Schlagwörter, Freigaben, Verschieben, "
+"Zusammenführen und Teilen gibt es nur hier."
+
+#: templates/mod_panel.html
+msgid "Recent actions"
+msgstr "Letzte Aktionen"
+
+#: templates/mod_panel.html
+msgid "system"
+msgstr "System"
+
+#: templates/modlog.html
+msgid "When"
+msgstr "Wann"
+
+#: templates/modlog.html
+msgid "Where"
+msgstr "Wo"
+
+#: templates/modlog.html
+msgid "Action"
+msgstr "Aktion"
+
+#: templates/modlog.html
+msgid "Target"
+msgstr "Ziel"
+
+#: templates/modlog.html templates/search.html
+msgid "By"
+msgstr "Von"
+
+#: templates/modlog.html
+msgid "whole site"
+msgstr "gesamte Website"
+
+#: templates/modlog.html
+msgid "No moderation actions yet."
+msgstr "Noch keine Moderationsaktionen."
+
+#: templates/notifications.html
+msgid "Mark all as read"
+msgstr "Alle als gelesen markieren"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> quoted you in <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> hat dich in <strong>%(thread)s</strong> zitiert"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> mentioned you in <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> hat dich in <strong>%(thread)s</strong> erwähnt"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> approved your reply in <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> hat deine Antwort in <strong>%(thread)s</strong> freigegeben"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> approved your thread <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> hat dein Thema <strong>%(thread)s</strong> freigegeben"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> rejected your reply in <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> hat deine Antwort in <strong>%(thread)s</strong> abgelehnt"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> rejected your thread <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> hat dein Thema <strong>%(thread)s</strong> abgelehnt"
+
+#: templates/notifications.html
+#, python-format
+msgid "<strong>%(name)s</strong> replied in <strong>%(thread)s</strong>"
+msgstr "<strong>%(name)s</strong> hat in <strong>%(thread)s</strong> geantwortet"
+
+#: templates/notifications.html
+msgid ""
+"No notifications yet. You'll get one when someone quotes or @mentions you, or replies in a thread you've "
+"subscribed to."
+msgstr ""
+"Noch keine Benachrichtigungen. Du bekommst eine, wenn dich jemand zitiert oder mit @ erwähnt oder in einem "
+"Thema antwortet, das du abonniert hast."
+
+#: templates/nsfw_gate.html
+#, python-format
+msgid "This thread in <strong>%(subforum)s</strong> is marked NSFW."
+msgstr "Dieses Thema in <strong>%(subforum)s</strong> ist als NSFW markiert."
+
+#: templates/nsfw_gate.html
+#, python-format
+msgid "<strong>%(subforum)s</strong> is marked NSFW."
+msgstr "<strong>%(subforum)s</strong> ist als NSFW markiert."
+
+#: templates/nsfw_gate.html
+msgid "NSFW content is hidden in your settings."
+msgstr "NSFW-Inhalte sind in deinen Einstellungen ausgeblendet."
+
+#: templates/nsfw_gate.html
+msgid "NSFW content is hidden for visitors who haven't confirmed their age."
+msgstr "NSFW-Inhalte sind für Besucher ausgeblendet, die ihr Alter nicht bestätigt haben."
+
+#: templates/nsfw_gate.html templates/subforum.html
+msgid "Show NSFW content"
+msgstr "NSFW-Inhalte anzeigen"
+
+#: templates/nsfw_gate.html
+msgid "You can change this later in <a href=\"/settings\">Settings</a>."
+msgstr "Du kannst das später in den <a href=\"/settings\">Einstellungen</a> ändern."
+
+#: templates/nsfw_gate.html
+msgid "This lasts until you close your browser or log in. Logged-in users choose in their settings."
+msgstr ""
+"Das gilt, bis du den Browser schließt oder dich anmeldest. Angemeldete Benutzer wählen es in ihren "
+"Einstellungen."
+
+#: templates/nsfw_gate.html
+#, python-format
+msgid "Back to %(subforum)s"
+msgstr "Zurück zu %(subforum)s"
+
+#: templates/report.html
+msgid "Report a post"
+msgstr "Einen Beitrag melden"
+
+#: templates/report.html
+#, python-format
+msgid "By %(name)s:"
+msgstr "Von %(name)s:"
+
+#: templates/report.html
+msgid "What's wrong with it?"
+msgstr "Was stimmt damit nicht?"
+
+#: templates/report.html
+msgid "e.g. spam, harassment, breaks the subforum's rules"
+msgstr "z. B. Spam, Belästigung, verstößt gegen die Regeln des Unterforums"
+
+#: templates/report.html
+#, python-format
+msgid ""
+"Only the moderators of %(subforum)s and this server's admins see reports. The person you report isn't told "
+"who reported them."
+msgstr ""
+"Meldungen sehen nur die Moderatoren von %(subforum)s und die Admins dieses Servers. Die gemeldete Person "
+"erfährt nicht, wer sie gemeldet hat."
+
+#: templates/report.html
+#, python-format
+msgid ""
+"This subforum is on %(domain)s, so your report is sent to its moderators there (they see your username), "
+"and to this server's admins."
+msgstr ""
+"Dieses Unterforum liegt auf %(domain)s. Deine Meldung geht deshalb an die Moderatoren dort (sie sehen "
+"deinen Benutzernamen) und an die Admins dieses Servers."
+
+#: templates/report.html
+msgid "Send report"
+msgstr "Meldung senden"
+
+#: templates/reports.html
+msgid "Open"
+msgstr "Offen"
+
+#: templates/reports.html
+msgid "Handled"
+msgstr "Erledigt"
+
+#: templates/reports.html
+msgid "All subforums"
+msgstr "Alle Unterforen"
+
+#: templates/reports.html
+msgid "No open reports."
+msgstr "Keine offenen Meldungen."
+
+#: templates/reports.html
+msgid "No handled reports yet."
+msgstr "Noch keine erledigten Meldungen."
+
+#: templates/reports.html templates/user.html
+msgid "someone"
+msgstr "jemand"
+
+#: templates/reports.html
+msgid "Moderator notes about them"
+msgstr "Moderationsnotizen zu dieser Person"
+
+#: templates/reports.html
+#, python-format
+msgid "%(num)s note"
+msgid_plural "%(num)s notes"
+msgstr[0] "%(num)s Notiz"
+msgstr[1] "%(num)s Notizen"
+
+#: templates/reports.html
+#, python-format
+msgid "in <a href=\"%(url)s\">%(title)s</a>"
+msgstr "in <a href=\"%(url)s\">%(title)s</a>"
+
+#: templates/reports.html
+#, python-format
+msgid "Account %(name)s"
+msgstr "Konto %(name)s"
+
+#: templates/reports.html
+msgid "Held for approval"
+msgstr "Wartet auf Freigabe"
+
+#: templates/reports.html
+#, python-format
+msgid "flagged by the word filter %(time)s"
+msgstr "vom Wortfilter gemeldet %(time)s"
+
+#: templates/reports.html
+#, python-format
+msgid "reported %(time)s by %(name)s"
+msgstr "gemeldet %(time)s von %(name)s"
+
+#: templates/reports.html
+#, python-format
+msgid "(via %(domain)s)"
+msgstr "(über %(domain)s)"
+
+#: templates/reports.html
+msgid "(no reason given)"
+msgstr "(kein Grund angegeben)"
+
+#: templates/reports.html templates/thread.html
+msgid "Deleted"
+msgstr "Gelöscht"
+
+#: templates/reports.html
+msgid "View"
+msgstr "Ansehen"
+
+#: templates/reports.html
+#, python-format
+msgid "Sent to the moderators on %(domain)s, who decide what happens to it there."
+msgstr "An die Moderatoren auf %(domain)s gesendet; sie entscheiden, was dort damit geschieht."
+
+#: templates/reports.html
+msgid "Approve"
+msgstr "Freigeben"
+
+#: templates/reports.html
+msgid "Reason (goes in the moderation log)"
+msgstr "Grund (steht im Moderationsprotokoll)"
+
+#: templates/reports.html
+msgid "Reject"
+msgstr "Ablehnen"
+
+#: templates/reports.html
+msgid "Delete post"
+msgstr "Beitrag löschen"
+
+#: templates/reports.html
+msgid "Dealt with in another way (e.g. a ban or a warning)"
+msgstr "Auf andere Weise erledigt (z. B. durch eine Sperre oder Verwarnung)"
+
+#: templates/reports.html
+msgid "Mark resolved"
+msgstr "Als gelöst markieren"
+
+#: templates/reports.html
+msgid "Nothing needs doing"
+msgstr "Es ist nichts zu tun"
+
+#: templates/reports.html
+msgid "Dismiss"
+msgstr "Verwerfen"
+
+#: templates/reports.html
+msgid "Dismissed"
+msgstr "Verworfen"
+
+#: templates/reports.html
+msgid "Resolved"
+msgstr "Gelöst"
+
+#: templates/reports.html
+msgid "Reopen"
+msgstr "Wieder öffnen"
+
+#: templates/reset_password.html
+msgid "Choose a new password"
+msgstr "Wähle ein neues Passwort"
+
+#: templates/reset_password.html
+#, python-format
+msgid "For <strong>%(username)s</strong>. You'll be logged in afterwards, and logged out on any other devices."
+msgstr "Für <strong>%(username)s</strong>. Danach bist du angemeldet und auf allen anderen Geräten abgemeldet."
+
+#: templates/reset_password.html templates/settings.html
+msgid "New password"
+msgstr "Neues Passwort"
+
+#: templates/reset_password.html templates/settings.html
+msgid "New password again"
+msgstr "Neues Passwort wiederholen"
+
+#: templates/reset_password.html
+msgid "Set password"
+msgstr "Passwort festlegen"
+
+#: templates/reset_password.html
+msgid "Link expired"
+msgstr "Link abgelaufen"
+
+#: templates/search.html
+msgid "Words, &quot;a phrase&quot;, or !forum@server, @user@server, a URL"
+msgstr "Wörter, „eine Wortgruppe“, !forum@server, @benutzer@server oder eine URL"
+
+#: templates/search.html
+msgid "Search for"
+msgstr "Suchen nach"
+
+#: templates/search.html
+msgid "Filters"
+msgstr "Filter"
+
+#: templates/search.html
+msgid "In subforum"
+msgstr "Im Unterforum"
+
+#: templates/search.html
+msgid "name or name@server"
+msgstr "name oder name@server"
+
+#: templates/search.html
+msgid "username or user@server"
+msgstr "benutzername oder benutzer@server"
+
+#: templates/search.html
+msgid "Order"
+msgstr "Reihenfolge"
+
+#: templates/search.html
+msgid "Best match"
+msgstr "Beste Treffer"
+
+#: templates/search.html
+msgid "Newest first"
+msgstr "Neueste zuerst"
+
+#: templates/search.html
+msgid ""
+"Finds threads and replies containing all the words (in any form: \"reply\" also finds \"replies\"). Put "
+"words in quotes to find them together. To join a subforum on another server, enter its handle, for example "
+"<code>!technology@lemmy.example</code>."
+msgstr ""
+"Findet Themen und Antworten, die alle Wörter enthalten. Setze Wörter in Anführungszeichen, um sie "
+"zusammenhängend zu finden. Um einem Unterforum auf einem anderen Server beizutreten, gib seine Adresse ein,"
+" zum Beispiel <code>!technology@lemmy.example</code>."
+
+#: templates/search.html
+msgid "(reply)"
+msgstr "(Antwort)"
+
+#: templates/search.html
+#, python-format
+msgid "by %(name)s in %(subforum)s"
+msgstr "von %(name)s in %(subforum)s"
+
+#: templates/search.html
+msgid "Nothing found."
+msgstr "Nichts gefunden."
+
+#: templates/settings.html
+msgid "Avatar"
+msgstr "Profilbild"
+
+#: templates/settings.html
+msgid "Upload"
+msgstr "Hochladen"
+
+#: templates/settings.html
+msgid "Remove avatar"
+msgstr "Profilbild entfernen"
+
+#: templates/settings.html
+msgid "Display"
+msgstr "Anzeige"
+
+#: templates/settings.html
+msgid "Same as my browser"
+msgstr "Wie mein Browser"
+
+#: templates/settings.html
+msgid "Show times as"
+msgstr "Zeiten anzeigen als"
+
+#: templates/settings.html
+msgid "Relative"
+msgstr "Relativ"
+
+#: templates/settings.html
+msgid "(e.g. \"17 minutes ago\")"
+msgstr "(z. B. „vor 17 Minuten“)"
+
+#: templates/settings.html
+msgid "Date and time"
+msgstr "Datum und Uhrzeit"
+
+#: templates/settings.html
+msgid "(e.g. \"2026-12-07 19:04\", UTC)"
+msgstr "(z. B. „2026-12-07 19:04“, UTC)"
+
+#: templates/settings.html
+msgid "Hover over a time to see it the other way."
+msgstr "Fahre mit der Maus über eine Zeitangabe, um die andere Form zu sehen."
+
+#: templates/settings.html
+msgid "Site default"
+msgstr "Standard der Website"
+
+#: templates/settings.html
+msgid "Aa"
+msgstr "Aa"
+
+#: templates/settings.html
+msgid "Accent colour"
+msgstr "Akzentfarbe"
+
+#: templates/settings.html
+msgid ""
+"For links, buttons and highlights. It's made lighter or darker where needed, so links stay readable on "
+"every theme."
+msgstr ""
+"Für Links, Schaltflächen und Hervorhebungen. Wo nötig, wird sie heller oder dunkler gemacht, damit Links in"
+" jedem Design lesbar bleiben."
+
+#: templates/settings.html
+msgid "The theme's own"
+msgstr "Die des Designs"
+
+#: templates/settings.html
+msgid "Any colour"
+msgstr "Eine beliebige Farbe"
+
+#: templates/settings.html
+msgid "Other:"
+msgstr "Andere:"
+
+#: templates/settings.html
+msgid ""
+"Off: subforums marked NSFW are left out of the discover page, recent activity and search, and open behind a"
+" notice."
+msgstr ""
+"Aus: Als NSFW markierte Unterforen fehlen auf der Entdecken-Seite, in der neuesten Aktivität und in der "
+"Suche und öffnen sich erst nach einem Hinweis."
+
+#: templates/settings.html
+msgid "Show every subforum in my theme"
+msgstr "Jedes Unterforum in meinem Design anzeigen"
+
+#: templates/settings.html
+msgid "Off: subforums whose moderators gave them a look of their own are shown that way."
+msgstr "Aus: Unterforen, denen ihre Moderatoren ein eigenes Aussehen gegeben haben, werden so angezeigt."
+
+#: templates/settings.html
+msgid "In threads, load the next page of replies as I scroll"
+msgstr "In Themen die nächste Seite mit Antworten beim Scrollen nachladen"
+
+#: templates/settings.html
+msgid "Off: threads are read a page at a time. Lists of threads load more as you scroll either way."
+msgstr "Aus: Themen werden Seite für Seite gelesen. Themenlisten laden beim Scrollen in jedem Fall nach."
+
+#: templates/settings.html
+msgid "Signature"
+msgstr "Signatur"
+
+#: templates/settings.html
+#, python-format
+msgid ""
+"Shown under each of your posts, here and on other fedibbs servers that show them. Up to %(num)s characters;"
+" leave it empty to remove it."
+msgstr ""
+"Steht unter jedem deiner Beiträge, hier und auf anderen fedibbs-Servern, die Signaturen anzeigen. Höchstens"
+" %(num)s Zeichen; lass das Feld leer, um sie zu entfernen."
+
+#: templates/settings.html
+msgid "e.g. a favourite quote or a link to your site"
+msgstr "z. B. ein Lieblingszitat oder ein Link zu deiner Website"
+
+#: templates/settings.html
+msgid "Save signature"
+msgstr "Signatur speichern"
+
+#: templates/settings.html
+msgid "Current password"
+msgstr "Aktuelles Passwort"
+
+#: templates/settings.html
+msgid "At least 8 characters. Changing it logs you out on your other devices."
+msgstr "Mindestens 8 Zeichen. Wenn du es änderst, wirst du auf deinen anderen Geräten abgemeldet."
+
+#: templates/settings.html
+msgid "Change password"
+msgstr "Passwort ändern"
+
+#: templates/settings.html
+msgid "Ignored users"
+msgstr "Ignorierte Benutzer"
+
+#: templates/settings.html
+#, python-format
+msgid "since %(time)s"
+msgstr "ignoriert %(time)s"
+
+#: templates/settings.html templates/user.html
+msgid "Stop ignoring"
+msgstr "Nicht mehr ignorieren"
+
+#: templates/settings.html
+msgid ""
+"Nobody. To ignore someone, use the Ignore link on their profile: their threads leave your lists and search,"
+" their replies are collapsed, and they can't notify or message you."
+msgstr ""
+"Niemand. Um jemanden zu ignorieren, klicke im Profil der Person auf „Ignorieren“: Ihre Themen verschwinden "
+"aus deinen Listen und der Suche, ihre Antworten werden eingeklappt, und sie kann dir weder "
+"Benachrichtigungen noch Nachrichten schicken."
+
+#: templates/settings.html
+msgid "Profile"
+msgstr "Profil"
+
+#: templates/settings.html
+msgid "Display name"
+msgstr "Anzeigename"
+
+#: templates/settings.html
+msgid "Bio (Markdown)"
+msgstr "Über dich (Markdown)"
+
+#: templates/settings.html
+msgid "Delete your account"
+msgstr "Dein Konto löschen"
+
+#: templates/settings.html
+msgid ""
+"This can't be undone. Your profile, picture, signature, password, drafts, bookmarks, follows and "
+"notifications are deleted, you're logged out everywhere, and other servers are told the account is gone. "
+"Your name stays taken, because other servers remember it."
+msgstr ""
+"Das lässt sich nicht rückgängig machen. Dein Profil, Bild, deine Signatur, dein Passwort, deine Entwürfe, "
+"Lesezeichen, Abos und Benachrichtigungen werden gelöscht, du wirst überall abgemeldet, und andere Server "
+"erfahren, dass es das Konto nicht mehr gibt. Dein Name bleibt vergeben, weil andere Server ihn sich merken."
+
+#: templates/settings.html
+msgid "Delete my account…"
+msgstr "Mein Konto löschen…"
+
+#: templates/settings.html
+msgid "Also delete my threads, replies and private messages (otherwise they stay, under my name)"
+msgstr "Auch meine Themen, Antworten und privaten Nachrichten löschen (sonst bleiben sie unter meinem Namen stehen)"
+
+#: templates/settings.html
+#, python-format
+msgid "Type your username, <strong>%(username)s</strong>, to confirm"
+msgstr "Gib zur Bestätigung deinen Benutzernamen <strong>%(username)s</strong> ein"
+
+#: templates/settings.html
+msgid "Delete my account"
+msgstr "Mein Konto löschen"
+
+#: templates/subforum.html
+#, python-format
+msgid "%(subforum)s: new threads"
+msgstr "%(subforum)s: neue Themen"
+
+#: templates/subforum.html
+msgid "<strong>This subforum was deleted permanently.</strong> Only admins can see this page; its name stays taken."
+msgstr ""
+"<strong>Dieses Unterforum wurde endgültig gelöscht.</strong> Nur Admins können diese Seite sehen; der Name "
+"bleibt vergeben."
+
+#: templates/subforum.html
+msgid "<strong>This subforum was deleted.</strong> Only admins can see it, and it takes no posts."
+msgstr ""
+"<strong>Dieses Unterforum wurde gelöscht.</strong> Nur Admins können es sehen, und es nimmt keine Beiträge "
+"an."
+
+#: templates/subforum.html
+msgid "Restore it"
+msgstr "Wiederherstellen"
+
+#: templates/subforum.html
+msgid "Delete permanently…"
+msgstr "Endgültig löschen…"
+
+#: templates/subforum.html
+msgid "Count every thread here as read"
+msgstr "Alle Themen hier als gelesen zählen"
+
+#: templates/subforum.html
+msgid "Mark all read"
+msgstr "Alle als gelesen markieren"
+
+#: templates/subforum.html
+#, python-format
+msgid "Refreshed recently: you can refresh again in %(time)s"
+msgstr "Vor Kurzem aktualisiert: In %(time)s kannst du wieder aktualisieren"
+
+#: templates/subforum.html
+msgid "Refresh"
+msgstr "Aktualisieren"
+
+#: templates/subforum.html
+#, python-format
+msgid "Fetch this forum's recent threads from %(domain)s"
+msgstr "Die neuesten Themen dieses Forums von %(domain)s holen"
+
+#: templates/subforum.html templates/thread_new.html
+msgid "New thread"
+msgstr "Neues Thema"
+
+#: templates/subforum.html
+#, python-format
+msgid "Fetching recent threads from %(domain)s… <a href=\"%(url)s\">Reload</a> in a moment to see them."
+msgstr "Die neuesten Themen werden von %(domain)s geholt… <a href=\"%(url)s\">Lade gleich neu</a>, um sie zu sehen."
+
+#: templates/subforum.html
+msgid "Show threads tagged"
+msgstr "Themen mit Schlagwort"
+
+#: templates/subforum.html
+msgid "All"
+msgstr "Alle"
+
+#: templates/subforum.html
+msgid "All on this page"
+msgstr "Alle auf dieser Seite"
+
+#: templates/subforum.html
+msgid "What to do with the selected threads"
+msgstr "Was mit den ausgewählten Themen geschehen soll"
+
+#: templates/subforum.html
+msgid "With the selected threads…"
+msgstr "Mit den ausgewählten Themen…"
+
+#: templates/subforum.html templates/thread.html
+msgid "Lock"
+msgstr "Schließen"
+
+#: templates/subforum.html templates/thread.html
+msgid "Unlock"
+msgstr "Wieder öffnen"
+
+#: templates/subforum.html templates/thread.html
+msgid "Pin"
+msgstr "Anheften"
+
+#: templates/subforum.html templates/thread.html
+msgid "Unpin"
+msgstr "Lösen"
+
+#: templates/subforum.html
+msgid "Move to…"
+msgstr "Verschieben nach…"
+
+#: templates/subforum.html
+msgid "Merge into the oldest"
+msgstr "Mit dem ältesten zusammenführen"
+
+#: templates/subforum.html
+msgid "Tag as…"
+msgstr "Schlagwort vergeben…"
+
+#: templates/subforum.html
+msgid "Remove tag"
+msgstr "Schlagwort entfernen"
+
+#: templates/subforum.html
+msgid "Tag them as"
+msgstr "Schlagwort dafür"
+
+#: templates/subforum.html
+msgid "Move them to"
+msgstr "Verschieben nach"
+
+#: templates/subforum.html
+msgid "Choose where"
+msgstr "Wähle ein Ziel"
+
+#: templates/subforum.html templates/thread.html
+msgid "Reason (optional, for the log)"
+msgstr "Grund (optional, für das Protokoll)"
+
+#: templates/subforum.html templates/thread.html
+msgid "Apply"
+msgstr "Anwenden"
+
+#: templates/subforum.html
+#, python-format
+msgid "No threads tagged %(name)s. <a href=\"%(url)s\">Show all threads</a>"
+msgstr "Keine Themen mit dem Schlagwort %(name)s. <a href=\"%(url)s\">Alle Themen anzeigen</a>"
+
+#: templates/subforum.html
+msgid "No threads yet."
+msgstr "Noch keine Themen."
+
+#: templates/subforum.html
+#, python-format
+msgid "Follow this subforum to receive new threads from %(domain)s."
+msgstr "Folge diesem Unterforum, um neue Themen von %(domain)s zu erhalten."
+
+#: templates/subforum.html
+#, python-format
+msgid "%(num)s NSFW thread hidden."
+msgid_plural "%(num)s NSFW threads hidden."
+msgstr[0] "%(num)s NSFW-Thema ausgeblendet."
+msgstr[1] "%(num)s NSFW-Themen ausgeblendet."
+
+#: templates/subforum.html
+msgid "On this server only: other servers can't see or follow it."
+msgstr "Nur auf diesem Server: Andere Server können es weder sehen noch ihm folgen."
+
+#: templates/subforum.html
+#, python-format
+msgid "Hosted on <a href=\"%(url)s\" rel=\"nofollow noopener\">%(domain)s</a>"
+msgstr "Beheimatet auf <a href=\"%(url)s\" rel=\"nofollow noopener\">%(domain)s</a>"
+
+#: templates/subforum.html
+#, python-format
+msgid "%(num)s subscriber"
+msgid_plural "%(num)s subscribers"
+msgstr[0] "%(num)s Abonnent"
+msgstr[1] "%(num)s Abonnenten"
+
+#: templates/subforum.html
+#, python-format
+msgid "%(num)s subscriber on this server"
+msgid_plural "%(num)s subscribers on this server"
+msgstr[0] "%(num)s Abonnent auf diesem Server"
+msgstr[1] "%(num)s Abonnenten auf diesem Server"
+
+#: templates/subforum.html templates/thread.html
+msgid "Unsubscribe"
+msgstr "Nicht mehr abonnieren"
+
+#: templates/subforum.html
+msgid "Cancel follow request (pending)"
+msgstr "Folgeanfrage zurückziehen (ausstehend)"
+
+#: templates/subforum.html
+msgid "Subscribe"
+msgstr "Abonnieren"
+
+#: templates/subforum.html
+msgid "Follow"
+msgstr "Folgen"
+
+#: templates/subforum.html
+#, python-format
+msgid "<a class=\"feed-link\" href=\"%(url)s\">Atom feed</a> of new threads"
+msgstr "<a class=\"feed-link\" href=\"%(url)s\">Atom-Feed</a> neuer Themen"
+
+#: templates/subforum.html
+msgid "On this server's front page."
+msgstr "Auf der Startseite dieses Servers."
+
+#: templates/subforum.html
+msgid "Admins: list it on the front page, under From other servers"
+msgstr "Admins: auf der Startseite unter „Von anderen Servern“ aufführen"
+
+#: templates/subforum.html
+msgid "Show on the front page"
+msgstr "Auf der Startseite anzeigen"
+
+#: templates/subforum.html
+#, python-format
+msgid "More forums on %(domain)s"
+msgstr "Weitere Foren auf %(domain)s"
+
+#: templates/subforum.html
+msgid "Only moderators can start threads."
+msgstr "Nur Moderatoren können Themen eröffnen."
+
+#: templates/subforum.html templates/thread.html web/routes.py
+#, python-format
+msgid "Slow mode: one post every %(time)s per person."
+msgstr "Langsamer Modus: ein Beitrag pro %(time)s und Person."
+
+#: templates/subforum.html
+msgid "Moderation tools"
+msgstr "Moderationswerkzeuge"
+
+#: templates/subforum.html
+msgid "New subforum here"
+msgstr "Neues Unterforum hier"
+
+#: templates/subforum_new.html
+msgid "Create a subforum"
+msgstr "Unterforum erstellen"
+
+#: templates/subforum_new.html
+msgid "Name"
+msgstr "Name"
+
+#: templates/subforum_new.html
+#, python-format
+msgid "Used in its address: <code>!name@%(domain)s</code>. You can't change it later."
+msgstr "Steht in der Adresse: <code>!name@%(domain)s</code>. Du kannst ihn später nicht ändern."
+
+#: templates/subforum_new.html
+msgid "Put it inside"
+msgstr "Einordnen in"
+
+#: templates/subforum_new.html
+msgid "Nothing: on the front page"
+msgstr "Nichts: auf der Startseite"
+
+#: templates/subforum_new.html
+msgid ""
+"A subforum you moderate. It's shown inside that one instead of on the front page; other servers see it as a"
+" forum of its own."
+msgstr ""
+"Ein Unterforum, das du moderierst. Das neue wird darin statt auf der Startseite angezeigt; andere Server "
+"sehen es als eigenständiges Forum."
+
+#: templates/subforum_new.html
+msgid ""
+"Its threads are all marked NSFW, and it's hidden from people who haven't said they're 18 or older and want "
+"to see NSFW content."
+msgstr ""
+"Alle Themen darin werden als NSFW markiert, und es ist für Personen ausgeblendet, die nicht angegeben "
+"haben, dass sie mindestens 18 sind und NSFW-Inhalte sehen möchten."
+
+#: templates/subforum_new.html
+msgid "Create"
+msgstr "Erstellen"
+
+#: templates/thread.html
+#, python-format
+msgid "%(title)s: replies"
+msgstr "%(title)s: Antworten"
+
+#: templates/thread.html
+msgid "Waiting for approval"
+msgstr "Wartet auf Freigabe"
+
+#: templates/thread.html
+msgid "Follow this thread in a feed reader"
+msgstr "Diesem Thema in einem Feedreader folgen"
+
+#: templates/thread.html
+msgid "Atom feed"
+msgstr "Atom-Feed"
+
+#: templates/thread.html
+msgid "Mark NSFW"
+msgstr "Als NSFW markieren"
+
+#: templates/thread.html
+msgid "Remove NSFW mark"
+msgstr "NSFW-Markierung entfernen"
+
+#: templates/thread.html
+msgid "Change tag"
+msgstr "Schlagwort ändern"
+
+#: templates/thread.html
+msgid "Add a tag"
+msgstr "Schlagwort hinzufügen"
+
+#: templates/thread.html
+msgid "First unread post"
+msgstr "Erster ungelesener Beitrag"
+
+#: templates/thread.html
+msgid "Post it in another subforum too"
+msgstr "Auch in einem anderen Unterforum veröffentlichen"
+
+#: templates/thread.html
+msgid "You're notified of new replies."
+msgstr "Du wirst über neue Antworten benachrichtigt."
+
+#: templates/thread.html
+msgid "Subscribe to replies"
+msgstr "Antworten abonnieren"
+
+#: templates/thread.html
+msgid "Also posted in"
+msgstr "Auch veröffentlicht in"
+
+#: templates/thread.html
+#, python-format
+msgid "%(num)s reply"
+msgid_plural "%(num)s replies"
+msgstr[0] "%(num)s Antwort"
+msgstr[1] "%(num)s Antworten"
+
+#: templates/thread.html
+msgid "Moderation:"
+msgstr "Moderation:"
+
+#: templates/thread.html
+msgid "Move to"
+msgstr "Verschieben nach"
+
+#: templates/thread.html
+msgid "Reason (optional)"
+msgstr "Grund (optional)"
+
+#: templates/thread.html
+msgid "Move thread"
+msgstr "Thema verschieben"
+
+#: templates/thread.html
+msgid "Merge"
+msgstr "Zusammenführen"
+
+#: templates/thread.html
+msgid "Merge this thread into"
+msgstr "Dieses Thema zusammenführen mit"
+
+#: templates/thread.html
+msgid "The other thread's address"
+msgstr "Die Adresse des anderen Themas"
+
+#: templates/thread.html
+msgid ""
+"This opening post and its replies become replies there, in date order, and this address leads there. Other "
+"servers keep showing two threads."
+msgstr ""
+"Dieser Eröffnungsbeitrag und seine Antworten werden dort nach Datum geordnet zu Antworten, und diese "
+"Adresse führt dorthin. Andere Server zeigen weiterhin zwei Themen."
+
+#: templates/thread.html
+msgid "Merge thread"
+msgstr "Thema zusammenführen"
+
+#: templates/thread.html
+msgid "Delete thread"
+msgstr "Thema löschen"
+
+#: templates/thread.html
+#, python-format
+msgid "Fetching earlier comments from %(domain)s. <a href=\"%(url)s\">Reload</a> in a moment to see them."
+msgstr "Frühere Kommentare werden von %(domain)s geholt. <a href=\"%(url)s\">Lade gleich neu</a>, um sie zu sehen."
+
+#: templates/thread.html
+msgid "All replies on this page"
+msgstr "Alle Antworten auf dieser Seite"
+
+#: templates/thread.html
+msgid "What to do with the selected replies"
+msgstr "Was mit den ausgewählten Antworten geschehen soll"
+
+#: templates/thread.html
+msgid "With the selected replies…"
+msgstr "Mit den ausgewählten Antworten…"
+
+#: templates/thread.html
+msgid "Delete them"
+msgstr "Löschen"
+
+#: templates/thread.html
+msgid "Approve the ones waiting"
+msgstr "Wartende freigeben"
+
+#: templates/thread.html
+msgid "Split them into a new thread"
+msgstr "In ein neues Thema abtrennen"
+
+#: templates/thread.html
+msgid "Ban their authors from this subforum"
+msgstr "Verfasser in diesem Unterforum sperren"
+
+#: templates/thread.html
+msgid "Subforum for the new thread"
+msgstr "Unterforum für das neue Thema"
+
+#: templates/thread.html
+#, python-format
+msgid "in %(name)s"
+msgstr "in %(name)s"
+
+#: templates/thread.html
+msgid "And every reply after the first one selected"
+msgstr "Und jede Antwort nach der ersten ausgewählten"
+
+#: templates/thread.html
+msgid "Thread starter"
+msgstr "Themenstarter"
+
+#: templates/thread.html
+msgid "See earlier versions"
+msgstr "Frühere Fassungen ansehen"
+
+#: templates/thread.html
+#, python-format
+msgid "edited %(time)s"
+msgstr "bearbeitet %(time)s"
+
+#: templates/thread.html
+msgid "original"
+msgstr "Original"
+
+#: templates/thread.html
+#, python-format
+msgid "This thread on %(domain)s, the forum's server"
+msgstr "Dieses Thema auf %(domain)s, dem Server des Forums"
+
+#: templates/thread.html
+#, python-format
+msgid "on %(domain)s"
+msgstr "auf %(domain)s"
+
+#: templates/thread.html
+#, python-format
+msgid "Copy this thread's address (%(address)s), which works in any fediverse search"
+msgstr "Adresse dieses Themas kopieren (%(address)s); sie funktioniert in jeder Fediverse-Suche"
+
+#: templates/thread.html
+msgid "copy link"
+msgstr "Link kopieren"
+
+#: templates/thread.html
+msgid "Only you and the moderators can see this until a moderator approves it."
+msgstr "Nur du und die Moderatoren können das sehen, bis die Moderation es freigibt."
+
+#: templates/thread.html
+msgid "Review it in the reports queue."
+msgstr "Prüfe es bei den Meldungen."
+
+#: templates/thread.html
+msgid "Report"
+msgstr "Melden"
+
+#: templates/thread.html
+msgid "Remove from your bookmarks"
+msgstr "Aus deinen Lesezeichen entfernen"
+
+#: templates/thread.html
+msgid "Save to your bookmarks"
+msgstr "In deinen Lesezeichen speichern"
+
+#: templates/thread.html
+msgid "Bookmarked"
+msgstr "Gemerkt"
+
+#: templates/thread.html
+msgid "Bookmark"
+msgstr "Merken"
+
+#: templates/thread.html
+msgid "Ban author"
+msgstr "Verfasser sperren"
+
+#: templates/thread.html
+#, python-format
+msgid "Replies from here were split off into <a href=\"%(url)s\">%(title)s</a>."
+msgstr "Ab hier wurden Antworten in das Thema <a href=\"%(url)s\">%(title)s</a> abgetrennt."
+
+#: templates/thread.html
+msgid "Replies from here were split off into another thread."
+msgstr "Ab hier wurden Antworten in ein anderes Thema abgetrennt."
+
+#: templates/thread.html
+#, python-format
+msgid "A reply by %(name)s, whom you're ignoring. Show it"
+msgstr "Eine Antwort von %(name)s, einer Person, die du ignorierst. Anzeigen"
+
+#: templates/thread.html
+#, python-format
+msgid "Select the reply by %(name)s"
+msgstr "Antwort von %(name)s auswählen"
+
+#: templates/thread.html
+msgid "OP"
+msgstr "Themenstarter"
+
+#: templates/thread.html
+#, python-format
+msgid "replying to <a href=\"%(url)s\">%(name)s</a>"
+msgstr "Antwort an <a href=\"%(url)s\">%(name)s</a>"
+
+#: templates/thread.html
+#, python-format
+msgid "This reply on %(domain)s, the forum's server"
+msgstr "Diese Antwort auf %(domain)s, dem Server des Forums"
+
+#: templates/thread.html
+#, python-format
+msgid "Copy this reply's address (%(address)s), which works in any fediverse search"
+msgstr "Adresse dieser Antwort kopieren (%(address)s); sie funktioniert in jeder Fediverse-Suche"
+
+#: templates/thread.html
+#, python-format
+msgid "Opened the thread “%(title)s”, since merged into this one."
+msgstr "Eröffnete das Thema „%(title)s“, das inzwischen mit diesem zusammengeführt wurde."
+
+#: templates/thread.html
+msgid "Waiting for a moderator's approval: only you and the moderators can see it."
+msgstr "Wartet auf Freigabe durch die Moderation: Nur du und die Moderatoren können es sehen."
+
+#: templates/thread.html
+msgid "Waiting for a moderator's approval: only its author and the moderators can see it."
+msgstr "Wartet auf Freigabe durch die Moderation: Nur der Verfasser und die Moderatoren können es sehen."
+
+#: templates/thread.html
+msgid "[deleted]"
+msgstr "[gelöscht]"
+
+#: templates/thread.html
+msgid "show"
+msgstr "anzeigen"
+
+#: templates/thread.html
+#, python-format
+msgid "%(name)s wrote:"
+msgstr "%(name)s schrieb:"
+
+#: templates/thread.html
+msgid "Write a reply"
+msgstr "Antwort schreiben"
+
+#: templates/thread.html
+msgid "Notify me of new replies to this thread"
+msgstr "Mich über neue Antworten in diesem Thema benachrichtigen"
+
+#: templates/thread.html
+msgid "Post reply"
+msgstr "Antwort senden"
+
+#: templates/thread.html
+msgid "Reply to the thread instead"
+msgstr "Stattdessen auf das Thema antworten"
+
+#: templates/thread.html
+msgid "<a href=\"/login\">Log in</a> to reply."
+msgstr "<a href=\"/login\">Melde dich an</a>, um zu antworten."
+
+#: templates/thread_new.html web/routes.py
+#, python-format
+msgid "New thread in %(subforum)s"
+msgstr "Neues Thema in %(subforum)s"
+
+#: templates/thread_new.html
+#, python-format
+msgid "This subforum is hosted on %(domain)s. Your thread will be sent there and shared with its subscribers."
+msgstr "Dieses Unterforum liegt auf %(domain)s. Dein Thema wird dorthin gesendet und mit den Abonnenten geteilt."
+
+#: templates/thread_new.html
+#, python-format
+msgid ""
+"A crosspost of <a href=\"%(url)s\">%(title)s</a>. Change what you like: it's a thread of its own, with its "
+"own replies, and the two link to each other."
+msgstr ""
+"Ein Crosspost von <a href=\"%(url)s\">%(title)s</a>. Ändere, was du möchtest: Es ist ein eigenes Thema mit "
+"eigenen Antworten, und die beiden verweisen aufeinander."
+
+#: templates/thread_new.html
+msgid "Its files and poll aren't copied."
+msgstr "Dateien und Umfrage werden nicht übernommen."
+
+#: templates/thread_new.html
+msgid "Add a poll"
+msgstr "Umfrage hinzufügen"
+
+#: templates/thread_new.html
+msgid "The thread's title is the question. Leave the options empty for no poll."
+msgstr "Der Titel des Themas ist die Frage. Lass die Antworten leer, wenn du keine Umfrage möchtest."
+
+#: templates/thread_new.html
+msgid "Options, one per line (2 to 10)"
+msgstr "Antworten, eine pro Zeile (2 bis 10)"
+
+#: templates/thread_new.html
+msgid "Yes&#10;No&#10;Not sure"
+msgstr "Ja&#10;Nein&#10;Weiß nicht"
+
+#: templates/thread_new.html
+msgid "People can choose more than one"
+msgstr "Mehrere Antworten können ausgewählt werden"
+
+#: templates/thread_new.html
+msgid "Closes"
+msgstr "Endet"
+
+#: templates/thread_new.html
+#, python-format
+msgid "After %(time)s"
+msgstr "Dauer: %(time)s"
+
+#: templates/thread_new.html
+#, python-format
+msgid ""
+"%(domain)s may not show polls: if it doesn't, people there see the options as a list with a link to vote "
+"here."
+msgstr ""
+"%(domain)s zeigt Umfragen möglicherweise nicht an: Dann sehen die Leute dort die Antworten als Liste mit "
+"einem Link, um hier abzustimmen."
+
+#: templates/thread_new.html
+#, python-format
+msgid "%(subforum)s is an NSFW subforum, so every thread in it is marked NSFW."
+msgstr "%(subforum)s ist ein NSFW-Unterforum, deshalb wird jedes Thema darin als NSFW markiert."
+
+#: templates/thread_new.html
+msgid "NSFW: this thread has adult content"
+msgstr "NSFW: Dieses Thema enthält Inhalte für Erwachsene"
+
+#: templates/thread_new.html
+msgid "Notify me of replies to this thread"
+msgstr "Mich über Antworten in diesem Thema benachrichtigen"
+
+#: templates/thread_new.html
+msgid "Post thread"
+msgstr "Thema veröffentlichen"
+
+#: templates/unread.html
+msgid "Unread threads"
+msgstr "Ungelesene Themen"
+
+#: templates/unread.html
+msgid "Mark everything read"
+msgstr "Alles als gelesen markieren"
+
+#: templates/unread.html
+msgid ""
+"Threads with posts you haven't read, in this server's subforums and the ones you follow on other servers. "
+"Posts older than 30 days count as read."
+msgstr ""
+"Themen mit Beiträgen, die du noch nicht gelesen hast, in den Unterforen dieses Servers und in denen, denen "
+"du auf anderen Servern folgst. Beiträge, die älter als 30 Tage sind, zählen als gelesen."
+
+#: templates/unread.html
+msgid "You're all caught up."
+msgstr "Du bist auf dem neuesten Stand."
+
+#: templates/user.html
+msgid "Deleted account"
+msgstr "Gelöschtes Konto"
+
+#: templates/user.html
+msgid "Suspended"
+msgstr "Stillgelegt"
+
+#: templates/user.html
+msgid "Silenced"
+msgstr "Stummgeschaltet"
+
+#: templates/user.html
+msgid "joined"
+msgstr "dabei seit"
+
+#: templates/user.html
+#, python-format
+msgid "%(num)s like received"
+msgid_plural "%(num)s likes received"
+msgstr[0] "%(num)s „Gefällt mir“ erhalten"
+msgstr[1] "%(num)s „Gefällt mir“ erhalten"
+
+#: templates/user.html
+msgid "remote profile"
+msgstr "Profil auf dem eigenen Server"
+
+#: templates/user.html
+msgid "Edit profile"
+msgstr "Profil bearbeiten"
+
+#: templates/user.html
+msgid "Send a private message"
+msgstr "Private Nachricht senden"
+
+#: templates/user.html
+msgid "Show their posts again"
+msgstr "Beiträge dieser Person wieder anzeigen"
+
+#: templates/user.html
+msgid "Hide their threads and collapse their replies, for you only"
+msgstr "Themen dieser Person ausblenden und ihre Antworten einklappen, nur für dich"
+
+#: templates/user.html
+msgid "Ignore"
+msgstr "Ignorieren"
+
+#: templates/user.html
+#, python-format
+msgid ""
+"You're ignoring %(name)s. Their threads are hidden from your lists and search, their replies are collapsed,"
+" and they can't notify or message you. They aren't told."
+msgstr ""
+"Du ignorierst %(name)s. Themen dieser Person sind aus deinen Listen und der Suche ausgeblendet, ihre "
+"Antworten sind eingeklappt, und sie kann dir weder Benachrichtigungen noch Nachrichten schicken. Sie "
+"erfährt nichts davon."
+
+#: templates/user.html
+msgid "Moderator notes"
+msgstr "Moderationsnotizen"
+
+#: templates/user.html
+msgid "(only moderators and admins see these)"
+msgstr "(nur Moderatoren und Admins sehen sie)"
+
+#: templates/user.html
+msgid "No notes yet."
+msgstr "Noch keine Notizen."
+
+#: templates/user.html
+msgid "e.g. warned about spam links on Dec 9"
+msgstr "z. B. am 9. Dez. wegen Spam-Links verwarnt"
+
+#: templates/user.html
+msgid "New note"
+msgstr "Neue Notiz"
+
+#: templates/user.html
+msgid "Add note"
+msgstr "Notiz hinzufügen"
+
+#: templates/user.html
+msgid "Recent posts"
+msgstr "Neueste Beiträge"
+
+#: templates/user.html
+#, python-format
+msgid "Started <a href=\"%(url)s\">%(title)s</a> in %(subforum)s"
+msgstr "Hat <a href=\"%(url)s\">%(title)s</a> in %(subforum)s eröffnet"
+
+#: templates/user.html
+#, python-format
+msgid "Replied in <a href=\"%(url)s\">%(title)s</a> in %(subforum)s"
+msgstr "Hat in <a href=\"%(url)s\">%(title)s</a> in %(subforum)s geantwortet"
+
+#: templates/user.html
+msgid "No posts yet."
+msgstr "Noch keine Beiträge."
+
+#: web/deps.py
+msgid "Invalid or missing CSRF token. Reload the page and try again."
+msgstr "Das CSRF-Token fehlt oder ist ungültig. Lade die Seite neu und versuche es noch einmal."
+
+#: web/deps.py
+msgid "Your network address is banned from posting here."
+msgstr "Von deiner Netzwerkadresse aus darf hier nicht geschrieben werden."
+
+#: web/deps.py
+#, python-format
+msgid "Reason: %(reason)s"
+msgstr "Grund: %(reason)s"
+
+#: web/deps.py
+msgid "just now"
+msgstr "gerade eben"
+
+#: web/deps.py
+#, python-format
+msgid "%(num)s year ago"
+msgid_plural "%(num)s years ago"
+msgstr[0] "vor %(num)s Jahr"
+msgstr[1] "vor %(num)s Jahren"
+
+#: web/deps.py
+#, python-format
+msgid "%(num)s month ago"
+msgid_plural "%(num)s months ago"
+msgstr[0] "vor %(num)s Monat"
+msgstr[1] "vor %(num)s Monaten"
+
+#: web/deps.py
+#, python-format
+msgid "%(num)s day ago"
+msgid_plural "%(num)s days ago"
+msgstr[0] "vor %(num)s Tag"
+msgstr[1] "vor %(num)s Tagen"
+
+#: web/deps.py
+#, python-format
+msgid "%(num)s hour ago"
+msgid_plural "%(num)s hours ago"
+msgstr[0] "vor %(num)s Stunde"
+msgstr[1] "vor %(num)s Stunden"
+
+#: web/deps.py
+#, python-format
+msgid "%(num)s minute ago"
+msgid_plural "%(num)s minutes ago"
+msgstr[0] "vor %(num)s Minute"
+msgstr[1] "vor %(num)s Minuten"
+
+#: web/deps.py
+#, python-format
+msgid "in %(num)s day"
+msgid_plural "in %(num)s days"
+msgstr[0] "in %(num)s Tag"
+msgstr[1] "in %(num)s Tagen"
+
+#: web/deps.py
+#, python-format
+msgid "in %(num)s hour"
+msgid_plural "in %(num)s hours"
+msgstr[0] "in %(num)s Stunde"
+msgstr[1] "in %(num)s Stunden"
+
+#: web/deps.py
+#, python-format
+msgid "in %(num)s minute"
+msgid_plural "in %(num)s minutes"
+msgstr[0] "in %(num)s Minute"
+msgstr[1] "in %(num)s Minuten"
+
+#: web/deps.py
+msgid "in a moment"
+msgstr "gleich"
+
+#: web/discover.py
+msgid "This server isn't in the directory."
+msgstr "Dieser Server steht nicht im Verzeichnis."
+
+#: web/discover.py
+msgid "There are no forums to follow on this server."
+msgstr "Auf diesem Server gibt es keine Foren, denen du folgen könntest."
+
+#: web/discover.py
+#, python-format
+msgid "Following %(num)s forum on %(domain)s."
+msgid_plural "Following %(num)s forums on %(domain)s."
+msgstr[0] "Du folgst gleich %(num)s Forum auf %(domain)s."
+msgstr[1] "Du folgst gleich %(num)s Foren auf %(domain)s."
+
+#: web/discover.py
+msgid "It takes a moment for each: reload this page to see how far it's got."
+msgstr "Es dauert bei jedem einen Moment: Lade diese Seite neu, um den Fortschritt zu sehen."
+
+#: web/discover.py
+#, python-format
+msgid "Already following forums on %(domain)s: wait for that to finish."
+msgstr "Foren auf %(domain)s werden bereits abonniert: Warte, bis das abgeschlossen ist."
+
+#: web/discover.py
+msgid "That forum isn't in the directory."
+msgstr "Dieses Forum steht nicht im Verzeichnis."
+
+#: web/discover.py
+msgid "You've opened a lot of forums from other servers in a short time."
+msgstr "Du hast in kurzer Zeit viele Foren von anderen Servern geöffnet."
+
+#: web/discover.py
+#, python-format
+msgid "Try again in %(num)s minute."
+msgid_plural "Try again in %(num)s minutes."
+msgstr[0] "Versuche es in %(num)s Minute noch einmal."
+msgstr[1] "Versuche es in %(num)s Minuten noch einmal."
+
+#: web/discover.py
+msgid "You can open more when you're logged in."
+msgstr "Wenn du angemeldet bist, kannst du mehr öffnen."
+
+#: web/discover.py
+#, python-format
+msgid "Couldn't reach %(domain)s: %(problem)s"
+msgstr "%(domain)s ist nicht erreichbar: %(problem)s"
+
+#: web/discover.py
+msgid "Confirm that you're 18 or older to show NSFW content."
+msgstr "Bestätige, dass du mindestens 18 bist, um NSFW-Inhalte anzuzeigen."
+
+#: web/discover.py
+msgid "Showing NSFW content."
+msgstr "NSFW-Inhalte werden angezeigt."
+
+#: web/discover.py
+msgid "NSFW content is hidden."
+msgstr "NSFW-Inhalte sind ausgeblendet."
+
+#: web/discover.py
+#, python-format
+msgid "Added %(domain)s; crawling it now. Reload in a moment."
+msgstr "%(domain)s wurde hinzugefügt und wird jetzt durchsucht. Lade gleich neu."
+
+#: web/discover.py
+#, python-format
+msgid "Crawling %(num)s server in the background, a few seconds each."
+msgid_plural "Crawling %(num)s servers in the background, a few seconds each."
+msgstr[0] "%(num)s Server wird im Hintergrund durchsucht; das dauert einige Sekunden."
+msgstr[1] "%(num)s Server werden im Hintergrund durchsucht, jeweils einige Sekunden lang."
+
+#: web/discover.py
+msgid "Reload this page to see how it's going."
+msgstr "Lade diese Seite neu, um den Stand zu sehen."
+
+#: web/discover.py
+#, python-format
+msgid "Approved %(num)s server."
+msgid_plural "Approved %(num)s servers."
+msgstr[0] "%(num)s Server zugelassen."
+msgstr[1] "%(num)s Server zugelassen."
+
+#: web/discover.py
+msgid "They'll be crawled over the next few minutes."
+msgstr "Die Server werden in den nächsten Minuten durchsucht."
+
+#: web/discover.py
+#, python-format
+msgid "Turned down %(num)s server."
+msgid_plural "Turned down %(num)s servers."
+msgstr[0] "%(num)s Server abgelehnt."
+msgstr[1] "%(num)s Server abgelehnt."
+
+#: web/discover.py
+#, python-format
+msgid "Approved %(domain)s; crawling it now."
+msgstr "%(domain)s wurde zugelassen und wird jetzt durchsucht."
+
+#: web/discover.py
+#, python-format
+msgid "Turned down %(domain)s. It won't be listed or crawled."
+msgstr "%(domain)s wurde abgelehnt. Der Server wird weder aufgeführt noch durchsucht."
+
+#: web/discover.py
+#, python-format
+msgid "Crawling %(domain)s. Reload in a moment."
+msgstr "%(domain)s wird durchsucht. Lade gleich neu."
+
+#: web/discover.py
+#, python-format
+msgid "Featured %(name)s."
+msgstr "%(name)s wird jetzt empfohlen."
+
+#: web/discover.py
+#, python-format
+msgid "%(name)s is no longer featured."
+msgstr "%(name)s wird nicht mehr empfohlen."
+
+#: web/discover.py
+#, python-format
+msgid "Hid %(name)s from the discover page."
+msgstr "%(name)s wurde auf der Entdecken-Seite ausgeblendet."
+
+#: web/discover.py
+#, python-format
+msgid "%(name)s is listed again."
+msgstr "%(name)s wird wieder aufgeführt."
+
+#: web/routes.py
+msgid "Log in to read this subforum."
+msgstr "Melde dich an, um dieses Unterforum zu lesen."
+
+#: web/routes.py
+msgid "This forum hasn't been fetched to this server yet. Log in to look up forums on other servers."
+msgstr ""
+"Dieses Forum wurde noch nicht auf diesen Server geholt. Melde dich an, um Foren auf anderen Servern zu "
+"suchen."
+
+#: web/routes.py
+msgid "This user hasn't been fetched to this server yet. Log in to look up users on other servers."
+msgstr ""
+"Dieses Profil wurde noch nicht auf diesen Server geholt. Melde dich an, um Benutzer auf anderen Servern zu "
+"suchen."
+
+#: web/routes.py
+msgid "No such user."
+msgstr "Diesen Benutzer gibt es nicht."
+
+#: web/routes.py
+msgid "No such thread."
+msgstr "Dieses Thema gibt es nicht."
+
+#: web/routes.py
+msgid "No such post."
+msgstr "Diesen Beitrag gibt es nicht."
+
+#: web/routes.py
+msgid "Log in to look up remote subforums, users and threads."
+msgstr "Melde dich an, um Unterforen, Benutzer und Themen auf anderen Servern zu suchen."
+
+#: web/routes.py
+#, python-format
+msgid "Could not resolve %(address)s: %(problem)s"
+msgstr "%(address)s konnte nicht aufgelöst werden: %(problem)s"
+
+#: web/routes.py
+#, python-format
+msgid "%(address)s was deleted or is waiting for a moderator's approval."
+msgstr "%(address)s wurde gelöscht oder wartet auf Freigabe durch die Moderation."
+
+#: web/routes.py
+#, python-format
+msgid "No subforum %(name)s here."
+msgstr "Ein Unterforum %(name)s gibt es hier nicht."
+
+#: web/routes.py
+#, python-format
+msgid "No user %(name)s known here."
+msgstr "Ein Benutzer %(name)s ist hier nicht bekannt."
+
+#: web/routes.py
+msgid "That captcha has expired. Reload the sign-up page."
+msgstr "Das Captcha ist abgelaufen. Lade die Registrierungsseite neu."
+
+#: web/routes.py
+msgid "Registration is closed."
+msgstr "Die Registrierung ist geschlossen."
+
+#: web/routes.py
+msgid "The characters didn't match the image. Please try the new one."
+msgstr "Die Zeichen stimmen nicht mit dem Bild überein. Bitte versuche es mit dem neuen."
+
+#: web/routes.py
+#, python-format
+msgid "Welcome, %(name)s!"
+msgstr "Willkommen, %(name)s!"
+
+#: web/routes.py
+msgid "You are the instance admin."
+msgstr "Du bist Admin dieser Instanz."
+
+#: web/routes.py
+msgid "Wrong username or password."
+msgstr "Falscher Benutzername oder falsches Passwort."
+
+#: web/routes.py
+msgid "This account is suspended."
+msgstr "Dieses Konto ist stillgelegt."
+
+#: web/routes.py
+msgid "That subforum no longer exists."
+msgstr "Dieses Unterforum gibt es nicht mehr."
+
+#: web/routes.py
+msgid "Marked everything read."
+msgstr "Alles als gelesen markiert."
+
+#: web/routes.py
+#, python-format
+msgid "Marked all threads in %(name)s read."
+msgstr "Alle Themen in %(name)s als gelesen markiert."
+
+#: web/routes.py
+msgid "This is marked NSFW, so it has no public feed."
+msgstr "Das ist als NSFW markiert und hat deshalb keinen öffentlichen Feed."
+
+#: web/routes.py
+msgid "Subscribed."
+msgstr "Abonniert."
+
+#: web/routes.py
+msgid "Follow request sent to the remote subforum."
+msgstr "Folgeanfrage an das entfernte Unterforum gesendet."
+
+#: web/routes.py
+msgid "Unsubscribed."
+msgstr "Abo beendet."
+
+#: web/routes.py
+#, python-format
+msgid "This forum was refreshed recently. Try again in %(wait)s."
+msgstr "Dieses Forum wurde vor Kurzem aktualisiert. Versuche es in %(wait)s noch einmal."
+
+#: web/routes.py
+#, python-format
+msgid "Refresh failed: %(problem)s"
+msgstr "Aktualisieren fehlgeschlagen: %(problem)s"
+
+#: web/routes.py
+msgid "Draft saved."
+msgstr "Entwurf gespeichert."
+
+#: web/routes.py
+msgid "Attachments aren't saved with drafts; attach the files again when you post."
+msgstr "Anhänge werden nicht mit Entwürfen gespeichert; hänge die Dateien beim Veröffentlichen noch einmal an."
+
+#: web/routes.py
+msgid "Your thread is waiting for a moderator. It will appear once a moderator approves it."
+msgstr "Dein Thema wartet auf die Moderation. Es erscheint, sobald es freigegeben wurde."
+
+#: web/routes.py
+msgid "Logo removed."
+msgstr "Logo entfernt."
+
+#: web/routes.py
+msgid "Logo saved."
+msgstr "Logo gespeichert."
+
+#: web/routes.py
+msgid "CSS saved."
+msgstr "CSS gespeichert."
+
+#: web/routes.py
+msgid "This subforum has no CSS of its own now."
+msgstr "Dieses Unterforum hat jetzt kein eigenes CSS mehr."
+
+#: web/routes.py
+msgid "This subforum has no CSS of its own."
+msgstr "Dieses Unterforum hat kein eigenes CSS."
+
+#: web/routes.py
+msgid "No such logo."
+msgstr "Dieses Logo gibt es nicht."
+
+#: web/routes.py
+msgid "Enter a user handle."
+msgstr "Gib die Adresse eines Benutzers ein."
+
+#: web/routes.py
+#, python-format
+msgid "No local user named %(handle)s."
+msgstr "Einen hiesigen Benutzer namens %(handle)s gibt es nicht."
+
+#: web/routes.py
+#, python-format
+msgid "Could not find %(handle)s: %(problem)s"
+msgstr "%(handle)s wurde nicht gefunden: %(problem)s"
+
+#: web/routes.py
+#, python-format
+msgid "%(handle)s is not a user."
+msgstr "%(handle)s ist kein Benutzer."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted !%(name)s permanently. Its name stays taken."
+msgstr "!%(name)s wurde endgültig gelöscht. Der Name bleibt vergeben."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted !%(name)s. Only admins can see it now; restore it from here or the Admin page."
+msgstr ""
+"!%(name)s wurde gelöscht. Nur Admins können es jetzt sehen; stelle es hier oder auf der Adminseite wieder "
+"her."
+
+#: web/routes.py
+#, python-format
+msgid "Restored !%(name)s."
+msgstr "!%(name)s wurde wiederhergestellt."
+
+#: web/routes.py
+msgid "Settings saved."
+msgstr "Einstellungen gespeichert."
+
+#: web/routes.py
+msgid "Nothing changed: the selected threads were already like that."
+msgstr "Nichts geändert: Die ausgewählten Themen waren schon so."
+
+#: web/routes.py
+#, python-format
+msgid "Locked %(num)s thread."
+msgid_plural "Locked %(num)s threads."
+msgstr[0] "%(num)s Thema geschlossen."
+msgstr[1] "%(num)s Themen geschlossen."
+
+#: web/routes.py
+#, python-format
+msgid "Unlocked %(num)s thread."
+msgid_plural "Unlocked %(num)s threads."
+msgstr[0] "%(num)s Thema wieder geöffnet."
+msgstr[1] "%(num)s Themen wieder geöffnet."
+
+#: web/routes.py
+#, python-format
+msgid "Pinned %(num)s thread."
+msgid_plural "Pinned %(num)s threads."
+msgstr[0] "%(num)s Thema angeheftet."
+msgstr[1] "%(num)s Themen angeheftet."
+
+#: web/routes.py
+#, python-format
+msgid "Unpinned %(num)s thread."
+msgid_plural "Unpinned %(num)s threads."
+msgstr[0] "%(num)s Thema gelöst."
+msgstr[1] "%(num)s Themen gelöst."
+
+#: web/routes.py
+#, python-format
+msgid "Moved %(num)s thread to %(name)s."
+msgid_plural "Moved %(num)s threads to %(name)s."
+msgstr[0] "%(num)s Thema nach %(name)s verschoben."
+msgstr[1] "%(num)s Themen nach %(name)s verschoben."
+
+#: web/routes.py
+#, python-format
+msgid "Merged %(num)s thread."
+msgid_plural "Merged %(num)s threads."
+msgstr[0] "%(num)s Thema zusammengeführt."
+msgstr[1] "%(num)s Themen zusammengeführt."
+
+#: web/routes.py
+#, python-format
+msgid "Tagged %(num)s thread %(name)s."
+msgid_plural "Tagged %(num)s threads %(name)s."
+msgstr[0] "%(num)s Thema mit dem Schlagwort %(name)s versehen."
+msgstr[1] "%(num)s Themen mit dem Schlagwort %(name)s versehen."
+
+#: web/routes.py
+#, python-format
+msgid "Removed the tag from %(num)s thread."
+msgid_plural "Removed the tag from %(num)s threads."
+msgstr[0] "Schlagwort von %(num)s Thema entfernt."
+msgstr[1] "Schlagwort von %(num)s Themen entfernt."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted %(num)s thread."
+msgid_plural "Deleted %(num)s threads."
+msgstr[0] "%(num)s Thema gelöscht."
+msgstr[1] "%(num)s Themen gelöscht."
+
+#: web/routes.py
+#, python-format
+msgid "Approved %(num)s reply."
+msgid_plural "Approved %(num)s replies."
+msgstr[0] "%(num)s Antwort freigegeben."
+msgstr[1] "%(num)s Antworten freigegeben."
+
+#: web/routes.py
+#, python-format
+msgid "Banned %(num)s person from this subforum."
+msgid_plural "Banned %(num)s people from this subforum."
+msgstr[0] "%(num)s Person in diesem Unterforum gesperrt."
+msgstr[1] "%(num)s Personen in diesem Unterforum gesperrt."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted %(num)s reply."
+msgid_plural "Deleted %(num)s replies."
+msgstr[0] "%(num)s Antwort gelöscht."
+msgstr[1] "%(num)s Antworten gelöscht."
+
+#: web/routes.py
+#, python-format
+msgid "Split %(num)s reply off into this thread."
+msgid_plural "Split %(num)s replies off into this thread."
+msgstr[0] "%(num)s Antwort in dieses Thema abgetrennt."
+msgstr[1] "%(num)s Antworten in dieses Thema abgetrennt."
+
+#: web/routes.py
+msgid "Nothing changed: the selected replies were already like that."
+msgstr "Nichts geändert: Die ausgewählten Antworten waren schon so."
+
+#: web/routes.py
+#, python-format
+msgid "Added the tag “%(name)s”."
+msgstr "Schlagwort „%(name)s“ hinzugefügt."
+
+#: web/routes.py
+msgid "Members can add tags now."
+msgstr "Mitglieder können jetzt Schlagwörter hinzufügen."
+
+#: web/routes.py
+msgid "Only moderators add tags now."
+msgstr "Jetzt können nur noch Moderatoren Schlagwörter hinzufügen."
+
+#: web/routes.py
+msgid "New threads need a tag now."
+msgstr "Neue Themen brauchen jetzt ein Schlagwort."
+
+#: web/routes.py
+msgid "Tags are optional now."
+msgstr "Schlagwörter sind jetzt optional."
+
+#: web/routes.py
+msgid "No such tag."
+msgstr "Dieses Schlagwort gibt es nicht."
+
+#: web/routes.py
+msgid "Saved the tag."
+msgstr "Schlagwort gespeichert."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted the tag “%(name)s”. Its threads no longer have one."
+msgstr "Schlagwort „%(name)s“ gelöscht. Die Themen damit haben jetzt keines mehr."
+
+#: web/routes.py
+msgid "It's on the front page now."
+msgstr "Es steht jetzt auf der Startseite."
+
+#: web/routes.py
+msgid "It's no longer on the front page."
+msgstr "Es steht nicht mehr auf der Startseite."
+
+#: web/routes.py
+#, python-format
+msgid "It's now inside %(name)s."
+msgstr "Es liegt jetzt in %(name)s."
+
+#: web/routes.py
+msgid "It's now on the front page."
+msgstr "Es steht jetzt auf der Startseite."
+
+#: web/routes.py
+msgid "Slow mode is off."
+msgstr "Der langsame Modus ist aus."
+
+#: web/routes.py
+msgid "Moderators updated."
+msgstr "Moderatoren aktualisiert."
+
+#: web/routes.py
+#, python-format
+msgid "Unbanned %(name)s."
+msgstr "%(name)s ist nicht mehr gesperrt."
+
+#: web/routes.py
+#, python-format
+msgid "Banned %(name)s for %(length)s."
+msgstr "%(name)s wurde gesperrt (Dauer: %(length)s)."
+
+#: web/routes.py
+#, python-format
+msgid "Banned %(name)s."
+msgstr "%(name)s wurde gesperrt."
+
+#: web/routes.py
+msgid "Votes on polls from other servers can't be changed."
+msgstr "Stimmen bei Umfragen von anderen Servern können nicht geändert werden."
+
+#: web/routes.py
+msgid "There is no edit history to show here."
+msgstr "Hier gibt es keinen Bearbeitungsverlauf."
+
+#: web/routes.py
+msgid "Nothing to quote."
+msgstr "Nichts zu zitieren."
+
+#: web/routes.py
+msgid "Your text was kept as a draft."
+msgstr "Dein Text wurde als Entwurf aufgehoben."
+
+#: web/routes.py
+msgid "Your reply is waiting for a moderator. It will appear once a moderator approves it."
+msgstr "Deine Antwort wartet auf die Moderation. Sie erscheint, sobald sie freigegeben wurde."
+
+#: web/routes.py
+msgid "Your vote was removed."
+msgstr "Deine Stimme wurde zurückgenommen."
+
+#: web/routes.py
+msgid "Your vote was counted."
+msgstr "Deine Stimme wurde gezählt."
+
+#: web/routes.py
+#, python-format
+msgid "Your vote was sent to %(domain)s."
+msgstr "Deine Stimme wurde an %(domain)s gesendet."
+
+#: web/routes.py
+msgid "You'll be notified of new replies."
+msgstr "Du wirst über neue Antworten benachrichtigt."
+
+#: web/routes.py
+msgid "Unsubscribed from this thread."
+msgstr "Du hast dieses Thema nicht mehr abonniert."
+
+#: web/routes.py
+msgid "Thread deleted."
+msgstr "Thema gelöscht."
+
+#: web/routes.py
+msgid "Marked NSFW."
+msgstr "Als NSFW markiert."
+
+#: web/routes.py
+msgid "Removed the NSFW mark."
+msgstr "NSFW-Markierung entfernt."
+
+#: web/routes.py
+#, python-format
+msgid "Moved to %(name)s."
+msgstr "Nach %(name)s verschoben."
+
+#: web/routes.py
+#, python-format
+msgid "Merged “%(title)s” into this thread."
+msgstr "„%(title)s“ wurde mit diesem Thema zusammengeführt."
+
+#: web/routes.py
+#, python-format
+msgid "Tagged it %(name)s."
+msgstr "Schlagwort %(name)s vergeben."
+
+#: web/routes.py
+msgid "Removed its tag."
+msgstr "Schlagwort entfernt."
+
+#: web/routes.py
+msgid "Post deleted."
+msgstr "Beitrag gelöscht."
+
+#: web/routes.py
+#, python-format
+msgid "You're ignoring %(name)s: their threads are hidden from your lists and their replies are collapsed."
+msgstr ""
+"Du ignorierst %(name)s: Themen dieser Person sind aus deinen Listen ausgeblendet, ihre Antworten "
+"eingeklappt."
+
+#: web/routes.py
+#, python-format
+msgid "You're no longer ignoring %(name)s."
+msgstr "Du ignorierst %(name)s nicht mehr."
+
+#: web/routes.py
+msgid "Note added."
+msgstr "Notiz hinzugefügt."
+
+#: web/routes.py
+msgid "No such note."
+msgstr "Diese Notiz gibt es nicht."
+
+#: web/routes.py
+msgid "Note deleted."
+msgstr "Notiz gelöscht."
+
+#: web/routes.py
+msgid "Profile saved."
+msgstr "Profil gespeichert."
+
+#: web/routes.py
+msgid "Signature saved."
+msgstr "Signatur gespeichert."
+
+#: web/routes.py
+msgid "Signature removed."
+msgstr "Signatur entfernt."
+
+#: web/routes.py
+msgid "Password changed. Any other devices you were logged in on are now logged out."
+msgstr "Passwort geändert. Alle anderen Geräte, auf denen du angemeldet warst, sind jetzt abgemeldet."
+
+#: web/routes.py
+msgid "Display settings saved."
+msgstr "Anzeigeeinstellungen gespeichert."
+
+#: web/routes.py
+msgid "No such icon."
+msgstr "Dieses Symbol gibt es nicht."
+
+#: web/routes.py
+msgid "No such colour."
+msgstr "Diese Farbe gibt es nicht."
+
+#: web/routes.py
+msgid "No such theme."
+msgstr "Dieses Design gibt es nicht."
+
+#: web/routes.py
+msgid "Colours look like #3d7cff."
+msgstr "Farben sehen so aus: #3d7cff."
+
+#: web/routes.py
+msgid "No such language."
+msgstr "Diese Sprache gibt es nicht."
+
+#: web/routes.py
+msgid "Your account has been deleted. Goodbye!"
+msgstr "Dein Konto wurde gelöscht. Auf Wiedersehen!"
+
+#: web/routes.py
+msgid "Avatar removed."
+msgstr "Profilbild entfernt."
+
+#: web/routes.py
+msgid "Avatar updated."
+msgstr "Profilbild aktualisiert."
+
+#: web/routes.py
+msgid "No such avatar."
+msgstr "Dieses Profilbild gibt es nicht."
+
+#: web/routes.py
+msgid "All notifications marked as read."
+msgstr "Alle Benachrichtigungen als gelesen markiert."
+
+#: web/routes.py
+msgid "No such notification."
+msgstr "Diese Benachrichtigung gibt es nicht."
+
+#: web/routes.py
+#, python-format
+msgid "There's no user called %(handle)s here."
+msgstr "Einen Benutzer namens %(handle)s gibt es hier nicht."
+
+#: web/routes.py
+#, python-format
+msgid "Couldn't find %(handle)s."
+msgstr "%(handle)s wurde nicht gefunden."
+
+#: web/routes.py
+#, python-format
+msgid "%(handle)s is a forum, not a person."
+msgstr "%(handle)s ist ein Forum, keine Person."
+
+#: web/routes.py
+msgid "No such conversation."
+msgstr "Diese Unterhaltung gibt es nicht."
+
+#: web/routes.py
+msgid "Conversation deleted from your messages."
+msgstr "Unterhaltung aus deinen Nachrichten gelöscht."
+
+#: web/routes.py
+#, python-format
+msgid "Conversation with %(name)s deleted from your messages."
+msgstr "Unterhaltung mit %(name)s aus deinen Nachrichten gelöscht."
+
+#: web/routes.py
+msgid "No such message."
+msgstr "Diese Nachricht gibt es nicht."
+
+#: web/routes.py
+#, python-format
+msgid "Reply in %(thread)s"
+msgstr "Antwort in %(thread)s"
+
+#: web/routes.py
+#, python-format
+msgid "Message to %(names)s"
+msgstr "Nachricht an %(names)s"
+
+#: web/routes.py
+msgid "Unknown draft."
+msgstr "Unbekannter Entwurf."
+
+#: web/routes.py
+msgid "Draft discarded."
+msgstr "Entwurf verworfen."
+
+#: web/routes.py
+msgid "No such image."
+msgstr "Dieses Bild gibt es nicht."
+
+#: web/routes.py
+msgid "No such file."
+msgstr "Diese Datei gibt es nicht."
+
+#: web/routes.py
+msgid "Bold, italic"
+msgstr "Fett, kursiv"
+
+#: web/routes.py
+msgid "Spoiler (inline)"
+msgstr "Spoiler (im Text)"
+
+#: web/routes.py
+msgid "Spoiler (block)"
+msgstr "Spoiler (Block)"
+
+#: web/routes.py
+msgid "Image"
+msgstr "Bild"
+
+#: web/routes.py
+msgid "Mention someone"
+msgstr "Jemanden erwähnen"
+
+#: web/routes.py
+msgid "Quote someone"
+msgstr "Jemanden zitieren"
+
+#: web/routes.py
+msgid "Plain quote"
+msgstr "Einfaches Zitat"
+
+#: web/routes.py
+msgid "Inline code"
+msgstr "Code im Text"
+
+#: web/routes.py
+msgid "Code block"
+msgstr "Codeblock"
+
+#: web/routes.py
+msgid "Nested list"
+msgstr "Verschachtelte Liste"
+
+#: web/routes.py
+msgid "Table"
+msgstr "Tabelle"
+
+#: web/routes.py
+msgid "Line break"
+msgstr "Zeilenumbruch"
+
+#: web/routes.py
+msgid "Bold, italic, underline"
+msgstr "Fett, kursiv, unterstrichen"
+
+#: web/routes.py
+msgid "Spoiler with title"
+msgstr "Spoiler mit Titel"
+
+#: web/routes.py
+msgid "You'd already reported this; your reason was updated."
+msgstr "Du hattest das schon gemeldet; dein Grund wurde aktualisiert."
+
+#: web/routes.py
+#, python-format
+msgid "Thanks. Your report was sent to the moderators on %(domain)s."
+msgstr "Danke. Deine Meldung wurde an die Moderatoren auf %(domain)s gesendet."
+
+#: web/routes.py
+msgid "Thanks. The moderators will take a look."
+msgstr "Danke. Die Moderation sieht es sich an."
+
+#: web/routes.py
+msgid "No such report."
+msgstr "Diese Meldung gibt es nicht."
+
+#: web/routes.py
+msgid "Deleted the post and resolved the report."
+msgstr "Beitrag gelöscht und Meldung als gelöst markiert."
+
+#: web/routes.py
+msgid "Approved: it's posted now."
+msgstr "Freigegeben: Der Beitrag ist jetzt veröffentlicht."
+
+#: web/routes.py
+msgid "Report resolved."
+msgstr "Meldung als gelöst markiert."
+
+#: web/routes.py
+msgid "Report dismissed."
+msgstr "Meldung verworfen."
+
+#: web/routes.py
+msgid "Report reopened."
+msgstr "Meldung wieder geöffnet."
+
+#: web/routes.py
+msgid "Your password was changed, but this account is suspended."
+msgstr "Dein Passwort wurde geändert, aber dieses Konto ist stillgelegt."
+
+#: web/routes.py
+msgid "Your password was changed and you're logged in. Any other devices were logged out."
+msgstr "Dein Passwort wurde geändert, und du bist angemeldet. Alle anderen Geräte wurden abgemeldet."
+
+#: web/routes.py
+msgid "Nothing was saved: fix the settings marked below."
+msgstr "Nichts wurde gespeichert: Korrigiere die unten markierten Einstellungen."
+
+#: web/routes.py
+msgid "No changes to save."
+msgstr "Keine Änderungen zu speichern."
+
+#: web/routes.py
+#, python-format
+msgid "Saved %(num)s setting to config.toml:"
+msgid_plural "Saved %(num)s settings to config.toml:"
+msgstr[0] "%(num)s Einstellung in config.toml gespeichert:"
+msgstr[1] "%(num)s Einstellungen in config.toml gespeichert:"
+
+#: web/routes.py
+msgid "Ban lifted."
+msgstr "Sperre aufgehoben."
+
+#: web/routes.py
+#, python-format
+msgid "Banned %(address)s."
+msgstr "%(address)s wurde gesperrt."
+
+#: web/routes.py
+#, python-format
+msgid "Removed the limit on %(domain)s."
+msgstr "Einschränkung für %(domain)s aufgehoben."
+
+#: web/routes.py
+#, python-format
+msgid "Blocked %(domain)s."
+msgstr "%(domain)s wurde blockiert."
+
+#: web/routes.py
+#, python-format
+msgid "New posts from %(domain)s will wait for approval."
+msgstr "Neue Beiträge von %(domain)s warten künftig auf Freigabe."
+
+#: web/routes.py
+#, python-format
+msgid "Added the group “%(name)s”."
+msgstr "Gruppe „%(name)s“ hinzugefügt."
+
+#: web/routes.py
+msgid "No such group."
+msgstr "Diese Gruppe gibt es nicht."
+
+#: web/routes.py
+msgid "Saved the group."
+msgstr "Gruppe gespeichert."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted the group “%(name)s”."
+msgstr "Gruppe „%(name)s“ gelöscht."
+
+#: web/routes.py
+#, python-format
+msgid "Added %(names)s."
+msgstr "%(names)s hinzugefügt."
+
+#: web/routes.py
+#, python-format
+msgid "No local user called %(names)s."
+msgstr "Keine hiesigen Benutzer mit diesem Namen: %(names)s."
+
+#: web/routes.py
+msgid "They're already in the group."
+msgstr "Alle sind schon in der Gruppe."
+
+#: web/routes.py
+#, python-format
+msgid "Removed %(name)s."
+msgstr "%(name)s entfernt."
+
+#: web/routes.py
+msgid "Saved who can read it."
+msgstr "Gespeichert, wer es lesen kann."
+
+#: web/routes.py
+msgid "Saved who can start threads here."
+msgstr "Gespeichert, wer hier Themen eröffnen kann."
+
+#: web/routes.py
+msgid "Saved who can reply here."
+msgstr "Gespeichert, wer hier antworten kann."
+
+#: web/routes.py
+#, python-format
+msgid "Added the category “%(name)s”."
+msgstr "Kategorie „%(name)s“ hinzugefügt."
+
+#: web/routes.py
+msgid "Renamed the category."
+msgstr "Kategorie umbenannt."
+
+#: web/routes.py
+#, python-format
+msgid "Deleted the category “%(name)s”. Its subforums are now under Other."
+msgstr "Kategorie „%(name)s“ gelöscht. Ihre Unterforen stehen jetzt unter „Sonstige“."
+
+#: web/routes.py
+msgid "Requeued failed deliveries."
+msgstr "Fehlgeschlagene Zustellungen wurden erneut eingereiht."
+

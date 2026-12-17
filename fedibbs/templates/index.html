@@ -4,32 +4,32 @@
 <div class="cols">
   <section class="primary">
     <div class="heading-row">
-      <h1>Subforums</h1>
+      <h1>{{ _('Subforums') }}</h1>
       <span class="heading-actions">
         <a class="btn small secondary with-icon" href="/discover">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>Discover</a>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>{{ _('Discover') }}</a>
         {% if user %}<a class="btn small secondary with-icon" href="/new-subforum">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New subforum</a>{% endif %}
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>{{ _('New subforum') }}</a>{% endif %}
       </span>
     </div>
     {% if local %}
     {% set categorized = groups|length > 1 or groups[0][0] is not none %}
     {% for cat, sfs in groups %}
     <table class="forums{% if categorized %} category{% endif %}">
-      <thead><tr><th scope="col">{% if not categorized %}Subforum{% elif cat %}{{ cat.name }}{% else %}Other{% endif %}</th><th class="num" scope="col">Threads</th></tr></thead>
+      <thead><tr><th scope="col">{% if not categorized %}{{ _('Subforum') }}{% elif cat %}{{ cat.name }}{% else %}{{ _('Other') }}{% endif %}</th><th class="num" scope="col">{{ _('Threads') }}</th></tr></thead>
       <tbody>
       {% for sf in sfs %}
         <tr>
           <td>
             {{ sf_logo(sf) }}<a class="sf-title{% if sf.id in unread_sf %} unread{% endif %}" href="{{ sf_path(sf) }}">{{ sf.title }}</a>
-            {% if sf.id in unread_sf %}<span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
-            {% if sf.id in subscribed_ids %}<span class="tag">Subscribed</span>{% endif %}
-            {% if sf.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
+            {% if sf.id in unread_sf %}<span class="tag new" title="{{ _("Has threads with posts you haven't read") }}">{{ _('New posts') }}</span>{% endif %}
+            {% if sf.id in subscribed_ids %}<span class="tag">{{ _('Subscribed') }}</span>{% endif %}
+            {% if sf.nsfw %}<span class="tag danger" title="{{ _('Adult content') }}">NSFW</span>{% endif %}
             {{ visibility_tag(sf) }}
             {% if federates(sf) %}<div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>{% endif %}
             {% if sf.description %}<div class="desc">{{ sf.description|first_line(html=True) }}</div>{% endif %}
-            {% if children.get(sf.id) %}<div class="subforum-list meta">Subforums:
-              {% for c in children[sf.id] %}<a href="{{ sf_path(c) }}"{% if c.id in unread_sf %} class="unread" title="Has threads with posts you haven't read"{% endif %}>{{ c.title or c.name }}</a>{{ ',' if not loop.last }}
+            {% if children.get(sf.id) %}<div class="subforum-list meta">{{ _('Subforums:') }}
+              {% for c in children[sf.id] %}<a href="{{ sf_path(c) }}"{% if c.id in unread_sf %} class="unread" title="{{ _("Has threads with posts you haven't read") }}"{% endif %}>{{ c.title or c.name }}</a>{{ ',' if not loop.last }}
               {% endfor %}</div>{% endif %}
           </td>
           <td class="num">{{ counts.get(sf.id, 0) }}</td>
@@ -39,20 +39,20 @@
     </table>
     {% endfor %}
     {% else %}
-      <p class="empty">No subforums yet.{% if user %} <a href="/new-subforum">Create the first one.</a>{% endif %}</p>
+      <p class="empty">{{ _('No subforums yet.') }}{% if user %} <a href="/new-subforum">{{ _('Create the first one.') }}</a>{% endif %}</p>
     {% endif %}
 
     {% if featured_remote %}
     <table class="forums category featured-remote">
-      <thead><tr><th scope="col">From other servers</th><th class="num" scope="col">Threads</th></tr></thead>
+      <thead><tr><th scope="col">{{ _('From other servers') }}</th><th class="num" scope="col">{{ _('Threads') }}</th></tr></thead>
       <tbody>
       {% for sf in featured_remote %}
         <tr>
           <td>
             {{ sf_logo(sf) }}<a class="sf-title{% if sf.id in unread_sf %} unread{% endif %}" href="{{ sf_path(sf) }}">{{ sf.title or sf.name }}</a>
-            {% if sf.id in unread_sf %}<span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
-            {% if sf.id in subscribed_ids %}<span class="tag">Following</span>{% endif %}
-            {% if sf.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
+            {% if sf.id in unread_sf %}<span class="tag new" title="{{ _("Has threads with posts you haven't read") }}">{{ _('New posts') }}</span>{% endif %}
+            {% if sf.id in subscribed_ids %}<span class="tag">{{ _('Following') }}</span>{% endif %}
+            {% if sf.nsfw %}<span class="tag danger" title="{{ _('Adult content') }}">NSFW</span>{% endif %}
             <div class="meta">!{{ sf.name }}@{{ sf.domain }}</div>
             {% if sf.description %}<div class="desc">{{ sf.description|first_line(html=True) }}</div>{% endif %}
           </td>
@@ -64,12 +64,12 @@
     {% endif %}
 
     {% if remote %}
-    <h2>Followed from other servers</h2>
+    <h2>{{ _('Followed from other servers') }}</h2>
     <table class="forums">
       <tbody>
       {% for sf in remote %}
         <tr>
-          <td>{{ sf_link(sf) }}{% if sf.id in unread_sf %} <span class="tag new" title="Has threads with posts you haven't read">New posts</span>{% endif %}
+          <td>{{ sf_link(sf) }}{% if sf.id in unread_sf %} <span class="tag new" title="{{ _("Has threads with posts you haven't read") }}">{{ _('New posts') }}</span>{% endif %}
             <div class="meta">!{{ sf.name }}@{{ sf.domain }}</div></td>
           <td class="num">{{ counts.get(sf.id, 0) }}</td>
         </tr>
@@ -80,19 +80,19 @@
   </section>
 
   <aside class="secondary">
-    <h2>Recent activity</h2>
+    <h2>{{ _('Recent activity') }}</h2>
     {% if recent %}
       <ul class="threads compact">{% for t in recent %}{{ thread_row(t, show_sf=True, last=last_replies.get(t.id), unread=unread.get(t.id), latest=True) }}{% endfor %}</ul>
     {% else %}
-      <p class="empty">Nothing yet.</p>
+      <p class="empty">{{ _('Nothing yet.') }}</p>
     {% endif %}
     <div class="box">
-      <h3>Join a subforum on another server</h3>
-      <p class="meta"><a href="/discover">Browse the directory</a> of fedibbs, Lemmy and other forums{% if user %}, or enter one's address:{% else %}.{% endif %}</p>
+      <h3>{{ _('Join a subforum on another server') }}</h3>
+      <p class="meta">{{ _('<a href="/discover">Browse the directory</a> of fedibbs, Lemmy and other forums') }}{% if user %}. {{ _("Or enter one's address:") }}{% else %}.{% endif %}</p>
       {% if user %}
       <form action="/search" method="get">
         <input name="q" placeholder="!community@lemmy.example">
-        <button>Find</button>
+        <button>{{ _('Find') }}</button>
       </form>
       {% endif %}
     </div>

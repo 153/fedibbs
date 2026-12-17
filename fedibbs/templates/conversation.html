@@ -2,23 +2,23 @@
 {% from "macros.html" import avatar, author_link, author_card_name, pager, editor, live_preview_check, preview_button, draft_notice, draft_discard_form, draft_button %}
 {%- macro names(people) -%}
   {%- for u in people -%}
-    {{ author_link(u) }}{% if not loop.last %}{{ ' and ' if loop.revindex == 2 else ', ' }}{% endif %}
+    {{ author_link(u) }}{% if not loop.last %}{{ ' ' ~ _('and') ~ ' ' if loop.revindex == 2 else ', ' }}{% endif %}
   {%- endfor -%}
 {%- endmacro %}
 {% set plain_names = others|map(attribute='name')|join(', ') %}
-{% block title %}Messages with {{ plain_names }} · {{ settings.instance_name }}{% endblock %}
+{% block title %}{{ _('Messages with %(names)s', names=plain_names) }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="/messages">Messages</a> › {{ plain_names }}</div>
+<div class="crumbs"><a href="/messages">{{ _('Messages') }}</a> › {{ plain_names }}</div>
 <div class="heading-row">
-  <h1>{{ 'Conversation' if conv else 'New conversation' }} with {{ names(others) }}</h1>
+  <h1>{{ _('Conversation with %(names)s', names=names(others)) if conv else _('New conversation with %(names)s', names=names(others)) }}</h1>
   {% if items %}
   <form method="post" action="{{ path }}/delete">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button class="link danger" title="Removes it from your messages only; the others keep their copy">Delete conversation</button>
+    <button class="link danger" title="{{ _('Removes it from your messages only; the others keep their copy') }}">{{ _('Delete conversation') }}</button>
   </form>
   {% endif %}
 </div>
-{% if others|length > 1 %}<p class="meta">{{ others|length + 1 }} people: you, {{ names(others) }}.</p>{% endif %}
+{% if others|length > 1 %}<p class="meta">{{ _('%(num)s people: you, %(names)s.', num=others|length + 1, names=names(others)) }}</p>{% endif %}
 
 {{ pager(page, pages, path) }}
 {% for m in items %}
@@ -29,17 +29,17 @@
   </aside>
   <div class="post-body">
     <div class="post-meta"><a href="#m{{ m.id }}"><time title="{{ m.created_at|iso }}">{{ m.created_at|timeago }}</time></a>
-      {%- if m.updated_at and not m.deleted %} · <span title="{{ m.updated_at|iso }}">edited</span>{% endif %}
-      {%- if m.sender_id == user.id and read.get(m.id) is not none %} · {{ ('read' if others|length == 1 else 'read by everyone') if read[m.id] else 'not read yet' }}{% endif %}</div>
+      {%- if m.updated_at and not m.deleted %} · <span title="{{ m.updated_at|iso }}">{{ _('edited') }}</span>{% endif %}
+      {%- if m.sender_id == user.id and read.get(m.id) is not none %} · {{ (_('read') if others|length == 1 else _('read by everyone')) if read[m.id] else _('not read yet') }}{% endif %}</div>
     {% if m.deleted %}
-    <p class="meta"><em>{{ m.sender.name }} deleted this message.</em></p>
+    <p class="meta"><em>{{ _('%(name)s deleted this message.', name=m.sender.name) }}</em></p>
     {% else %}
     <div class="content">{{ m.content_html|local_links }}</div>
     {% endif %}
   </div>
 </article>
 {% else %}
-<p class="empty">No messages with {{ plain_names }} yet.</p>
+<p class="empty">{{ _('No messages with %(names)s yet.', names=plain_names) }}</p>
 {% endfor %}
 {{ pager(page, pages, path) }}
 
@@ -47,23 +47,23 @@
 <p class="empty">{{ block }}</p>
 {% else %}
 <section class="card" id="compose">
-  <h2>{{ 'Write to' if others|length > 1 else 'Send a message to' }} {{ plain_names }}</h2>
+  <h2>{{ _('Write to %(names)s', names=plain_names) if others|length > 1 else _('Send a message to %(names)s', names=plain_names) }}</h2>
   {{ draft_notice(draft, draft_loaded, draft_next) }}
   <form method="post" action="{{ '/messages/new' if to else path }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if to %}<input type="hidden" name="to" value="{{ to }}">{% endif %}
-    {{ editor(body, fmt, rows=6, required=True, placeholder="Write a private message", id="message-body") }}
+    {{ editor(body, fmt, rows=6, required=True, placeholder=_("Write a private message"), id="message-body") }}
     {{ live_preview_check() }}
     <div class="form-actions">
-      <button class="btn">Send</button>
+      <button class="btn">{{ _('Send') }}</button>
       {% if draft_key %}{{ draft_button(draft_key, draft and not draft_loaded) }}{% endif %}
       {{ preview_button() }}
     </div>
   </form>
   {% if draft_key %}{{ draft_discard_form(draft, draft_key, draft_next, csrf) }}{% endif %}
   {% if remote %}
-  <p class="hint">Messages to people on other servers are delivered to those servers, whose admins can read them too.
-    {%- if others|selectattr('chat_messages')|list %} Lemmy shows messages as one-to-one chats.{% endif %}</p>
+  <p class="hint">{{ _('Messages to people on other servers are delivered to those servers, whose admins can read them too.') }}
+    {%- if others|selectattr('chat_messages')|list %} {{ _('Lemmy shows messages as one-to-one chats.') }}{% endif %}</p>
   {% endif %}
 </section>
 {% endif %}

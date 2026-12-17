@@ -54,6 +54,7 @@ class User(Base):
     post_format: Mapped[str | None] = mapped_column(String(16))  # last format used: markdown/bbcode
     time_format: Mapped[str | None] = mapped_column(String(16))  # "relative" (None) or "absolute"
     theme: Mapped[str | None] = mapped_column(String(16))  # a key from themes.THEMES; None: the site's default
+    language: Mapped[str | None] = mapped_column(String(16))  # from i18n.languages(); None: their browser's
     accent: Mapped[str | None] = mapped_column(String(6))  # six hex digits; None: the theme's own accent
     # Confirmed 18+ and wants to see subforums marked NSFW (they're hidden behind a notice otherwise).
     show_nsfw: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")

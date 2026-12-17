@@ -1,44 +1,43 @@
 {% extends "base.html" %}
 {% from "macros.html" import visibility_fields, sf_crumbs, author_link, delete_subforum_form %}
-{% block title %}Moderate {{ sf.title }} · {{ settings.instance_name }}{% endblock %}
+{% block title %}{{ _('Moderate %(subforum)s', subforum=sf.title) }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
-<div class="crumbs">{{ sf_crumbs(sf) }} › Moderation</div>
-<h1>Moderation: {{ sf.title }}</h1>
-{% if not sf.local %}<p class="meta">You moderate this subforum from here: what you do is sent to {{ sf.domain }}, its own server,
-  which passes it on. You can lock, pin and delete in its threads, and ban people below. Its settings and moderators are changed there.</p>{% endif %}
-<p><a href="/reports?f={{ sf.name if sf.local else sf.handle }}">Reports{% if open_reports_here %} ({{ open_reports_here }} open){% endif %}</a></p>
+<div class="crumbs">{{ sf_crumbs(sf) }} › {{ _('Moderation') }}</div>
+<h1>{{ _('Moderation: %(subforum)s', subforum=sf.title) }}</h1>
+{% if not sf.local %}<p class="meta">{{ _('You moderate this subforum from here: what you do is sent to %(domain)s, its own server, which passes it on. You can lock, pin and delete in its threads, and ban people below. Its settings and moderators are changed there.', domain=sf.domain) }}</p>{% endif %}
+<p><a href="/reports?f={{ sf.name if sf.local else sf.handle }}">{{ _('Reports') }}{% if open_reports_here %} {{ _('(%(num)s open)', num=open_reports_here) }}{% endif %}</a></p>
 
 <div class="cols">
 <section class="primary">
   {% if sf.local %}
   <div class="card">
-    <h2>Settings</h2>
+    <h2>{{ _('Settings') }}</h2>
     <form method="post" action="{{ sf_path(sf) }}/mod/settings">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label>Title <input name="title" value="{{ sf.title }}" required maxlength="255"></label>
-      <label>Description (Markdown) <textarea name="description" rows="4" maxlength="5000">{{ description_text(sf) }}</textarea></label>
-      <label class="check"><input type="checkbox" name="restricted" value="true" {% if sf.posting_restricted_to_mods %}checked{% endif %}> Only moderators can start threads</label>
-      <label class="check"><input type="checkbox" name="nsfw" value="true" {% if sf.nsfw %}checked{% endif %}> NSFW: this subforum is for adult content</label>
-      <button class="btn">Save settings</button>
+      <label>{{ _('Title') }} <input name="title" value="{{ sf.title }}" required maxlength="255"></label>
+      <label>{{ _('Description (Markdown)') }} <textarea name="description" rows="4" maxlength="5000">{{ description_text(sf) }}</textarea></label>
+      <label class="check"><input type="checkbox" name="restricted" value="true" {% if sf.posting_restricted_to_mods %}checked{% endif %}> {{ _('Only moderators can start threads') }}</label>
+      <label class="check"><input type="checkbox" name="nsfw" value="true" {% if sf.nsfw %}checked{% endif %}> {{ _('NSFW: this subforum is for adult content') }}</label>
+      <button class="btn">{{ _('Save settings') }}</button>
     </form>
   </div>
 
   <div class="card" id="look">
-    <h2>Logo and CSS</h2>
+    <h2>{{ _('Logo and CSS') }}</h2>
     <div class="avatar-edit">
-      {% if sf.logo_url %}<img class="sf-logo huge" src="{{ sf.logo_url }}" alt="This subforum's logo">{% endif %}
+      {% if sf.logo_url %}<img class="sf-logo huge" src="{{ sf.logo_url }}" alt="{{ _("This subforum's logo") }}">{% endif %}
       <div>
         <form method="post" action="{{ sf_path(sf) }}/mod/logo" enctype="multipart/form-data">
           <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="file" name="logo" aria-label="Logo" accept="image/png,image/jpeg,image/gif,image/webp" required>
-          <p class="hint">PNG, JPEG, GIF or WebP, up to {{ format_size(settings.upload_max_bytes) }}. It's cropped to a square and shrunk to 128×128.
-            {% if federates(sf) %}Other servers show it too.{% endif %}</p>
-          <button class="btn small">{{ 'Replace logo' if sf.logo_url else 'Upload logo' }}</button>
+          <input type="file" name="logo" aria-label="{{ _('Logo') }}" accept="image/png,image/jpeg,image/gif,image/webp" required>
+          <p class="hint">{{ _("PNG, JPEG, GIF or WebP, up to %(size)s. It's cropped to a square and shrunk to 128×128.", size=format_size(settings.upload_max_bytes)) }}
+            {% if federates(sf) %}{{ _('Other servers show it too.') }}{% endif %}</p>
+          <button class="btn small">{{ _('Replace logo') if sf.logo_url else _('Upload logo') }}</button>
         </form>
         {% if sf.logo_url %}
         <form method="post" action="{{ sf_path(sf) }}/mod/logo">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="remove">
-          <button class="link danger">Remove logo</button>
+          <button class="link danger">{{ _('Remove logo') }}</button>
         </form>
         {% endif %}
       </div>
@@ -46,54 +45,47 @@
     {% if settings.subforum_css %}
     <form method="post" action="{{ sf_path(sf) }}/mod/css">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label>CSS for this subforum and its threads
+      <label>{{ _('CSS for this subforum and its threads') }}
         <textarea name="css" rows="10" class="code" spellcheck="false" maxlength="20000" placeholder=":root { --accent: #2d7a4b; --bg: #eef5ee; }">{{ css }}</textarea></label>
-      <details class="hint"><summary>What you can use</summary>
-        <p>It styles everything below the site's header, on this server only. This page never uses it, so you can always
-          come back and fix it. Readers can turn it off in their settings.</p>
+      <details class="hint"><summary>{{ _('What you can use') }}</summary>
+        <p>{{ _("It styles everything below the site's header, on this server only. This page never uses it, so you can always come back and fix it. Readers can turn it off in their settings.") }}</p>
         <ul>
-          <li><code>:root</code> is the whole area. Set the site's colours there: <code>--bg</code>, <code>--panel</code>,
-            <code>--text</code>, <code>--muted</code>, <code>--line</code>, <code>--accent</code>, <code>--accent-ink</code> (text on the accent)
-            and <code>--tag</code>; also <code>--radius</code> and <code>--font</code>.</li>
-          <li>Colours set there replace every theme's. For one theme: <code>[data-theme=dark] { --bg: #101810; }</code></li>
-          <li>Useful classes: <code>.heading-row</code>, <code>.threads</code>, <code>.thread-row</code>, <code>.post</code>,
-            <code>.post-author</code>, <code>.post-body</code>, <code>.box</code>, <code>.btn</code></li>
-          <li>Not allowed: <code>url()</code>, <code>@import</code>, <code>@font-face</code>, rules inside rules, and backslashes.</li>
+          <li>{{ _("<code>:root</code> is the whole area. Set the site's colours there: <code>--bg</code>, <code>--panel</code>, <code>--text</code>, <code>--muted</code>, <code>--line</code>, <code>--accent</code>, <code>--accent-ink</code> (text on the accent) and <code>--tag</code>; also <code>--radius</code> and <code>--font</code>.") }}</li>
+          <li>{{ _("Colours set there replace every theme's. For one theme: <code>[data-theme=dark] { --bg: #101810; }</code>") }}</li>
+          <li>{{ _('Useful classes: <code>.heading-row</code>, <code>.threads</code>, <code>.thread-row</code>, <code>.post</code>, <code>.post-author</code>, <code>.post-body</code>, <code>.box</code>, <code>.btn</code>') }}</li>
+          <li>{{ _('Not allowed: <code>url()</code>, <code>@import</code>, <code>@font-face</code>, rules inside rules, and backslashes.') }}</li>
         </ul>
       </details>
-      <button class="btn">Save CSS</button>
+      <button class="btn">{{ _('Save CSS') }}</button>
     </form>
-    {% elif sf.custom_css %}<p class="hint">This subforum has CSS, but an admin turned subforum CSS off.</p>{% endif %}
+    {% elif sf.custom_css %}<p class="hint">{{ _('This subforum has CSS, but an admin turned subforum CSS off.') }}</p>{% endif %}
   </div>
 
   <div class="card" id="placement">
-    <h2>Where it's shown</h2>
+    <h2>{{ _("Where it's shown") }}</h2>
     {% if sf.parent and not sf.parent.deleted %}
-    <p class="meta">Inside <a href="{{ sf_path(sf.parent) }}">{{ sf.parent.title or sf.parent.name }}</a>.</p>
+    <p class="meta">{{ _('Inside <a href="%(url)s">%(subforum)s</a>.', url=sf_path(sf.parent), subforum=sf.parent.title or sf.parent.name) }}</p>
     {% else %}
-    <p class="meta">On the front page{% if sf.category %}, under {{ sf.category.name }}{% endif %}.</p>
+    <p class="meta">{{ _('On the front page, under %(category)s.', category=sf.category.name) if sf.category else _('On the front page.') }}</p>
     {% endif %}
     {% if may_take_out and (parents or sf.parent) %}
     <form method="post" action="{{ sf_path(sf) }}/mod/parent" class="row-form">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <select name="parent_id" aria-label="Show it inside">
-        <option value="">On the front page</option>
-        {% for p, depth in parents %}<option value="{{ p.id }}"{% if p.id == sf.parent_id %} selected{% endif %}>Inside {{ '— ' * depth }}{{ p.title or p.name }}</option>{% endfor %}
+      <select name="parent_id" aria-label="{{ _('Show it inside') }}">
+        <option value="">{{ _('On the front page') }}</option>
+        {% for p, depth in parents %}<option value="{{ p.id }}"{% if p.id == sf.parent_id %} selected{% endif %}>{{ _('Inside %(depth)s%(name)s', depth='— ' * depth, name=p.title or p.name) }}</option>{% endfor %}
       </select>
-      <button class="btn">Move</button>
+      <button class="btn">{{ _('Move') }}</button>
     </form>
-    <p class="hint">You can put it inside a subforum you moderate. Only this server shows the nesting:
-      to other servers it's a forum of its own.</p>
+    <p class="hint">{{ _("You can put it inside a subforum you moderate. Only this server shows the nesting: to other servers it's a forum of its own.") }}</p>
     {% elif not may_take_out %}
-    <p class="hint">Only the moderators of {{ sf.parent.title or sf.parent.name }} can move it out.</p>
+    <p class="hint">{{ _('Only the moderators of %(subforum)s can move it out.', subforum=sf.parent.title or sf.parent.name) }}</p>
     {% endif %}
   </div>
 
   <div class="card" id="tags">
-    <h2>Thread tags</h2>
-    <p class="meta">Labels people pick for their threads, such as Question or Review. They're shown before
-      the title, and readers can list just the threads with one. Only this server shows them. Tick
-      <em>Moderators only</em> for tags such as Announcement or Solved, which only moderators can put on or take off.</p>
+    <h2>{{ _('Thread tags') }}</h2>
+    <p class="meta">{{ _("Labels people pick for their threads, such as Question or Review. They're shown before the title, and readers can list just the threads with one. Only this server shows them. Tick <em>Moderators only</em> for tags such as Announcement or Solved, which only moderators can put on or take off.") }}</p>
     {% if tags %}
     <ul class="placement">
       {% for t in tags %}
@@ -102,15 +94,15 @@
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="tag_id" value="{{ t.id }}">
           <span class="thread-tag c-{{ t.colour }}">{{ t.name }}</span>
-          <input name="name" value="{{ t.name }}" maxlength="32" aria-label="Name of {{ t.name }}" required>
-          <select name="colour" aria-label="Colour of {{ t.name }}">
-            {% for key, label in tag_colours.items() %}<option value="{{ key }}"{% if key == t.colour %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          <input name="name" value="{{ t.name }}" maxlength="32" aria-label="{{ _('Name of %(name)s', name=t.name) }}" required>
+          <select name="colour" aria-label="{{ _('Colour of %(name)s', name=t.name) }}">
+            {% for key, label in tag_colours.items() %}<option value="{{ key }}"{% if key == t.colour %} selected{% endif %}>{{ tr(label) }}</option>{% endfor %}
           </select>
-          <label class="check inline-check" title="Only moderators can put it on a thread or take it off"><input type="checkbox" name="mod_only" value="true"{% if t.mod_only %} checked{% endif %}> Moderators only</label>
-          <button class="btn small secondary" name="action" value="update">Save</button>
-          <button class="btn small secondary arrow" name="action" value="up" title="Move up" aria-label="Move {{ t.name }} up"{% if loop.first %} disabled{% endif %}>↑</button>
-          <button class="btn small secondary arrow" name="action" value="down" title="Move down" aria-label="Move {{ t.name }} down"{% if loop.last %} disabled{% endif %}>↓</button>
-          <button class="btn small danger" name="action" value="delete" formnovalidate title="Its threads lose the tag">Delete</button>
+          <label class="check inline-check" title="{{ _('Only moderators can put it on a thread or take it off') }}"><input type="checkbox" name="mod_only" value="true"{% if t.mod_only %} checked{% endif %}> {{ _('Moderators only') }}</label>
+          <button class="btn small secondary" name="action" value="update">{{ _('Save') }}</button>
+          <button class="btn small secondary arrow" name="action" value="up" title="{{ _('Move up') }}" aria-label="{{ _('Move %(name)s up', name=t.name) }}"{% if loop.first %} disabled{% endif %}>↑</button>
+          <button class="btn small secondary arrow" name="action" value="down" title="{{ _('Move down') }}" aria-label="{{ _('Move %(name)s down', name=t.name) }}"{% if loop.last %} disabled{% endif %}>↓</button>
+          <button class="btn small danger" name="action" value="delete" formnovalidate title="{{ _('Its threads lose the tag') }}">{{ _('Delete') }}</button>
         </form>
       </li>
       {% endfor %}
@@ -119,124 +111,117 @@
     <form method="post" action="{{ sf_path(sf) }}/mod/tags" class="row-form tag-edit tag-add">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="add">
-      <input name="name" maxlength="32" placeholder="New tag, such as Question" aria-label="New tag" required>
-      <select name="colour" aria-label="Colour">
-        {% for key, label in tag_colours.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      <input name="name" maxlength="32" placeholder="{{ _('New tag, such as Question') }}" aria-label="{{ _('New tag') }}" required>
+      <select name="colour" aria-label="{{ _('Colour') }}">
+        {% for key, label in tag_colours.items() %}<option value="{{ key }}">{{ tr(label) }}</option>{% endfor %}
       </select>
-      <label class="check inline-check" title="Only moderators can put it on a thread or take it off"><input type="checkbox" name="mod_only" value="true"> Moderators only</label>
-      <button class="btn small">Add tag</button>
+      <label class="check inline-check" title="{{ _('Only moderators can put it on a thread or take it off') }}"><input type="checkbox" name="mod_only" value="true"> {{ _('Moderators only') }}</label>
+      <button class="btn small">{{ _('Add tag') }}</button>
     </form>
     <form method="post" action="{{ sf_path(sf) }}/mod/tags">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="open">
       <input type="hidden" name="on" value="{{ 'false' if sf.open_tags else 'true' }}">
-      <p class="meta">{% if sf.open_tags %}Anyone posting here can add a tag by typing a new one; it joins this list.
-        {% else %}People pick from these tags; only moderators add them.{% endif %}
-        <button class="link">{{ 'Only let moderators add tags' if sf.open_tags else 'Let members add tags' }}</button></p>
+      <p class="meta">{% if sf.open_tags %}{{ _('Anyone posting here can add a tag by typing a new one; it joins this list.') }}
+        {% else %}{{ _('People pick from these tags; only moderators add them.') }}{% endif %}
+        <button class="link">{{ _('Only let moderators add tags') if sf.open_tags else _('Let members add tags') }}</button></p>
     </form>
     {% if tags or sf.open_tags %}
     <form method="post" action="{{ sf_path(sf) }}/mod/tags">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="require">
       <input type="hidden" name="on" value="{{ 'false' if sf.require_tag else 'true' }}">
-      <p class="meta">{% if sf.require_tag %}New threads need a tag (moderators aside).{% else %}Tags are optional.{% endif %}
-        <button class="link">{{ 'Make them optional' if sf.require_tag else 'Require one on new threads' }}</button></p>
+      <p class="meta">{% if sf.require_tag %}{{ _('New threads need a tag (moderators aside).') }}{% else %}{{ _('Tags are optional.') }}{% endif %}
+        <button class="link">{{ _('Make them optional') if sf.require_tag else _('Require one on new threads') }}</button></p>
     </form>
     {% endif %}
   </div>
 
   {% if user.is_admin %}
   <div class="card" id="visibility">
-    <h2>Who can read it</h2>
-    {% if kept_inside %}<p class="notice">It's inside a subforum that isn't public, so it stays on this server too,
-      and only those who can read that one can read it.</p>{% endif %}
+    <h2>{{ _('Who can read it') }}</h2>
+    {% if kept_inside %}<p class="notice">{{ _("It's inside a subforum that isn't public, so it stays on this server too, and only those who can read that one can read it.") }}</p>{% endif %}
     <form method="post" action="{{ sf_path(sf) }}/mod/visibility">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       {{ visibility_fields(sf.visibility, all_groups, rule_ids['read'], visibilities, legend=False) }}
-      <button class="btn">Save</button>
+      <button class="btn">{{ _('Save') }}</button>
     </form>
   </div>
   {% endif %}
 
   <div class="card" id="groups">
-    <h2>Who can post</h2>
+    <h2>{{ _('Who can post') }}</h2>
     {% if all_groups %}
-    <p class="meta">Limit starting threads or replying to members of some groups. Tick none for no
-      limit. Moderators can always post; people on other servers can't be in groups, so a limit
-      shuts them out.</p>
-    {% for kind, label in [('post', 'Start threads'), ('reply', 'Reply')] %}
+    <p class="meta">{{ _("Limit starting threads or replying to members of some groups. Tick none for no limit. Moderators can always post; people on other servers can't be in groups, so a limit shuts them out.") }}</p>
+    {% for kind, label in [('post', _('Start threads')), ('reply', _('Reply'))] %}
     <form method="post" action="{{ sf_path(sf) }}/mod/groups" class="group-rule">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="kind" value="{{ kind }}">
       <fieldset>
-        <legend>{{ label }}: {% if rule_ids[kind] %}only these groups{% else %}everyone{% endif %}</legend>
+        <legend>{{ label }}: {{ _('only these groups') if rule_ids[kind] else _('everyone') }}</legend>
         {% for g in all_groups %}<label class="check inline-check"><input type="checkbox" name="group_id" value="{{ g.id }}"{% if g.id in rule_ids[kind] %} checked{% endif %}> <span class="group-badge c-{{ g.colour }}">{{ g.name }}</span></label>
         {% endfor %}
-        <button class="btn small secondary">Save</button>
+        <button class="btn small secondary">{{ _('Save') }}</button>
       </fieldset>
     </form>
     {% endfor %}
     {% else %}
-    <p class="meta">An admin can make groups of members (Admin › Groups); you can then let only some
-      groups start threads or reply here.</p>
+    <p class="meta">{{ _('An admin can make groups of members (Admin › Groups); you can then let only some groups start threads or reply here.') }}</p>
     {% endif %}
   </div>
 
   <div class="card" id="slow-mode">
-    <h2>Slow mode</h2>
-    <p class="meta">For when a crowd turns up: each person can post here only once in the time you choose.
-      Moderators aren't limited. People on other servers who post again too soon have their posts held for you to check.</p>
+    <h2>{{ _('Slow mode') }}</h2>
+    <p class="meta">{{ _("For when a crowd turns up: each person can post here only once in the time you choose. Moderators aren't limited. People on other servers who post again too soon have their posts held for you to check.") }}</p>
     <form method="post" action="{{ sf_path(sf) }}/mod/slow-mode" class="row-form">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <select name="seconds" aria-label="One post per person every">
-        {% for secs, label in slow_choices.items() %}<option value="{{ secs }}"{% if secs == sf.slow_mode_seconds %} selected{% endif %}>{{ label if not secs else 'One post every ' ~ label }}</option>{% endfor %}
+      <select name="seconds" aria-label="{{ _('One post per person every') }}">
+        {% for secs, label in slow_choices.items() %}<option value="{{ secs }}"{% if secs == sf.slow_mode_seconds %} selected{% endif %}>{{ _('One post every %(time)s', time=duration_text(secs)) if secs else tr(label) }}</option>{% endfor %}
       </select>
-      <button class="btn">Save</button>
+      <button class="btn">{{ _('Save') }}</button>
     </form>
   </div>
   {% endif %}
 
   <div class="card">
-    <h2>Bans</h2>
+    <h2>{{ _('Bans') }}</h2>
     <form method="post" action="{{ sf_path(sf) }}/mod/ban" class="row-form">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input name="target" placeholder="user or user@other.server" required>
-      <input name="reason" placeholder="Reason">
-      <select name="duration" aria-label="How long">
-        {% for key, (label, _) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      <input name="target" placeholder="{{ _('user or user@other.server') }}" required>
+      <input name="reason" placeholder="{{ _('Reason') }}">
+      <select name="duration" aria-label="{{ _('How long') }}">
+        {% for key, (label, _length) in durations.items() %}<option value="{{ key }}">{{ tr(label) }}</option>{% endfor %}
       </select>
-      <label class="check"><input type="checkbox" name="remove_content" value="true"> Delete their content here</label>
-      <button class="btn danger">Ban</button>
+      <label class="check"><input type="checkbox" name="remove_content" value="true"> {{ _('Delete their content here') }}</label>
+      <button class="btn danger">{{ _('Ban') }}</button>
     </form>
     {% if bans %}
     <table class="list">
-      <thead><tr><th>User</th><th>Reason</th><th>Since</th><th>Until</th><th></th></tr></thead>
+      <thead><tr><th>{{ _('User') }}</th><th>{{ _('Reason') }}</th><th>{{ _('Since') }}</th><th>{{ _('Until') }}</th><th></th></tr></thead>
       <tbody>
       {% for b in bans %}
       <tr>
         <td>{{ author_link(b.user) }}</td><td>{{ b.reason or '' }}</td><td>{{ b.created_at|timeago }}</td>
-        <td>{% if not b.expires_at %}<span class="meta" title="Until a moderator lifts it">—</span>{% elif b.active %}<time title="{{ b.expires_at|iso }}">{{ b.expires_at.strftime('%Y-%m-%d %H:%M') }}</time>{% else %}<span class="meta">ended</span>{% endif %}</td>
+        <td>{% if not b.expires_at %}<span class="meta" title="{{ _('Until a moderator lifts it') }}">—</span>{% elif b.active %}<time title="{{ b.expires_at|iso }}">{{ b.expires_at.strftime('%Y-%m-%d %H:%M') }}</time>{% else %}<span class="meta">{{ _('ended') }}</span>{% endif %}</td>
         <td>
           <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="target" value="{{ b.user.handle }}">
             <input type="hidden" name="action" value="unban">
-            <button class="link">Unban</button>
+            <button class="link">{{ _('Unban') }}</button>
           </form>
         </td>
       </tr>
       {% endfor %}
       </tbody>
     </table>
-    {% else %}<p class="empty">No bans.</p>{% endif %}
+    {% else %}<p class="empty">{{ _('No bans.') }}</p>{% endif %}
   </div>
 
   {% if user.is_admin and sf.local and not sf.deleted %}
   <div class="card danger-zone">
-    <h2>Delete this subforum</h2>
-    <p class="meta">Admins only. It disappears for everyone but admins, with all its threads, and stops taking posts;
-      servers that follow it are told it's gone. An admin can restore it later from the Admin page, unless it was
-      deleted permanently. Its name stays taken either way.</p>
+    <h2>{{ _('Delete this subforum') }}</h2>
+    <p class="meta">{{ _("Admins only. It disappears for everyone but admins, with all its threads, and stops taking posts; servers that follow it are told it's gone. An admin can restore it later from the Admin page, unless it was deleted permanently. Its name stays taken either way.") }}</p>
     {{ delete_subforum_form(sf, csrf) }}
   </div>
   {% endif %}
@@ -244,7 +229,7 @@
 
 <aside class="secondary">
   <div class="box">
-    <h3>Moderators</h3>
+    <h3>{{ _('Moderators') }}</h3>
     <ul class="plain">
     {% for m in mods %}
       <li>{{ author_link(m.user) }}
@@ -252,29 +237,28 @@
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="target" value="{{ m.user.handle }}">
           <input type="hidden" name="action" value="remove">
-          <button class="link danger">remove</button>
+          <button class="link danger">{{ _('remove') }}</button>
         </form>{% endif %}
       </li>
     {% endfor %}
     </ul>
     {% if sf.local %}<form method="post" action="{{ sf_path(sf) }}/mod/moderators">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input name="target" placeholder="user{% if federates(sf) %} or user@other.server{% endif %}" aria-label="New moderator" required>
-      <button class="btn small">Add moderator</button>
+      <input name="target" placeholder="{{ _('user or user@other.server') if federates(sf) else _('user') }}" aria-label="{{ _('New moderator') }}" required>
+      <button class="btn small">{{ _('Add moderator') }}</button>
     </form>
-    {% if federates(sf) %}<p class="hint">Someone on another server moderates from there: they can delete, lock, pin and ban,
-      if their server lets them. Settings, tags, approvals, moving, merging and splitting are only done here.</p>{% endif %}{% endif %}
+    {% if federates(sf) %}<p class="hint">{{ _('Someone on another server moderates from there: they can delete, lock, pin and ban, if their server lets them. Settings, tags, approvals, moving, merging and splitting are only done here.') }}</p>{% endif %}{% endif %}
   </div>
   <div class="box">
-    <h3>Recent actions</h3>
+    <h3>{{ _('Recent actions') }}</h3>
     {% if log %}
     <ul class="plain small">
       {% for e in log %}
-      <li><strong>{{ e.action.replace('_', ' ') }}</strong> {{ e.target }}{% if e.reason %}: “{{ e.reason }}”{% endif %}
-        <div class="meta">{{ e.moderator.handle if e.moderator else 'system' }} · {{ e.created_at|timeago }}</div></li>
+      <li><strong>{{ tr(e.action.replace('_', ' ')) }}</strong> {{ e.target }}{% if e.reason %}: “{{ e.reason }}”{% endif %}
+        <div class="meta">{{ e.moderator.handle if e.moderator else _('system') }} · {{ e.created_at|timeago }}</div></li>
       {% endfor %}
     </ul>
-    {% else %}<p class="empty">Nothing yet.</p>{% endif %}
+    {% else %}<p class="empty">{{ _('Nothing yet.') }}</p>{% endif %}
   </div>
 </aside>
 </div>

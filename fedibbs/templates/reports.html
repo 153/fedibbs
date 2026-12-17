@@ -1,84 +1,83 @@
 {% extends "base.html" %}
 {% from "macros.html" import author_link, sf_link, pager %}
-{% block title %}Reports · {{ settings.instance_name }}{% endblock %}
+{% block title %}{{ _('Reports') }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <div class="heading-row">
-  <h1>Reports{% if sf %}: {{ sf.title or sf.name }}{% endif %}</h1>
+  <h1>{{ _('Reports') }}{% if sf %}: {{ sf.title or sf.name }}{% endif %}</h1>
 </div>
 {% set sf_name = (sf.name if sf.local else sf.handle) if sf else '' %}
 {% set base = '/reports?status=' ~ status ~ ('&f=' ~ sf_name if sf else '') %}
 <nav class="tabs">
-  <a href="/reports{{ '?f=' ~ sf_name if sf else '' }}"{% if status == 'open' %} aria-current="page"{% endif %}>Open</a>
-  <a href="/reports?status=closed{{ '&f=' ~ sf_name if sf else '' }}"{% if status == 'closed' %} aria-current="page"{% endif %}>Handled</a>
-  {% if sf %}<a href="/reports{{ '?status=closed' if status == 'closed' else '' }}">All subforums</a>{% endif %}
+  <a href="/reports{{ '?f=' ~ sf_name if sf else '' }}"{% if status == 'open' %} aria-current="page"{% endif %}>{{ _('Open') }}</a>
+  <a href="/reports?status=closed{{ '&f=' ~ sf_name if sf else '' }}"{% if status == 'closed' %} aria-current="page"{% endif %}>{{ _('Handled') }}</a>
+  {% if sf %}<a href="/reports{{ '?status=closed' if status == 'closed' else '' }}">{{ _('All subforums') }}</a>{% endif %}
 </nav>
 {% if not reports %}
-  <p class="empty">{{ 'No open reports.' if status == 'open' else 'No handled reports yet.' }}</p>
+  <p class="empty">{{ _('No open reports.') if status == 'open' else _('No handled reports yet.') }}</p>
 {% endif %}
 {% for r in reports %}
 <article class="card report" id="r{{ r.id }}">
   <div class="meta">
     {% if r.item %}
-      {% if r.post %}Reply{% else %}Opening post{% endif %} by {{ author_link(r.target_user) if r.target_user else 'someone' }}
-      {%- if note_counts.get(r.target_user_id) %} <a class="tag" href="{{ user_path(r.target_user) }}#notes" title="Moderator notes about them">{{ note_counts[r.target_user_id] }} note{{ '' if note_counts[r.target_user_id] == 1 else 's' }}</a>{% endif %}
-      in <a href="/t/{{ r.thread.id }}">{{ r.thread.title }}</a>{% if r.subforum %} ({{ sf_link(r.subforum) }}){% endif %}
+      {% set who = author_link(r.target_user) if r.target_user else _('someone') %}{{ _('Reply by %(name)s', name=who) if r.post else _('Opening post by %(name)s', name=who) }}
+      {%- if note_counts.get(r.target_user_id) %} <a class="tag" href="{{ user_path(r.target_user) }}#notes" title="{{ _('Moderator notes about them') }}">{{ ngettext('%(num)s note', '%(num)s notes', note_counts[r.target_user_id]) }}</a>{% endif %}
+      {{ _('in <a href="%(url)s">%(title)s</a>', url='/t/' ~ r.thread.id, title=r.thread.title) }}{% if r.subforum %} ({{ sf_link(r.subforum) }}){% endif %}
     {% elif r.target_user %}
-      Account {{ author_link(r.target_user) }}
-      {%- if note_counts.get(r.target_user_id) %} <a class="tag" href="{{ user_path(r.target_user) }}#notes">{{ note_counts[r.target_user_id] }} note{{ '' if note_counts[r.target_user_id] == 1 else 's' }}</a>{% endif %}
+      {{ _('Account %(name)s', name=author_link(r.target_user)) }}
+      {%- if note_counts.get(r.target_user_id) %} <a class="tag" href="{{ user_path(r.target_user) }}#notes">{{ ngettext('%(num)s note', '%(num)s notes', note_counts[r.target_user_id]) }}</a>{% endif %}
     {% endif %}
-    {% if r.kind == 'held' %}<span class="tag">Held for approval</span> {{ r.created_at|timeago }}
-    {% elif r.kind == 'filter' %}· flagged by the word filter {{ r.created_at|timeago }}
-    {% else %}· reported {{ r.created_at|timeago }} by
-    {% if r.reporter %}{{ author_link(r.reporter) }}{% else %}someone{% endif %}
-    {%- if r.origin_domain %} (via {{ r.origin_domain }}){% endif %}
+    {% if r.kind == 'held' %}<span class="tag">{{ _('Held for approval') }}</span> {{ r.created_at|timeago }}
+    {% elif r.kind == 'filter' %}· {{ _('flagged by the word filter %(time)s', time=r.created_at|timeago) }}
+    {% else %}· {{ _('reported %(time)s by %(name)s', time=r.created_at|timeago, name=author_link(r.reporter) if r.reporter else _('someone')) }}
+    {%- if r.origin_domain %} {{ _('(via %(domain)s)', domain=r.origin_domain) }}{% endif %}
     {% endif %}
   </div>
-  <blockquote class="report-reason">{{ r.reason or '(no reason given)' }}</blockquote>
+  <blockquote class="report-reason">{{ r.reason or _('(no reason given)') }}</blockquote>
   {% if r.item %}
     <div class="content excerpt{% if r.item.deleted and not r.item.held %} muted{% endif %}">
-      {% if r.item.held %}{% if not r.post %}<strong>{{ r.thread.title }}</strong> · {% endif %}{% elif r.item.deleted %}<span class="tag danger">Deleted</span> {% endif %}{{ r.item.content_html|excerpt(400) }}
-      <a href="{{ '/p/' ~ r.post.id if r.post else '/t/' ~ r.thread.id }}">View</a>
+      {% if r.item.held %}{% if not r.post %}<strong>{{ r.thread.title }}</strong> · {% endif %}{% elif r.item.deleted %}<span class="tag danger">{{ _('Deleted') }}</span> {% endif %}{{ r.item.content_html|excerpt(400) }}
+      <a href="{{ '/p/' ~ r.post.id if r.post else '/t/' ~ r.thread.id }}">{{ _('View') }}</a>
     </div>
   {% endif %}
-  {% if r.sent_to and not (r.id in can_delete) %}<p class="hint">Sent to the moderators on {{ r.sent_to }}, who decide what happens to it there.</p>{% endif %}
+  {% if r.sent_to and not (r.id in can_delete) %}<p class="hint">{{ _('Sent to the moderators on %(domain)s, who decide what happens to it there.', domain=r.sent_to) }}</p>{% endif %}
   {% if r.status == 'open' %}
   <div class="report-actions">
     {% if r.item and r.item.held and r.id in can_delete %}
     <form class="inline" method="post" action="/reports/{{ r.id }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="approve">
-      <button class="btn small">Approve</button>
+      <button class="btn small">{{ _('Approve') }}</button>
     </form>
     {% endif %}
     {% if r.id in can_delete %}
     <form class="inline" method="post" action="/reports/{{ r.id }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="delete">
-      <input name="reason" placeholder="Reason (goes in the moderation log)" class="small-input">
-      <button class="btn small danger">{{ 'Reject' if r.item.held else 'Delete post' }}</button>
+      <input name="reason" placeholder="{{ _('Reason (goes in the moderation log)') }}" class="small-input">
+      <button class="btn small danger">{{ _('Reject') if r.item.held else _('Delete post') }}</button>
     </form>
     {% endif %}
     {% if not (r.item and r.item.held) %}
     <form class="inline" method="post" action="/reports/{{ r.id }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="resolve">
-      <button class="btn small secondary" title="Dealt with in another way (e.g. a ban or a warning)">Mark resolved</button>
+      <button class="btn small secondary" title="{{ _('Dealt with in another way (e.g. a ban or a warning)') }}">{{ _('Mark resolved') }}</button>
     </form>
     <form class="inline" method="post" action="/reports/{{ r.id }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="dismiss">
-      <button class="link" title="Nothing needs doing">Dismiss</button>
+      <button class="link" title="{{ _('Nothing needs doing') }}">{{ _('Dismiss') }}</button>
     </form>
     {% endif %}
   </div>
   {% else %}
   <div class="meta">
-    <span class="tag{% if r.status == 'dismissed' %} muted{% endif %}">{{ r.status|capitalize }}</span>
-    {% if r.handled_by %}by {{ author_link(r.handled_by) }}{% endif %} {{ r.handled_at|timeago }}
+    <span class="tag{% if r.status == 'dismissed' %} muted{% endif %}">{{ {'dismissed': _('Dismissed'), 'resolved': _('Resolved')}.get(r.status, r.status|capitalize) }}</span>
+    {% if r.handled_by %}{{ _('by %(name)s', name=author_link(r.handled_by)) }}{% endif %} {{ r.handled_at|timeago }}
     <form class="inline" method="post" action="/reports/{{ r.id }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="reopen">
-      <button class="link">Reopen</button>
+      <button class="link">{{ _('Reopen') }}</button>
     </form>
   </div>
   {% endif %}

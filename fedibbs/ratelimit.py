@@ -11,6 +11,8 @@ import threading
 import time
 from collections import deque
 
+from .i18n import ngettext
+
 
 class FailureLimiter:
     """Allows at most `limit` failures per key within `window` seconds."""
@@ -95,14 +97,14 @@ def note_refresh(subforum_id: int, user_id: int | None, address: str) -> None:
 
 def wait_text(seconds: int) -> str:
     if seconds < 60:
-        return f"{seconds} second{'s' if seconds != 1 else ''}"
-    minutes = math.ceil(seconds / 60)
-    return f"{minutes} minute{'s' if minutes != 1 else ''}"
+        return ngettext("%(num)s second", "%(num)s seconds", seconds)
+    return ngettext("%(num)s minute", "%(num)s minutes", math.ceil(seconds / 60))
 
 
 def wait_message(seconds: int) -> str:
     minutes = max(1, math.ceil(seconds / 60))
-    return f"Too many wrong passwords. Try again in {minutes} minute{'s' if minutes != 1 else ''}."
+    return ngettext("Too many wrong passwords. Try again in %(num)s minute.",
+                    "Too many wrong passwords. Try again in %(num)s minutes.", minutes)
 
 
 # ---- page views by visitors who aren't logged in ----------------------------------------------

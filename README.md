@@ -159,6 +159,10 @@ fedibbs users can also follow and post in communities hosted on those servers.
   presets or any colour, in Settings or from the footer. The server serves it as a small stylesheet
   (`/accent/<hex>.css`) that keeps the hue but lightens or darkens it per theme so links keep at least
   4.5:1 contrast (7:1 on High contrast).
+- Languages: the interface is in English and German (the German is a draft that a fluent speaker should
+  still check). Readers get their browser's language, or pick one in the footer or in Settings, which is
+  saved on the account (a cookie for visitors); `language` sets what everyone else sees. Posts aren't
+  translated, and the Admin pages, the moderation log's reasons and the command line are English only.
 - Site accent colour: admins set `accent` in Admin › Site settings. It replaces the orange-red of
   the Automatic, Light and Dark themes (made readable the same way; the other themes keep their own
   colours) and colours the ring logo by the site's name and the browser-tab icon, which the server
@@ -341,6 +345,7 @@ as an environment variable (`FEDIBBS_<KEY>`) wins over the file and is locked in
 | `db` | `fedibbs.db` | SQLite file |
 | `name` | `fedibbs` | Instance name |
 | `accent` | `"#e2653f"` | Accent colour of the Automatic, Light and Dark themes, the logo and the browser-tab icon |
+| `language` | `en` | Language for readers who haven't picked one and whose browser asks for none there is: `en` or `de` |
 | `open_signups` | `true` | `false` closes registration |
 | `subforum_css` | `true` | `false` turns off moderators' own CSS for their subforums |
 | `captcha` | `true` | Sign-up asks for the characters in a distorted image (built in; no outside service) |
@@ -433,6 +438,23 @@ each other over signed HTTP. The test checks discovery, follow/accept, backfill,
 directions, posting a thread to a remote subforum, edits and their history, holding a server's
 posts for approval, moving a thread, and federated lock, pin, delete and ban.
 
+## Translating
+
+Each language is one gettext file, `fedibbs/translations/<code>/messages.po`, which any text editor or
+a program like Poedit can open. To start a new one, say French:
+
+```sh
+.venv/bin/python -m fedibbs translations --add fr
+```
+
+Fill in the `msgstr` lines, keeping `%(name)s` parts and HTML tags as they are, and restart the server.
+There's nothing to compile. Texts left empty show in English, so a partial translation is fine.
+
+In the code, text for readers is English and goes through `_("…")`, or `ngettext("%(num)s reply",
+"%(num)s replies", n)` for counts; `N_("…")` marks a label that `tr()` translates where it's shown.
+After changing any, run `python -m fedibbs translations` to update the files; the tests fail until you do.
+What's kept or sent to other servers (moderation log reasons, reports) stays English.
+
 ## Changing the database
 
 Every change to `models.py` that changes the schema needs a migration:
@@ -467,6 +489,9 @@ fedibbs/
   discovery.py      the network directory: finding and crawling other servers
   filters.py        blocked and held word matching
   previews.py       link previews: choosing the link, fetching, image thumbnails
+  i18n.py           the interface in other languages
+  translate.py      updating the translation files from the code
+  translations/     one messages.po per language
   themes.py         the colour themes readers can pick (their colours are in static/style.css)
   brand.py          the ring icon (favicon, SVG and PNG) in the site's accent colour
   ap/

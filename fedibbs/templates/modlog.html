@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Moderation log · {{ settings.instance_name }}{% endblock %}
+{% block title %}{{ _('Moderation log') }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
-<h1>Moderation log</h1>
+<h1>{{ _('Moderation log') }}</h1>
 {% if entries %}
 <table class="list">
-  <thead><tr><th>When</th><th>Where</th><th>Action</th><th>Target</th><th>Reason</th><th>By</th></tr></thead>
+  <thead><tr><th>{{ _('When') }}</th><th>{{ _('Where') }}</th><th>{{ _('Action') }}</th><th>{{ _('Target') }}</th><th>{{ _('Reason') }}</th><th>{{ _('By') }}</th></tr></thead>
   <tbody>
   {% for e in entries %}
     <tr>
       <td>{{ e.created_at|timeago }}</td>
-      <td>{% if e.subforum %}<a href="{{ sf_path(e.subforum) }}">{{ e.subforum.name }}</a>{% else %}instance{% endif %}</td>
-      <td>{{ e.action.replace('_', ' ') }}</td>
+      <td>{% if e.subforum %}<a href="{{ sf_path(e.subforum) }}">{{ e.subforum.name }}</a>{% else %}{{ _('whole site') }}{% endif %}</td>
+      <td>{{ tr(e.action.replace('_', ' ')) }}</td>
       <td class="break">{{ e.target }}</td>
       <td>{{ e.reason or '' }}</td>
       <td>{{ (e.moderator.username if e.moderator.local else e.moderator.handle) if e.moderator else '' }}</td>
@@ -18,5 +18,5 @@
   {% endfor %}
   </tbody>
 </table>
-{% else %}<p class="empty">No moderation actions yet.</p>{% endif %}
+{% else %}<p class="empty">{{ _('No moderation actions yet.') }}</p>{% endif %}
 {% endblock %}

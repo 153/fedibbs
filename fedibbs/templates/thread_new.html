@@ -1,51 +1,49 @@
 {% extends "base.html" %}
 {% from "macros.html" import tag_field, sf_crumbs, editor, live_preview_check, preview_button, attachment_field, draft_notice, draft_discard_form, draft_button %}
-{% block title %}New thread · {{ sf.title or sf.name }}{% endblock %}
+{% block title %}{{ _('New thread') }} · {{ sf.title or sf.name }}{% endblock %}
 {% block content %}
-<div class="crumbs">{{ sf_crumbs(sf) }} › New thread</div>
+<div class="crumbs">{{ sf_crumbs(sf) }} › {{ _('New thread') }}</div>
 <section class="card">
-  <h1>New thread in {{ sf.title or sf.name }}</h1>
-  {% if not sf.local %}<p class="hint">This subforum is hosted on {{ sf.domain }}. Your thread will be sent there and shared with its subscribers.</p>{% endif %}
+  <h1>{{ _('New thread in %(subforum)s', subforum=sf.title or sf.name) }}</h1>
+  {% if not sf.local %}<p class="hint">{{ _('This subforum is hosted on %(domain)s. Your thread will be sent there and shared with its subscribers.', domain=sf.domain) }}</p>{% endif %}
   {{ draft_notice(draft, draft_loaded, draft_next) }}
   <form method="post" action="{{ sf_path(sf) }}/new" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if crosspost %}
     <input type="hidden" name="crosspost" value="{{ crosspost.id }}">
-    <p class="hint">A crosspost of <a href="/t/{{ crosspost.id }}">{{ crosspost.title }}</a>. Change what you like: it's a thread
-      of its own, with its own replies, and the two link to each other.
-      {%- if crosspost.attachments or crosspost.poll %} Its files and poll aren't copied.{% endif %}</p>
+    <p class="hint">{{ _('A crosspost of <a href="%(url)s">%(title)s</a>. Change what you like: it\'s a thread of its own, with its own replies, and the two link to each other.', url='/t/' ~ crosspost.id, title=crosspost.title) }}{%- if crosspost.attachments or crosspost.poll %} {{ _("Its files and poll aren't copied.") }}{% endif %}</p>
     {% endif %}
     {% if sf.local %}{{ tag_field(sf, tags, tag_id, tag_name) }}{% endif %}
-    <label>Title <input name="title" required maxlength="300" value="{{ title or '' }}"></label>
-    <label for="body">Body</label>
+    <label>{{ _('Title') }} <input name="title" required maxlength="300" value="{{ title or '' }}"></label>
+    <label for="body">{{ _('Body') }}</label>
     {{ editor(body or '', fmt, rows=12) }}
     {{ attachment_field() }}
     <details class="poll-new"{% if poll_options %} open{% endif %}>
-      <summary>Add a poll</summary>
-      <p class="hint">The thread's title is the question. Leave the options empty for no poll.</p>
-      <label>Options, one per line (2 to 10)
-        <textarea name="poll_options" rows="4" maxlength="2200" placeholder="Yes&#10;No&#10;Not sure">{{ poll_options or '' }}</textarea></label>
+      <summary>{{ _('Add a poll') }}</summary>
+      <p class="hint">{{ _("The thread's title is the question. Leave the options empty for no poll.") }}</p>
+      <label>{{ _('Options, one per line (2 to 10)') }}
+        <textarea name="poll_options" rows="4" maxlength="2200" placeholder="{{ _('Yes&#10;No&#10;Not sure') }}">{{ poll_options or '' }}</textarea></label>
       <label class="check"><input type="checkbox" name="poll_multiple" value="true"{% if poll_multiple %} checked{% endif %}>
-        People can choose more than one</label>
-      <label>Closes
+        {{ _('People can choose more than one') }}</label>
+      <label>{{ _('Closes') }}
         <select name="poll_duration">
-          {%- for key, (label, _) in durations.items() %}
-          <option value="{{ key }}"{% if key == (poll_duration or '') %} selected{% endif %}>{{ 'Never' if not key else 'After ' ~ label }}</option>
+          {%- for key, (label, _length) in durations.items() %}
+          <option value="{{ key }}"{% if key == (poll_duration or '') %} selected{% endif %}>{{ _('Never') if not key else _('After %(time)s', time=tr(label)) }}</option>
           {%- endfor %}
         </select></label>
-      {% if not sf.local %}<p class="hint">{{ sf.domain }} may not show polls: if it doesn't, people there see the options as a list with a link to vote here.</p>{% endif %}
+      {% if not sf.local %}<p class="hint">{{ _("%(domain)s may not show polls: if it doesn't, people there see the options as a list with a link to vote here.", domain=sf.domain) }}</p>{% endif %}
     </details>
     {% if sf.nsfw %}
     <label class="check"><input type="checkbox" checked disabled> NSFW</label>
-    <p class="hint">{{ sf.title }} is an NSFW subforum, so every thread in it is marked NSFW.</p>
+    <p class="hint">{{ _('%(subforum)s is an NSFW subforum, so every thread in it is marked NSFW.', subforum=sf.title) }}</p>
     {% else %}
-    <label class="check"><input type="checkbox" name="nsfw" value="true"{% if nsfw %} checked{% endif %}> NSFW: this thread has adult content</label>
+    <label class="check"><input type="checkbox" name="nsfw" value="true"{% if nsfw %} checked{% endif %}> {{ _('NSFW: this thread has adult content') }}</label>
     {% endif %}
     <label class="check subscribe-check"><input type="checkbox" name="subscribe" value="true"{% if subscribe %} checked{% endif %}>
-      Notify me of replies to this thread</label>
+      {{ _('Notify me of replies to this thread') }}</label>
     {{ live_preview_check() }}
     <div class="form-actions">
-      <button class="btn">Post thread</button>
+      <button class="btn">{{ _('Post thread') }}</button>
       {{ draft_button(draft_key, draft and not draft_loaded) }}
       {{ preview_button() }}
     </div>

@@ -1,46 +1,44 @@
 {% extends "base.html" %}
 {% from "macros.html" import author_link, sf_link, pager %}
-{% block title %}{% if q %}{{ q }} · {% endif %}Search · {{ settings.instance_name }}{% endblock %}
+{% block title %}{% if q %}{{ q }} · {% endif %}{{ _('Search') }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
-<h1>Search</h1>
+<h1>{{ _('Search') }}</h1>
 <form class="searchbig" action="/search" method="get">
-  <input name="q" value="{{ q }}" placeholder="Words, &quot;a phrase&quot;, or !forum@server, @user@server, a URL" aria-label="Search for">
-  <button class="btn">Search</button>
+  <input name="q" value="{{ q }}" placeholder="{{ _('Words, &quot;a phrase&quot;, or !forum@server, @user@server, a URL') }}" aria-label="{{ _('Search for') }}">
+  <button class="btn">{{ _('Search') }}</button>
   <details class="search-filters"{% if f or by or sort == 'new' %} open{% endif %}>
-    <summary>Filters</summary>
+    <summary>{{ _('Filters') }}</summary>
     <div class="row-form">
-      <label>In subforum <input name="f" value="{{ f }}" placeholder="name or name@server"></label>
-      <label>By <input name="by" value="{{ by }}" placeholder="username or user@server"></label>
-      <label>Order <select name="sort">
-        <option value="relevance"{% if sort != 'new' %} selected{% endif %}>Best match</option>
-        <option value="new"{% if sort == 'new' %} selected{% endif %}>Newest first</option>
+      <label>{{ _('In subforum') }} <input name="f" value="{{ f }}" placeholder="{{ _('name or name@server') }}"></label>
+      <label>{{ _('By') }} <input name="by" value="{{ by }}" placeholder="{{ _('username or user@server') }}"></label>
+      <label>{{ _('Order') }} <select name="sort">
+        <option value="relevance"{% if sort != 'new' %} selected{% endif %}>{{ _('Best match') }}</option>
+        <option value="new"{% if sort == 'new' %} selected{% endif %}>{{ _('Newest first') }}</option>
       </select></label>
     </div>
   </details>
 </form>
-<p class="hint">Finds threads and replies containing all the words (in any form: "reply" also finds "replies").
-  Put words in quotes to find them together. To join a subforum on another server, enter its handle,
-  for example <code>!technology@lemmy.example</code>.</p>
+<p class="hint">{{ _('Finds threads and replies containing all the words (in any form: "reply" also finds "replies"). Put words in quotes to find them together. To join a subforum on another server, enter its handle, for example <code>!technology@lemmy.example</code>.') }}</p>
 {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
 {% if q and not error %}
   {% if results_sf %}
-  <h2>Subforums</h2>
+  <h2>{{ _('Subforums') }}</h2>
   <ul class="plain">{% for sf in results_sf %}<li>{{ sf_link(sf) }}</li>{% endfor %}</ul>
   {% endif %}
-  <h2>Posts{% if total %} <span class="meta">({{ total }})</span>{% endif %}</h2>
+  <h2>{{ _('Posts') }}{% if total %} <span class="meta">({{ total }})</span>{% endif %}</h2>
   {% if hits %}
   <ol class="search-hits" data-page-items="hits">
     {% for h in hits %}
     <li class="search-hit">
       <a class="title{% if unread.get(h.thread.id) %} unread{% endif %}" href="{{ '/t/' ~ h.thread.id if h.kind == 't' else '/p/' ~ h.item.id }}">{{ h.thread.title }}</a>
-      {% if h.kind == 'p' %}<span class="meta">(reply)</span>{% endif %}
+      {% if h.kind == 'p' %}<span class="meta">{{ _('(reply)') }}</span>{% endif %}
       <div class="snippet">{{ h.snippet|safe }}</div>
-      <div class="meta">by {{ author_link(h.item.author) }} in {{ sf_link(h.thread.subforum) }}
+      <div class="meta">{{ _('by %(name)s in %(subforum)s', name=author_link(h.item.author), subforum=sf_link(h.thread.subforum)) }}
         · <time title="{{ h.item.created_at|iso }}">{{ h.item.created_at|timeago }}</time></div>
     </li>
     {% endfor %}
   </ol>
   {{ pager(page, pages, base) }}
-  {% else %}<p class="empty">Nothing found.</p>{% endif %}
+  {% else %}<p class="empty">{{ _('Nothing found.') }}</p>{% endif %}
 {% endif %}
 {% endblock %}

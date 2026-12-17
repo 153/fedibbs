@@ -1,39 +1,39 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Sign up' if mode == 'register' else 'Log in' }} · {{ settings.instance_name }}{% endblock %}
+{% block title %}{{ _('Sign up') if mode == 'register' else _('Log in') }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <section class="narrow card">
   {% if mode == 'register' %}
-    <h1>Create an account</h1>
+    <h1>{{ _('Create an account') }}</h1>
     <form method="post" action="/register">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label>Username <input name="username" value="{{ username or '' }}" required pattern="[a-z0-9_]{2,32}" autocomplete="username"></label>
-      <p class="hint">2–32 characters: lowercase letters, digits, underscore. Your handle will be <code>@name@{{ settings.domain }}</code>.</p>
-      <label>Display name (optional) <input name="display_name" value="{{ display_name or '' }}"></label>
-      <label>Password <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <label>{{ _('Username') }} <input name="username" value="{{ username or '' }}" required pattern="[a-z0-9_]{2,32}" autocomplete="username"></label>
+      <p class="hint">{{ _('2–32 characters: lowercase letters, digits, underscore. Your handle will be <code>@name@%(domain)s</code>.', domain=settings.domain) }}</p>
+      <label>{{ _('Display name (optional)') }} <input name="display_name" value="{{ display_name or '' }}"></label>
+      <label>{{ _('Password') }} <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
       {% if captcha_id %}
       <div class="captcha">
-        <label for="captcha">Type the characters in the image</label>
-        <img src="/captcha/{{ captcha_id }}.png" width="260" height="80" alt="A distorted image of 5 letters and digits">
+        <label for="captcha">{{ _('Type the characters in the image') }}</label>
+        <img src="/captcha/{{ captcha_id }}.png" width="260" height="80" alt="{{ _('A distorted image of 5 letters and digits') }}">
         <input id="captcha" name="captcha" required autocomplete="off" autocapitalize="characters" spellcheck="false"
                maxlength="12" inputmode="text">
-        <p class="hint">Not case-sensitive. Can't read it? <a href="/register">Show a different image</a>.</p>
+        <p class="hint">{{ _('Not case-sensitive. Can\'t read it? <a href="/register">Show a different image</a>.') }}</p>
       </div>
       {% endif %}
-      <label class="check"><input type="checkbox" name="show_nsfw" value="true"> I'm 18 or older and want to see NSFW content</label>
-      <p class="hint">Optional. You can change it later in your settings.</p>
-      <button class="btn">Sign up</button>
+      <label class="check"><input type="checkbox" name="show_nsfw" value="true"> {{ _("I'm 18 or older and want to see NSFW content") }}</label>
+      <p class="hint">{{ _('Optional. You can change it later in your settings.') }}</p>
+      <button class="btn">{{ _('Sign up') }}</button>
     </form>
-    <p>Already have an account? <a href="/login">Log in</a></p>
+    <p>{{ _('Already have an account? <a href="/login">Log in</a>') }}</p>
   {% else %}
-    <h1>Log in</h1>
+    <h1>{{ _('Log in') }}</h1>
     <form method="post" action="/login">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="next" value="{{ request.query_params.get('next', '/') }}">
-      <label>Username <input name="username" value="{{ username or '' }}" required autocomplete="username"></label>
-      <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
-      <button class="btn">Log in</button>
+      <label>{{ _('Username') }} <input name="username" value="{{ username or '' }}" required autocomplete="username"></label>
+      <label>{{ _('Password') }} <input type="password" name="password" required autocomplete="current-password"></label>
+      <button class="btn">{{ _('Log in') }}</button>
     </form>
-    {% if settings.open_signups %}<p>No account? <a href="/register">Sign up</a></p>{% endif %}
+    {% if settings.open_signups %}<p>{{ _('No account? <a href="/register">Sign up</a>') }}</p>{% endif %}
   {% endif %}
 </section>
 {% endblock %}

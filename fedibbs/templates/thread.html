@@ -1,133 +1,132 @@
 {% extends "base.html" %}
 {% from "macros.html" import bulk_icon, tag_field, tag_chip, sf_crumbs, author_link, author_card_name, sf_link, pager, avatar, editor, live_preview_check, preview_button, signature, post_extras, author_stats, like_bar, attachment_field, draft_notice, draft_discard_form, draft_button, poll_box %}
 {% block title %}{{ thread.title }} · {{ sf.title or sf.name }}{% endblock %}
-{% block head %}{% if not thread.deleted and open_to_guests(thread.subforum) %}<link rel="alternate" type="application/atom+xml" title="{{ thread.title }}: replies" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
+{% block head %}{% if not thread.deleted and open_to_guests(thread.subforum) %}<link rel="alternate" type="application/atom+xml" title="{{ _('%(title)s: replies', title=thread.title) }}" href="/t/{{ thread.id }}/feed.atom">{% endif %}{% endblock %}
 {% block content %}
 <div class="crumbs">{{ sf_crumbs(sf) }}</div>
 <div class="heading-row">
   {% if bulk %}<span class="heading-tools">{{ bulk_icon('/t/' ~ thread.id, bulk_open) }}</span>{% endif %}
   <h1>{% if thread.tag %}{{ tag_chip(thread.tag, sf_path(sf) ~ '?tag=' ~ thread.tag.id) }} {% endif %}{{ thread.title }}
-    {% if thread.pinned %}<span class="tag">Pinned</span>{% endif %}
-    {% if thread.locked %}<span class="tag muted">Locked</span>{% endif %}
-    {% if thread.is_nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
-    {% if thread.held %}<span class="tag">Waiting for approval</span>{% elif thread.deleted %}<span class="tag danger">Deleted</span>{% endif %}
+    {% if thread.pinned %}<span class="tag">{{ _('Pinned') }}</span>{% endif %}
+    {% if thread.locked %}<span class="tag muted">{{ _('Locked') }}</span>{% endif %}
+    {% if thread.is_nsfw %}<span class="tag danger" title="{{ _('Adult content') }}">NSFW</span>{% endif %}
+    {% if thread.held %}<span class="tag">{{ _('Waiting for approval') }}</span>{% elif thread.deleted %}<span class="tag danger">{{ _('Deleted') }}</span>{% endif %}
   </h1>
 </div>
 
 <div class="thread-tools">
-{% if not thread.deleted and open_to_guests(thread.subforum) %}<a class="feed-link" href="/t/{{ thread.id }}/feed.atom" title="Follow this thread in a feed reader">Atom feed</a>{% endif %}
+{% if not thread.deleted and open_to_guests(thread.subforum) %}<a class="feed-link" href="/t/{{ thread.id }}/feed.atom" title="{{ _('Follow this thread in a feed reader') }}">{{ _('Atom feed') }}</a>{% endif %}
 {% set nsfw_to, nsfw_why = nsfw_choice %}
 {% if nsfw_to is not none %}
 <form class="inline" method="post" action="/t/{{ thread.id }}/nsfw">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="nsfw" value="{{ 'true' if nsfw_to else 'false' }}">
-  <button class="link">{{ 'Mark NSFW' if nsfw_to else 'Remove NSFW mark' }}</button>
+  <button class="link">{{ _('Mark NSFW') if nsfw_to else _('Remove NSFW mark') }}</button>
 </form>
 {% elif nsfw_why %}<span class="meta">{{ nsfw_why }}</span>{% endif %}
 {% if can_tag and (tag_choices or sf.open_tags) %}
 <details class="inline-menu tag-menu">
-  <summary class="link">{{ 'Change tag' if thread.tag else 'Add a tag' }}</summary>
+  <summary class="link">{{ _('Change tag') if thread.tag else _('Add a tag') }}</summary>
   <form method="post" action="/t/{{ thread.id }}/tag">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {{ tag_field(sf, tag_choices, thread.tag_id, label=False) }}
-    <button class="btn small">Save</button>
+    <button class="btn small">{{ _('Save') }}</button>
   </form>
 </details>
 {% endif %}
 {% if user %}
-<a href="/t/{{ thread.id }}/unread">First unread post</a>
-{% if can_crosspost %}<a href="/t/{{ thread.id }}/crosspost" title="Post it in another subforum too">Crosspost</a>{% endif %}
+<a href="/t/{{ thread.id }}/unread">{{ _('First unread post') }}</a>
+{% if can_crosspost %}<a href="/t/{{ thread.id }}/crosspost" title="{{ _('Post it in another subforum too') }}">{{ _('Crosspost') }}</a>{% endif %}
 <form class="inline thread-sub" method="post" action="/t/{{ thread.id }}/subscribe">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="on" value="{{ 'false' if subscribed else 'true' }}">
-  {% if subscribed %}<span class="meta">You're notified of new replies.</span> <button class="link">Unsubscribe</button>
-  {% else %}<button class="link">Subscribe to replies</button>{% endif %}
+  {% if subscribed %}<span class="meta">{{ _("You're notified of new replies.") }}</span> <button class="link">{{ _('Unsubscribe') }}</button>
+  {% else %}<button class="link">{{ _('Subscribe to replies') }}</button>{% endif %}
 </form>
 {% endif %}
 </div>
 
 {% if crossposts %}
-<p class="crossposts meta">Also posted in
-  {% for t in crossposts %}<a href="/t/{{ t.id }}">{{ t.subforum.title or t.subforum.name }}</a> ({{ t.reply_count }} {{ 'reply' if t.reply_count == 1 else 'replies' }}){{ ', ' if not loop.last }}{% endfor %}</p>
+<p class="crossposts meta">{{ _('Also posted in') }}
+  {% for t in crossposts %}<a href="/t/{{ t.id }}">{{ t.subforum.title or t.subforum.name }}</a> ({{ ngettext('%(num)s reply', '%(num)s replies', t.reply_count) }}){{ ', ' if not loop.last }}{% endfor %}</p>
 {% endif %}
 {% if is_mod %}
 <div class="modbar">
-  <span>Moderation:</span>
+  <span>{{ _('Moderation:') }}</span>
   <form class="inline" method="post" action="/t/{{ thread.id }}/lock">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="lock" value="{{ 'false' if thread.locked else 'true' }}">
-    <button class="link">{{ 'Unlock' if thread.locked else 'Lock' }}</button>
+    <button class="link">{{ _('Unlock') if thread.locked else _('Lock') }}</button>
   </form>
   <form class="inline" method="post" action="/t/{{ thread.id }}/pin">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="pin" value="{{ 'false' if thread.pinned else 'true' }}">
-    <button class="link">{{ 'Unpin' if thread.pinned else 'Pin' }}</button>
+    <button class="link">{{ _('Unpin') if thread.pinned else _('Pin') }}</button>
   </form>
   {% if move_targets %}
   <details class="inline-menu">
-    <summary class="link">Move</summary>
+    <summary class="link">{{ _('Move') }}</summary>
     <form method="post" action="/t/{{ thread.id }}/move">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <select name="to" aria-label="Move to">
+      <select name="to" aria-label="{{ _('Move to') }}">
         {% for t in move_targets %}<option value="{{ t.id }}">{{ t.title or t.name }}</option>{% endfor %}
       </select>
-      <input name="reason" placeholder="Reason (optional)" class="small-input">
-      <button class="btn small">Move thread</button>
+      <input name="reason" placeholder="{{ _('Reason (optional)') }}" class="small-input">
+      <button class="btn small">{{ _('Move thread') }}</button>
     </form>
   </details>
   {% endif %}
   {% if sf.local and not thread.deleted %}
   <details class="inline-menu">
-    <summary class="link">Merge</summary>
+    <summary class="link">{{ _('Merge') }}</summary>
     <form method="post" action="/t/{{ thread.id }}/merge">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label>Merge this thread into
-        <input name="into" required placeholder="The other thread's address" autocomplete="off"></label>
-      <p class="hint">This opening post and its replies become replies there, in date order, and this address leads
-        there. Other servers keep showing two threads.</p>
-      <input name="reason" maxlength="500" placeholder="Reason (optional)" aria-label="Reason">
-      <button class="btn small">Merge thread</button>
+      <label>{{ _('Merge this thread into') }}
+        <input name="into" required placeholder="{{ _("The other thread's address") }}" autocomplete="off"></label>
+      <p class="hint">{{ _('This opening post and its replies become replies there, in date order, and this address leads there. Other servers keep showing two threads.') }}</p>
+      <input name="reason" maxlength="500" placeholder="{{ _('Reason (optional)') }}" aria-label="{{ _('Reason') }}">
+      <button class="btn small">{{ _('Merge thread') }}</button>
     </form>
   </details>
   {% endif %}
   {% if not thread.deleted %}
   <form class="inline" method="post" action="/t/{{ thread.id }}/delete">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input name="reason" placeholder="Reason (optional)" class="small-input">
-    <button class="link danger">Delete thread</button>
+    <input name="reason" placeholder="{{ _('Reason (optional)') }}" class="small-input">
+    <button class="link danger">{{ _('Delete thread') }}</button>
   </form>
   {% endif %}
 </div>
 {% endif %}
 
 {% if fetching_comments %}
-<p class="notice">Fetching earlier comments from {{ thread.ap_id.split('/')[2] }}. <a href="/t/{{ thread.id }}?page={{ page }}">Reload</a> in a moment to see them.</p>
+<p class="notice">{{ _('Fetching earlier comments from %(domain)s. <a href="%(url)s">Reload</a> in a moment to see them.', domain=thread.ap_id.split('/')[2], url='/t/' ~ thread.id ~ '?page=' ~ page) }}</p>
 {% endif %}
 {{ pager(page, pages, '/t/' ~ thread.id) }}
 
 <div data-bulk-scope{% if bulk and not bulk_open %} class="bulk-closed"{% endif %}>
 {% if bulk %}
-<form id="bulk" class="bulk-bar" method="post" action="/t/{{ thread.id }}/bulk" data-bulk data-bulk-noun="reply replies">
+<form id="bulk" class="bulk-bar" method="post" action="/t/{{ thread.id }}/bulk" data-bulk data-bulk-of="replies">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="page" value="{{ page }}">
-  <label class="check inline-check"><input type="checkbox" data-bulk-all> All replies on this page</label>
-  <span class="meta" data-bulk-count>None selected</span>
-  <select name="action" aria-label="What to do with the selected replies" required>
-    <option value="">With the selected replies…</option>
-    <option value="delete">Delete them</option>
-    <option value="approve">Approve the ones waiting</option>
-    <option value="split">Split them into a new thread</option>
-    <option value="ban">Ban their authors from this subforum</option>
+  <label class="check inline-check"><input type="checkbox" data-bulk-all> {{ _('All replies on this page') }}</label>
+  <span class="meta" data-bulk-count>{{ _('None selected') }}</span>
+  <select name="action" aria-label="{{ _('What to do with the selected replies') }}" required>
+    <option value="">{{ _('With the selected replies…') }}</option>
+    <option value="delete">{{ _('Delete them') }}</option>
+    <option value="approve">{{ _('Approve the ones waiting') }}</option>
+    <option value="split">{{ _('Split them into a new thread') }}</option>
+    <option value="ban">{{ _('Ban their authors from this subforum') }}</option>
   </select>
-  <input name="title" maxlength="300" placeholder="The new thread's title" aria-label="The new thread's title" data-bulk-for="split">
-  {% if move_targets %}<select name="to" aria-label="Subforum for the new thread" data-bulk-for="split">
-    <option value="{{ sf.id }}">in {{ sf.title or sf.name }}</option>
-    {% for t in move_targets %}<option value="{{ t.id }}">in {{ t.title or t.name }}</option>{% endfor %}
+  <input name="title" maxlength="300" placeholder="{{ _("The new thread's title") }}" aria-label="{{ _("The new thread's title") }}" data-bulk-for="split">
+  {% if move_targets %}<select name="to" aria-label="{{ _('Subforum for the new thread') }}" data-bulk-for="split">
+    <option value="{{ sf.id }}">{{ _('in %(subforum)s', subforum=sf.title or sf.name) }}</option>
+    {% for t in move_targets %}<option value="{{ t.id }}">{{ _('in %(name)s', name=t.title or t.name) }}</option>{% endfor %}
   </select>{% endif %}
-  <label class="check inline-check" data-bulk-for="split"><input type="checkbox" name="and_after" value="true"> And every reply after the first one selected</label>
-  <select name="duration" aria-label="How long" data-bulk-for="ban">{% for key, (label, _) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
-  <input name="reason" maxlength="500" placeholder="Reason (optional, for the log)" aria-label="Reason" data-bulk-for="delete ban split">
-  <button class="btn small" data-bulk-go>Apply</button>
+  <label class="check inline-check" data-bulk-for="split"><input type="checkbox" name="and_after" value="true"> {{ _('And every reply after the first one selected') }}</label>
+  <select name="duration" aria-label="{{ _('How long') }}" data-bulk-for="ban">{% for key, (label, _length) in durations.items() %}<option value="{{ key }}">{{ tr(label) }}</option>{% endfor %}</select>
+  <input name="reason" maxlength="500" placeholder="{{ _('Reason (optional, for the log)') }}" aria-label="{{ _('Reason') }}" data-bulk-for="delete ban split">
+  <button class="btn small" data-bulk-go>{{ _('Apply') }}</button>
 </form>
 {% endif %}
 <div class="posts"{% if user and user.scroll_threads %} data-page-items="posts"{% endif %}>
@@ -136,19 +135,19 @@
   <aside class="post-author">
     {{ avatar(thread.author) }}
     {{ author_card_name(thread.author) }}
-    <div class="meta">Thread starter</div>
+    <div class="meta">{{ _('Thread starter') }}</div>
     {{ author_stats(thread.author, likes_received[thread.author_id], post_counts[thread.author_id]) }}
   </aside>
   <div class="post-body">
     <div class="post-meta">
-      {% if 'op' in new_keys %}<span class="tag new">New</span>{% endif %}
+      {% if 'op' in new_keys %}<span class="tag new">{{ _('New') }}</span>{% endif %}
       <time title="{{ thread.created_at|iso }}">{{ thread.created_at|timeago }}</time>
-      {% if thread.updated_at %} · {% if ('t' ~ thread.id) in history_links %}<a href="/t/{{ thread.id }}/history" title="See earlier versions">edited {{ thread.updated_at|timeago }}</a>{% else %}edited {{ thread.updated_at|timeago }}{% endif %}{% endif %}
-      {% if not thread.local %} · <a href="{{ thread.url or thread.ap_id }}" rel="nofollow noopener">original</a>
-      {% elif not sf.local and not thread.held and not thread.deleted %} · <a href="/t/{{ thread.id }}/remote" rel="nofollow" title="This thread on {{ sf.domain }}, the forum's server">on {{ sf.domain }}</a>{% endif %}
-      {% if not thread.deleted %}<button type="button" class="link copy-link" data-copy-text="{{ thread.ap_id }}" title="Copy this thread's address ({{ thread.ap_id }}), which works in any fediverse search" hidden>copy link</button>{% endif %}
+      {% if thread.updated_at %} · {% if ('t' ~ thread.id) in history_links %}<a href="/t/{{ thread.id }}/history" title="{{ _('See earlier versions') }}">{{ _('edited %(time)s', time=thread.updated_at|timeago) }}</a>{% else %}{{ _('edited %(time)s', time=thread.updated_at|timeago) }}{% endif %}{% endif %}
+      {% if not thread.local %} · <a href="{{ thread.url or thread.ap_id }}" rel="nofollow noopener">{{ _('original') }}</a>
+      {% elif not sf.local and not thread.held and not thread.deleted %} · <a href="/t/{{ thread.id }}/remote" rel="nofollow" title="{{ _("This thread on %(domain)s, the forum's server", domain=sf.domain) }}">{{ _('on %(domain)s', domain=sf.domain) }}</a>{% endif %}
+      {% if not thread.deleted %}<button type="button" class="link copy-link" data-copy-text="{{ thread.ap_id }}" title="{{ _("Copy this thread's address (%(address)s), which works in any fediverse search", address=thread.ap_id) }}" hidden>{{ _('copy link') }}</button>{% endif %}
     </div>
-    {% if thread.held %}<p class="held-note">Only you and the moderators can see this until a moderator approves it.{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">Review it in the reports queue.</a>{% endif %}</p>{% endif %}
+    {% if thread.held %}<p class="held-note">{{ _('Only you and the moderators can see this until a moderator approves it.') }}{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">{{ _('Review it in the reports queue.') }}</a>{% endif %}</p>{% endif %}
     <div class="content">{{ thread.content_html|local_links(thread.object_links) }}</div>
     {% if poll %}{{ poll_box(poll, thread, csrf) }}{% endif %}
     {{ post_extras(thread) }}
@@ -157,25 +156,25 @@
     <div class="post-actions">
       {{ like_bar(thread, 't' ~ thread.id, '/t/' ~ thread.id ~ '/like', likers.get('t' ~ thread.id, []), ('t' ~ thread.id) in liked, user, csrf) }}
       {% if user %}
-      {% if can_reply and not thread.deleted %}<a class="quote-link" data-quote="op" href="/t/{{ thread.id }}?page={{ page }}&amp;quote=op#reply">Quote</a>{% endif %}
-      {% if thread.author_id == user.id and thread.local and (thread.held or not thread.deleted) %}<a href="/t/{{ thread.id }}/edit">Edit</a>{% endif %}
+      {% if can_reply and not thread.deleted %}<a class="quote-link" data-quote="op" href="/t/{{ thread.id }}?page={{ page }}&amp;quote=op#reply">{{ _('Quote') }}</a>{% endif %}
+      {% if thread.author_id == user.id and thread.local and (thread.held or not thread.deleted) %}<a href="/t/{{ thread.id }}/edit">{{ _('Edit') }}</a>{% endif %}
       {% if thread.author_id == user.id and (thread.held or not thread.deleted) and not is_mod %}
         <form class="inline" method="post" action="/t/{{ thread.id }}/delete">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button>
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">{{ _('Delete') }}</button>
         </form>
       {% endif %}
-      {% if thread.author_id != user.id and not thread.deleted %}<a class="report-link" href="/t/{{ thread.id }}/report">Report</a>{% endif %}
+      {% if thread.author_id != user.id and not thread.deleted %}<a class="report-link" href="/t/{{ thread.id }}/report">{{ _('Report') }}</a>{% endif %}
       {% if not thread.deleted or thread.held %}
         <form class="inline" method="post" action="/t/{{ thread.id }}/bookmark">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="on" value="{{ 'false' if 'op' in bookmarked else 'true' }}">
-          <button class="link{% if 'op' in bookmarked %} on{% endif %}" title="{{ 'Remove from your bookmarks' if 'op' in bookmarked else 'Save to your bookmarks' }}">{{ 'Bookmarked' if 'op' in bookmarked else 'Bookmark' }}</button>
+          <button class="link{% if 'op' in bookmarked %} on{% endif %}" title="{{ _('Remove from your bookmarks') if 'op' in bookmarked else _('Save to your bookmarks') }}">{{ _('Bookmarked') if 'op' in bookmarked else _('Bookmark') }}</button>
         </form>
       {% endif %}
       {% if is_mod and thread.author_id != user.id %}
         <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="target" value="{{ thread.author.handle }}">
-          <button class="link danger">Ban author</button>
+          <button class="link danger">{{ _('Ban author') }}</button>
         </form>
       {% endif %}
       {% endif %}
@@ -187,45 +186,45 @@
 
 {% for p in posts %}
 {% if p.id in split_off %}
-<p class="split-note meta" id="p{{ p.id }}">{% if split_off[p.id] %}Replies from here were split off into <a href="/t/{{ split_off[p.id].id }}">{{ split_off[p.id].title }}</a>.{% else %}Replies from here were split off into another thread.{% endif %}</p>
+<p class="split-note meta" id="p{{ p.id }}">{% if split_off[p.id] %}{{ _('Replies from here were split off into <a href="%(url)s">%(title)s</a>.', url='/t/' ~ split_off[p.id].id, title=split_off[p.id].title) }}{% else %}{{ _('Replies from here were split off into another thread.') }}{% endif %}</p>
 {% continue %}
 {% endif %}
-{% if p.author_id in ignored %}<details class="ignored-post"><summary>A reply by {{ p.author.name }}, whom you're ignoring. Show it</summary>{% endif %}
+{% if p.author_id in ignored %}<details class="ignored-post"><summary>{{ _("A reply by %(name)s, whom you're ignoring. Show it", name=p.author.name) }}</summary>{% endif %}
 <article class="post{% if p.deleted %} deleted{% endif %}" id="p{{ p.id }}">
-  {% if bulk and not p.deleted %}<input type="checkbox" class="bulk-pick" name="post_id" value="{{ p.id }}" form="bulk" aria-label="Select the reply by {{ p.author.name }}">{% endif %}
+  {% if bulk and not p.deleted %}<input type="checkbox" class="bulk-pick" name="post_id" value="{{ p.id }}" form="bulk" aria-label="{{ _('Select the reply by %(name)s', name=p.author.name) }}">{% endif %}
   <aside class="post-author">
     {{ avatar(p.author) }}
     {{ author_card_name(p.author) }}
-    {% if p.author_id == thread.author_id %}<div class="meta">OP</div>{% endif %}
+    {% if p.author_id == thread.author_id %}<div class="meta">{{ _('OP') }}</div>{% endif %}
     {{ author_stats(p.author, likes_received[p.author_id], post_counts[p.author_id]) }}
   </aside>
   <div class="post-body">
     <div class="post-meta">
-      {% if ('p' ~ p.id) in new_keys %}<span class="tag new">New</span>{% endif %}
+      {% if ('p' ~ p.id) in new_keys %}<span class="tag new">{{ _('New') }}</span>{% endif %}
       <a href="#p{{ p.id }}"><time title="{{ p.created_at|iso }}">{{ p.created_at|timeago }}</time></a>
-      {% if p.updated_at %} · {% if ('p' ~ p.id) in history_links %}<a href="/p/{{ p.id }}/history" title="See earlier versions">edited</a>{% else %}edited{% endif %}{% endif %}
-      {% if p.parent and not p.parent.deleted %} · replying to <a href="/p/{{ p.parent.id }}">{{ p.parent.author.name }}</a>{% endif %}
-      {% if not p.local %} · <a href="{{ p.url or p.ap_id }}" rel="nofollow noopener">original</a>
-      {% elif not sf.local and not p.held and not p.deleted %} · <a href="/p/{{ p.id }}/remote" rel="nofollow" title="This reply on {{ sf.domain }}, the forum's server">on {{ sf.domain }}</a>{% endif %}
-      {% if not p.deleted %}<button type="button" class="link copy-link" data-copy-text="{{ p.ap_id }}" title="Copy this reply's address ({{ p.ap_id }}), which works in any fediverse search" hidden>copy link</button>{% endif %}
+      {% if p.updated_at %} · {% if ('p' ~ p.id) in history_links %}<a href="/p/{{ p.id }}/history" title="{{ _('See earlier versions') }}">{{ _('edited') }}</a>{% else %}{{ _('edited') }}{% endif %}{% endif %}
+      {% if p.parent and not p.parent.deleted %} · {{ _('replying to <a href="%(url)s">%(name)s</a>', url='/p/' ~ p.parent.id, name=p.parent.author.name) }}{% endif %}
+      {% if not p.local %} · <a href="{{ p.url or p.ap_id }}" rel="nofollow noopener">{{ _('original') }}</a>
+      {% elif not sf.local and not p.held and not p.deleted %} · <a href="/p/{{ p.id }}/remote" rel="nofollow" title="{{ _("This reply on %(domain)s, the forum's server", domain=sf.domain) }}">{{ _('on %(domain)s', domain=sf.domain) }}</a>{% endif %}
+      {% if not p.deleted %}<button type="button" class="link copy-link" data-copy-text="{{ p.ap_id }}" title="{{ _("Copy this reply's address (%(address)s), which works in any fediverse search", address=p.ap_id) }}" hidden>{{ _('copy link') }}</button>{% endif %}
     </div>
-    {% if p.id in merged_titles and not p.deleted %}<p class="meta merged-note">Opened the thread “{{ merged_titles[p.id] }}”, since merged into this one.</p>{% endif %}
+    {% if p.id in merged_titles and not p.deleted %}<p class="meta merged-note">{{ _('Opened the thread “%(title)s”, since merged into this one.', title=merged_titles[p.id]) }}</p>{% endif %}
     {% if p.held %}
-      <p class="held-note">Waiting for a moderator's approval: only {{ 'you' if user and p.author_id == user.id else 'its author' }} and the moderators can see it.{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">Review it in the reports queue.</a>{% endif %}</p>
+      <p class="held-note">{{ _("Waiting for a moderator's approval: only you and the moderators can see it.") if user and p.author_id == user.id else _("Waiting for a moderator's approval: only its author and the moderators can see it.") }}{% if is_mod %} <a href="/reports{{ '?f=' ~ sf.name if sf.local else '' }}">{{ _('Review it in the reports queue.') }}</a>{% endif %}</p>
       <div class="content">{{ p.content_html|local_links(p.object_links) }}</div>
       {% if user and p.author_id == user.id %}
       <div class="post-actions">
-        {% if p.local %}<a href="/p/{{ p.id }}/edit">Edit</a>{% endif %}
+        {% if p.local %}<a href="/p/{{ p.id }}/edit">{{ _('Edit') }}</a>{% endif %}
         <form class="inline" method="post" action="/p/{{ p.id }}/delete">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button>
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">{{ _('Delete') }}</button>
         </form>
       </div>
       {% endif %}
     {% elif p.deleted %}
-      <div class="content muted">[deleted]{% if is_mod %}<details><summary>show</summary>{{ p.content_html|local_links(p.object_links) }}</details>{% endif %}</div>
+      <div class="content muted">{{ _('[deleted]') }}{% if is_mod %}<details><summary>{{ _('show') }}</summary>{{ p.content_html|local_links(p.object_links) }}</details>{% endif %}</div>
     {% else %}
       {% if p.parent and not p.parent.deleted %}
-        <blockquote class="quote"><div class="meta">{{ p.parent.author.name }} wrote:</div>{{ p.parent.content_html|local_links(p.parent.object_links) }}</blockquote>
+        <blockquote class="quote"><div class="meta">{{ _('%(name)s wrote:', name=p.parent.author.name) }}</div>{{ p.parent.content_html|local_links(p.parent.object_links) }}</blockquote>
       {% endif %}
       <div class="content">{{ p.content_html|local_links(p.object_links) }}</div>
       {{ post_extras(p) }}
@@ -235,25 +234,25 @@
     <div class="post-actions">
       {{ like_bar(p, 'p' ~ p.id, '/p/' ~ p.id ~ '/like', likers.get('p' ~ p.id, []), ('p' ~ p.id) in liked, user, csrf) }}
       {% if user %}
-      {% if can_reply %}<a href="/t/{{ thread.id }}?page={{ page }}&amp;reply_to={{ p.id }}#reply">Reply</a>
-        <a class="quote-link" data-quote="{{ p.id }}" href="/t/{{ thread.id }}?page={{ page }}&amp;quote={{ p.id }}#reply">Quote</a>{% endif %}
-      {% if p.author_id == user.id and p.local %}<a href="/p/{{ p.id }}/edit">Edit</a>{% endif %}
+      {% if can_reply %}<a href="/t/{{ thread.id }}?page={{ page }}&amp;reply_to={{ p.id }}#reply">{{ _('Reply') }}</a>
+        <a class="quote-link" data-quote="{{ p.id }}" href="/t/{{ thread.id }}?page={{ page }}&amp;quote={{ p.id }}#reply">{{ _('Quote') }}</a>{% endif %}
+      {% if p.author_id == user.id and p.local %}<a href="/p/{{ p.id }}/edit">{{ _('Edit') }}</a>{% endif %}
       {% if p.author_id == user.id or is_mod %}
         <form class="inline" method="post" action="/p/{{ p.id }}/delete">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button>
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">{{ _('Delete') }}</button>
         </form>
       {% endif %}
-      {% if p.author_id != user.id %}<a class="report-link" href="/p/{{ p.id }}/report">Report</a>{% endif %}
+      {% if p.author_id != user.id %}<a class="report-link" href="/p/{{ p.id }}/report">{{ _('Report') }}</a>{% endif %}
       {% set bk = ('p' ~ p.id) in bookmarked %}
       <form class="inline" method="post" action="/p/{{ p.id }}/bookmark">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="on" value="{{ 'false' if bk else 'true' }}">
-        <button class="link{% if bk %} on{% endif %}" title="{{ 'Remove from your bookmarks' if bk else 'Save to your bookmarks' }}">{{ 'Bookmarked' if bk else 'Bookmark' }}</button>
+        <button class="link{% if bk %} on{% endif %}" title="{{ _('Remove from your bookmarks') if bk else _('Save to your bookmarks') }}">{{ _('Bookmarked') if bk else _('Bookmark') }}</button>
       </form>
       {% if is_mod and p.author_id != user.id %}
         <form class="inline" method="post" action="{{ sf_path(sf) }}/mod/ban">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="target" value="{{ p.author.handle }}">
-          <button class="link danger">Ban author</button>
+          <button class="link danger">{{ _('Ban author') }}</button>
         </form>
       {% endif %}
       {% endif %}
@@ -273,24 +272,24 @@
   {#- Quoting a reply answers it, so it is also the reply's parent (that is what threads it on Lemmy). #}
   {% set quoted = request.query_params.get('quote', '') %}
   {% set reply_to = request.query_params.get('reply_to') or (quoted if quoted.isdigit() and quote_text else None) %}
-  <h2 class="reply-heading">{% if reply_to %}Reply to post #{{ reply_to }}{% else %}Reply{% endif %}</h2>
+  <h2 class="reply-heading">{% if reply_to %}{{ _('Reply to post #%(num)s', num=reply_to) }}{% else %}{{ _('Reply') }}{% endif %}</h2>
   {%- if thread.subforum.local and thread.subforum.slow_mode_seconds %}
-  <p class="notice slow-mode">Slow mode: one post every {{ duration_text(thread.subforum.slow_mode_seconds) }} per person.</p>
+  <p class="notice slow-mode">{{ _('Slow mode: one post every %(time)s per person.', time=duration_text(thread.subforum.slow_mode_seconds)) }}</p>
   {%- endif %}
   {{ draft_notice(draft, draft_loaded, draft_next) }}
   <form method="post" action="/t/{{ thread.id }}/reply" data-quote-url="/t/{{ thread.id }}/quote" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if reply_to and reply_to.isdigit() %}<input type="hidden" name="parent_id" value="{{ reply_to }}">{% endif %}
-    {{ editor(quote_text, fmt, rows=8, placeholder="Write a reply", id="reply-body", autofocus=quote_text != "") }}
+    {{ editor(quote_text, fmt, rows=8, placeholder=_("Write a reply"), id="reply-body", autofocus=quote_text != "") }}
     {{ attachment_field() }}
     <label class="check subscribe-check"><input type="checkbox" name="subscribe" value="true"{% if subscribed %} checked{% endif %}>
-      Notify me of new replies to this thread</label>
+      {{ _('Notify me of new replies to this thread') }}</label>
     {{ live_preview_check() }}
     <div class="form-actions">
-      <button class="btn">Post reply</button>
+      <button class="btn">{{ _('Post reply') }}</button>
       {{ draft_button(draft_key, draft and not draft_loaded) }}
       {{ preview_button() }}
-      {% if reply_to %}<a href="/t/{{ thread.id }}?page={{ page }}#reply">Reply to the thread instead</a>{% endif %}
+      {% if reply_to %}<a href="/t/{{ thread.id }}?page={{ page }}#reply">{{ _('Reply to the thread instead') }}</a>{% endif %}
     </div>
   </form>
   {{ draft_discard_form(draft, draft_key, draft_next, csrf) }}
@@ -298,6 +297,6 @@
 {% elif user and reply_block %}
 <p class="empty">{{ reply_block }}</p>
 {% elif not user %}
-<p class="empty"><a href="/login">Log in</a> to reply.</p>
+<p class="empty">{{ _('<a href="/login">Log in</a> to reply.') }}</p>
 {% endif %}
 {% endblock %}

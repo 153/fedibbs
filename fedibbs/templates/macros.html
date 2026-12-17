@@ -6,26 +6,25 @@
     ellipsis when too long), the server below, and a button copying @user@server. #}
 {% macro visibility_fields(current, groups, chosen, visibilities, field="group_id", legend=True) -%}
   <fieldset class="visibility{% if not legend %} bare{% endif %}">
-    {% if legend %}<legend>Who can read it</legend>{% endif %}
+    {% if legend %}<legend>{{ _('Who can read it') }}</legend>{% endif %}
     {% for key, label in visibilities.items() %}
-    <label class="check"><input type="radio" name="visibility" value="{{ key }}"{% if key == current %} checked{% endif %}> {{ label }}</label>
+    <label class="check"><input type="radio" name="visibility" value="{{ key }}"{% if key == current %} checked{% endif %}> {{ tr(label) }}</label>
     {% endfor %}
     {% if groups %}
-    <div class="read-groups"><span class="meta">Groups that can read it, for “Some groups only”:</span>
+    <div class="read-groups"><span class="meta">{{ _('Groups that can read it, for “Some groups only”:') }}</span>
       {% for g in groups %}<label class="check inline-check"><input type="checkbox" name="{{ field }}" value="{{ g.id }}"{% if g.id in chosen %} checked{% endif %}> <span class="group-badge c-{{ g.colour }}">{{ g.name }}</span></label>
       {% endfor %}</div>
     {% else %}
-    <p class="hint">“Some groups only” needs groups: make them in Admin › Groups.</p>
+    <p class="hint">{{ _('“Some groups only” needs groups: make them in Admin › Groups.') }}</p>
     {% endif %}
-    <p class="hint">Moderators and admins can always read it. Anything sent to other servers while it was
-      public stays there.</p>
+    <p class="hint">{{ _('Moderators and admins can always read it. Anything sent to other servers while it was public stays there.') }}</p>
   </fieldset>
 {%- endmacro %}
 
 {% macro bulk_icon(href, open) -%}
 <a class="icon-btn bulk-toggle" href="{{ href }}{{ '' if open else '?select=1' }}" data-bulk-toggle
    aria-expanded="{{ 'true' if open else 'false' }}" aria-controls="bulk"
-   title="Moderate several at once" aria-label="Moderate several at once">
+   title="{{ _('Moderate several at once') }}" aria-label="{{ _('Moderate several at once') }}">
   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="6" height="6" rx="1"/><path d="M4.5 7l1.2 1.2L8 5.8"/><rect x="3" y="14" width="6" height="6" rx="1"/><path d="M12 7h9M12 17h9"/></svg></a>
 {%- endmacro %}
 
@@ -33,15 +32,15 @@
   {%- set required = sf.require_tag and not is_mod -%}
   {%- if sf.open_tags %}
   {%- set current = (tags|selectattr('id', 'equalto', chosen_id)|first) if chosen_id else none %}
-  <label>{% if label %}Tag{% if not sf.require_tag %} <span class="meta">(optional)</span>{% endif %}{% endif %}
+  <label>{% if label %}{{ _('Tag') }}{% if not sf.require_tag %} <span class="meta">{{ _('(optional)') }}</span>{% endif %}{% endif %}
     <input name="tag_name" list="tags-of-{{ sf.id }}" maxlength="32" autocomplete="off"
            value="{{ typed if typed is not none else (current.name if current else '') }}"
-           placeholder="Pick one or type a new one"{% if required %} required{% endif %}{% if not label %} aria-label="Tag"{% endif %}></label>
+           placeholder="{{ _('Pick one or type a new one') }}"{% if required %} required{% endif %}{% if not label %} aria-label="{{ _('Tag') }}"{% endif %}></label>
   <datalist id="tags-of-{{ sf.id }}">{% for t in tags %}<option value="{{ t.name }}">{% endfor %}</datalist>
   {%- elif tags %}
-  <label>{% if label %}Tag{% if not sf.require_tag %} <span class="meta">(optional)</span>{% endif %}{% endif %}
-    <select name="tag_id"{% if required %} required{% endif %}{% if not label %} aria-label="Tag"{% endif %}>
-      <option value="">{{ 'Choose a tag' if required else 'No tag' }}</option>
+  <label>{% if label %}{{ _('Tag') }}{% if not sf.require_tag %} <span class="meta">{{ _('(optional)') }}</span>{% endif %}{% endif %}
+    <select name="tag_id"{% if required %} required{% endif %}{% if not label %} aria-label="{{ _('Tag') }}"{% endif %}>
+      <option value="">{{ _('Choose a tag') if required else _('No tag') }}</option>
       {% for t in tags %}<option value="{{ t.id }}"{% if chosen_id == t.id %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
     </select></label>
   {%- endif %}
@@ -49,8 +48,8 @@
 
 {% macro visibility_tag(sf) -%}
   {%- if sf.local and sf.visibility != 'public' -%}
-  <span class="tag muted visibility-tag" title="{{ {'local': 'Not sent to other servers', 'members': 'Only members of this server can read it', 'groups': 'Only some groups can read it'}[sf.visibility] }}">
-    {{- {'local': 'This server only', 'members': 'Members only', 'groups': 'Private'}[sf.visibility] }}</span>
+  <span class="tag muted visibility-tag" title="{{ {'local': _('Not sent to other servers'), 'members': _('Only members of this server can read it'), 'groups': _('Only some groups can read it')}[sf.visibility] }}">
+    {{- {'local': _('This server only'), 'members': _('Members only'), 'groups': _('Private')}[sf.visibility] }}</span>
   {%- endif -%}
 {%- endmacro %}
 
@@ -65,7 +64,7 @@
     <a class="author" href="{{ user_path(u) }}" title="{{ u.name }}">{{ u.name }}</a>
     {{ group_badges(u) }}
     <div class="handle"><span class="domain">@{{ u.domain }}</span>
-      <button type="button" class="link copy-handle" data-copy-text="@{{ u.handle }}" data-copied="✓" title="Copy @{{ u.handle }}, for mentions and messages" aria-label="Copy @{{ u.handle }}" hidden>⧉</button></div>
+      <button type="button" class="link copy-handle" data-copy-text="@{{ u.handle }}" data-copied="✓" title="{{ _('Copy @%(handle)s, for mentions and messages', handle=u.handle) }}" aria-label="{{ _('Copy @%(handle)s', handle=u.handle) }}" hidden>⧉</button></div>
   </div>
 {%- endmacro %}
 
@@ -79,14 +78,14 @@
 
 {% macro tag_chip(tag, href=None) -%}
   {%- if tag -%}
-  {%- if href %}<a class="thread-tag c-{{ tag.colour }}" href="{{ href }}" title="Threads tagged {{ tag.name }}">{{ tag.name }}</a>
+  {%- if href %}<a class="thread-tag c-{{ tag.colour }}" href="{{ href }}" title="{{ _('Threads tagged %(name)s', name=tag.name) }}">{{ tag.name }}</a>
   {%- else %}<span class="thread-tag c-{{ tag.colour }}">{{ tag.name }}</span>{% endif -%}
   {%- endif -%}
 {%- endmacro %}
 
 {% macro sf_crumbs(sf, here=False) -%}
   {#- Home › the subforums it's inside › it (a link, unless `here`: this is its own page). -#}
-  <a href="/">Home</a>
+  <a href="/">{{ _('Home') }}</a>
   {%- for p in sf_trail(sf) %} › <a href="{{ sf_path(p) }}">{{ p.title or p.name }}</a>{% endfor %} ›
   {% if here %}{{ sf.title or sf.name }}{% else %}{{ sf_link(sf) }}{% endif %}
 {%- endmacro %}
@@ -98,36 +97,36 @@
   {%- set pinned = t.pinned and not show_sf %}
   <li class="thread-row{% if pinned %} pinned{% endif %}{% if unread %} unread{% elif unread is not none %} read{% endif %}{% if select %} selectable{% endif %}">
     {%- if select %}
-    <input type="checkbox" class="bulk-pick" name="thread_id" value="{{ t.id }}" form="bulk" aria-label="Select “{{ t.title }}”">
+    <input type="checkbox" class="bulk-pick" name="thread_id" value="{{ t.id }}" form="bulk" aria-label="{{ _('Select “%(title)s”', title=t.title) }}">
     {%- endif %}
     <div class="main">
-      {%- if pinned %}<svg class="thread-icon pin" viewBox="0 0 24 24" role="img" aria-label="Pinned"><title>Pinned</title><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg>{% endif %}
-      {%- if t.locked %}<svg class="thread-icon lock" viewBox="0 0 24 24" role="img" aria-label="Locked"><title>Locked</title><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{% endif %}
+      {%- if pinned %}<svg class="thread-icon pin" viewBox="0 0 24 24" role="img" aria-label="{{ _('Pinned') }}"><title>{{ _('Pinned') }}</title><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg>{% endif %}
+      {%- if t.locked %}<svg class="thread-icon lock" viewBox="0 0 24 24" role="img" aria-label="{{ _('Locked') }}"><title>{{ _('Locked') }}</title><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{% endif %}
       {%- if t.tag %}{{ tag_chip(t.tag, sf_path(t.subforum) ~ '?tag=' ~ t.tag.id) }}{% endif %}
       <a class="title" href="/t/{{ t.id }}">{{ t.title }}</a>
-      {% if unread %}<a class="new-link" href="/t/{{ t.id }}/unread" title="Go to the first unread post">New</a>{% endif %}
-      {% if pinned %}<span class="tag">Pinned</span>{% endif %}
-      {% if t.locked %}<span class="tag muted">Locked</span>{% endif %}
-      {% if t.nsfw and not t.subforum.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
+      {% if unread %}<a class="new-link" href="/t/{{ t.id }}/unread" title="{{ _('Go to the first unread post') }}">{{ _('New') }}</a>{% endif %}
+      {% if pinned %}<span class="tag">{{ _('Pinned') }}</span>{% endif %}
+      {% if t.locked %}<span class="tag muted">{{ _('Locked') }}</span>{% endif %}
+      {% if t.nsfw and not t.subforum.nsfw %}<span class="tag danger" title="{{ _('Adult content') }}">NSFW</span>{% endif %}
       <div class="meta">
         {%- if latest and last %}
-        last post by {{ author_link(last.author) }}
-        {% if show_sf %} in {{ sf_link(t.subforum) }}{% endif %}
-        · <a href="/p/{{ last.id }}" title="Go to the last post"><time title="{{ last.created_at|iso }}">{{ last.created_at|timeago }}</time></a>
+        {{ _('last post by %(name)s', name=author_link(last.author)) }}
+        {% if show_sf %} {{ _('in %(subforum)s', subforum=sf_link(t.subforum)) }}{% endif %}
+        · <a href="/p/{{ last.id }}" title="{{ _('Go to the last post') }}"><time title="{{ last.created_at|iso }}">{{ last.created_at|timeago }}</time></a>
         {%- else %}
-        by {{ author_link(t.author) }}
-        {% if show_sf %} in {{ sf_link(t.subforum) }}{% endif %}
+        {{ _('by %(name)s', name=author_link(t.author)) }}
+        {% if show_sf %} {{ _('in %(subforum)s', subforum=sf_link(t.subforum)) }}{% endif %}
         · <time title="{{ t.created_at|iso }}">{{ t.created_at|timeago }}</time>
         {%- endif %}
       </div>
     </div>
     <div class="stats">
-      <span class="count">{{ t.reply_count }}</span> <span class="lbl">{{ 'reply' if t.reply_count == 1 else 'replies' }}</span>
+      <span class="count">{{ t.reply_count }}</span> <span class="lbl">{{ ngettext('reply', 'replies', t.reply_count) }}</span>
       {%- if last %}
-      <div class="meta last-reply">last by {{ author_link(last.author) }}
-        <a href="/p/{{ last.id }}" title="Go to the last reply"><time title="{{ last.created_at|iso }}">{{ last.created_at|timeago }}</time></a></div>
+      <div class="meta last-reply">{{ _('last by %(name)s', name=author_link(last.author)) }}
+        <a href="/p/{{ last.id }}" title="{{ _('Go to the last reply') }}"><time title="{{ last.created_at|iso }}">{{ last.created_at|timeago }}</time></a></div>
       {%- else %}
-      <div class="meta">active {{ t.last_activity_at|timeago }}</div>
+      <div class="meta">{{ _('active %(time)s', time=t.last_activity_at|timeago) }}</div>
       {%- endif %}
     </div>
   </li>
@@ -135,10 +134,10 @@
 
 {% macro author_stats(u, likes, posts) -%}
   <dl class="author-stats">
-    <div><dt>Posts</dt><dd>{{ posts or 0 }}</dd></div>
-    <div><dt>Likes</dt><dd>{{ likes or 0 }}</dd></div>
+    <div><dt>{{ _('Posts') }}</dt><dd>{{ posts or 0 }}</dd></div>
+    <div><dt>{{ _('Likes') }}</dt><dd>{{ likes or 0 }}</dd></div>
     {%- if u.joined_at %}
-    <div><dt>Joined</dt><dd><time title="{{ u.joined_at|iso }}">{{ u.joined_at|day }}</time></dd></div>
+    <div><dt>{{ _('Joined') }}</dt><dd><time title="{{ u.joined_at|iso }}">{{ u.joined_at|day }}</time></dd></div>
     {%- endif %}
   </dl>
 {%- endmacro %}
@@ -153,15 +152,15 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="on" value="{{ 'false' if is_liked else 'true' }}">
       <button class="like-btn{% if is_liked %} liked{% endif %}" aria-pressed="{{ 'true' if is_liked else 'false' }}"
-        title="{{ 'Unlike' if is_liked else 'Like this post' }}">
+        title="{{ _('Unlike') if is_liked else _('Like this post') }}">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
-        {{- 'Liked' if is_liked else 'Like' -}}
+        {{- _('Liked') if is_liked else _('Like') -}}
       </button>
     </form>
     {%- endif %}
     {%- if n %}
-    <span class="like-count" title="Liked by {{ names[:20]|join(', ') }}{% if n > 20 %} and {{ n - 20 }} more{% endif %}">
-      {{- n }} like{{ '' if n == 1 else 's' }}</span>
+    <span class="like-count" title="{{ _('Liked by %(names)s and %(num)s more', names=names[:20]|join(', '), num=n - 20) if n > 20 else _('Liked by %(names)s', names=names|join(', ')) }}">
+      {{- ngettext('%(num)s like', '%(num)s likes', n) }}</span>
     {%- endif %}
   </span>
   {%- endif %}
@@ -177,7 +176,7 @@
 
 {% macro preview_box(id) -%}
   <div class="preview" id="{{ id }}" hidden aria-live="polite">
-    <div class="preview-label">Preview</div>
+    <div class="preview-label">{{ _('Preview') }}</div>
     <div class="preview-body content"></div>
   </div>
 {%- endmacro %}
@@ -185,40 +184,40 @@
 {% macro editor(value="", fmt="markdown", rows=7, required=False, placeholder="", id="body", autofocus=False) -%}
   <div class="editor">
     <div class="editor-bar">
-      <span class="fmt-toggle" role="radiogroup" aria-label="Formatting syntax">
+      <span class="fmt-toggle" role="radiogroup" aria-label="{{ _('Formatting syntax') }}">
         <label><input type="radio" name="format" value="markdown"{% if fmt != 'bbcode' %} checked{% endif %}> Markdown</label>
         <label><input type="radio" name="format" value="bbcode"{% if fmt == 'bbcode' %} checked{% endif %}> BBCode</label>
       </span>
-      <a class="fmt-help" href="/help/formatting" target="_blank" rel="noopener">Formatting help</a>
+      <a class="fmt-help" href="/help/formatting" target="_blank" rel="noopener">{{ _('Formatting help') }}</a>
     </div>
     {{ preview_box(id ~ "-preview") }}
-    <div class="editor-tools" role="toolbar" aria-label="Formatting" aria-controls="{{ id }}" hidden>
-      <button type="button" data-tool="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>
-      <button type="button" data-tool="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>
-      <button type="button" data-tool="underline" data-only="bbcode" title="Underline (BBCode only)" aria-label="Underline"><u>U</u></button>
-      <button type="button" data-tool="strike" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
-      <button type="button" data-tool="heading" data-only="markdown" title="Heading (Markdown only)" aria-label="Heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 5v14M6 12h12"/></svg></button>
+    <div class="editor-tools" role="toolbar" aria-label="{{ _('Formatting') }}" aria-controls="{{ id }}" hidden>
+      <button type="button" data-tool="bold" title="{{ _('Bold (Ctrl+B)') }}" aria-label="{{ _('Bold') }}"><b>B</b></button>
+      <button type="button" data-tool="italic" title="{{ _('Italic (Ctrl+I)') }}" aria-label="{{ _('Italic') }}"><i>I</i></button>
+      <button type="button" data-tool="underline" data-only="bbcode" title="{{ _('Underline (BBCode only)') }}" aria-label="{{ _('Underline') }}"><u>U</u></button>
+      <button type="button" data-tool="strike" title="{{ _('Strikethrough') }}" aria-label="{{ _('Strikethrough') }}"><s>S</s></button>
+      <button type="button" data-tool="heading" data-only="markdown" title="{{ _('Heading (Markdown only)') }}" aria-label="{{ _('Heading') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 5v14M6 12h12"/></svg></button>
       <span class="tool-sep"></span>
-      <button type="button" data-tool="link" title="Link (Ctrl+K)" aria-label="Link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg></button>
-      <button type="button" data-tool="image" title="Picture from a web address" aria-label="Picture"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
-      <button type="button" data-tool="quote" title="Quote" aria-label="Quote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6"/></svg></button>
-      <button type="button" data-tool="code" title="Code" aria-label="Code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></button>
-      <button type="button" data-tool="spoiler" title="Spoiler" aria-label="Spoiler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M4 20L20 4"/></svg></button>
-      <button type="button" data-tool="list" title="List" aria-label="List"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/></svg></button>
-      <button type="button" data-tool="numbered" title="Numbered list" aria-label="Numbered list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 4.5l1.2-.8V8"/><path d="M3.6 10.6a1.2 1.2 0 0 1 2.2.6c0 .9-2.2 1.9-2.2 2.8h2.3"/><path d="M3.6 16.2h2.2l-1.2 1.4a1.1 1.1 0 1 1-1 1.8"/></svg></button>
-      <button type="button" data-tool="rule" data-only="markdown" title="Horizontal rule (Markdown only)" aria-label="Horizontal rule"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18"/><path d="M7 7h10M7 17h10" stroke-width="1" opacity=".45"/></svg></button>
-      <button type="button" data-tool="video" title="YouTube video" aria-label="YouTube video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><path d="M10 9.2v5.6l4.8-2.8z"/></svg></button>
+      <button type="button" data-tool="link" title="{{ _('Link (Ctrl+K)') }}" aria-label="{{ _('Link') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg></button>
+      <button type="button" data-tool="image" title="{{ _('Picture from a web address') }}" aria-label="{{ _('Picture') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
+      <button type="button" data-tool="quote" title="{{ _('Quote') }}" aria-label="{{ _('Quote') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6"/></svg></button>
+      <button type="button" data-tool="code" title="{{ _('Code') }}" aria-label="{{ _('Code') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></button>
+      <button type="button" data-tool="spoiler" title="{{ _('Spoiler') }}" aria-label="{{ _('Spoiler') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M4 20L20 4"/></svg></button>
+      <button type="button" data-tool="list" title="{{ _('List') }}" aria-label="{{ _('List') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/></svg></button>
+      <button type="button" data-tool="numbered" title="{{ _('Numbered list') }}" aria-label="{{ _('Numbered list') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 4.5l1.2-.8V8"/><path d="M3.6 10.6a1.2 1.2 0 0 1 2.2.6c0 .9-2.2 1.9-2.2 2.8h2.3"/><path d="M3.6 16.2h2.2l-1.2 1.4a1.1 1.1 0 1 1-1 1.8"/></svg></button>
+      <button type="button" data-tool="rule" data-only="markdown" title="{{ _('Horizontal rule (Markdown only)') }}" aria-label="{{ _('Horizontal rule') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18"/><path d="M7 7h10M7 17h10" stroke-width="1" opacity=".45"/></svg></button>
+      <button type="button" data-tool="video" title="{{ _('YouTube video') }}" aria-label="{{ _('YouTube video') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><path d="M10 9.2v5.6l4.8-2.8z"/></svg></button>
       <span class="tool-sep"></span>
-      <button type="button" data-tool="smilies" title="Smilies and emoji" aria-label="Smilies and emoji" aria-expanded="false"><img src="/static/smilies/smile.png" alt=""></button>
+      <button type="button" data-tool="smilies" title="{{ _('Smilies and emoji') }}" aria-label="{{ _('Smilies and emoji') }}" aria-expanded="false"><img src="/static/smilies/smile.png" alt=""></button>
     </div>
     <div class="smilie-panel" hidden>
       <div class="smilie-tabs" role="tablist">
-        <button type="button" role="tab" data-tab="smilies" aria-selected="true">Smilies</button>
-        <button type="button" role="tab" data-tab="emoji" aria-selected="false">Emoji</button>
+        <button type="button" role="tab" data-tab="smilies" aria-selected="true">{{ _('Smilies') }}</button>
+        <button type="button" role="tab" data-tab="emoji" aria-selected="false">{{ _('Emoji') }}</button>
       </div>
       <div class="smilie-grid" data-pane="smilies">
         {%- for sm in smilie_list %}
-        <button type="button" data-insert="{{ sm.codes[0] }}" title="{{ sm.title }}  {{ sm.codes|join('  ') }}"><img src="{{ sm.path }}" alt="{{ sm.codes[0] }}"></button>
+        <button type="button" data-insert="{{ sm.codes[0] }}" title="{{ tr(sm.title) }}  {{ sm.codes|join('  ') }}"><img src="{{ sm.path }}" alt="{{ sm.codes[0] }}"></button>
         {%- endfor %}
       </div>
       <div class="smilie-grid emoji-grid" data-pane="emoji" hidden></div>
@@ -233,8 +232,8 @@
 {% macro pager(page, pages, base, anchor="") -%}
   {% if pages > 1 %}
   {% set sep = '&' if '?' in base else '?' %}
-  <nav class="pager" aria-label="Pages">
-    {% if page > 1 %}<a href="{{ base }}{{ sep }}page={{ page - 1 }}{{ anchor }}" rel="prev">&larr; Prev</a>{% endif %}
+  <nav class="pager" aria-label="{{ _('Pages') }}">
+    {% if page > 1 %}<a href="{{ base }}{{ sep }}page={{ page - 1 }}{{ anchor }}" rel="prev">{{ _('&larr; Prev') }}</a>{% endif %}
     <span class="pages">
     {%- set shown = namespace(last=0) %}
     {%- for n in range(1, pages + 1) %}
@@ -246,7 +245,7 @@
       {%- endif %}
     {%- endfor %}
     </span>
-    {% if page < pages %}<a href="{{ base }}{{ sep }}page={{ page + 1 }}{{ anchor }}" rel="next">Next &rarr;</a>{% endif %}
+    {% if page < pages %}<a href="{{ base }}{{ sep }}page={{ page + 1 }}{{ anchor }}" rel="next">{{ _('Next &rarr;') }}</a>{% endif %}
   </nav>
   {% endif %}
 {%- endmacro %}
@@ -266,7 +265,7 @@
   <div class="attachment gallery{% if images|length > 1 %} several{% endif %}">
     {%- for att in images %}
     <a href="{{ att.url }}" target="_blank" rel="noopener nofollow"><img src="{{ att.url }}"
-       alt="{{ att.name or 'Attached image' }}" loading="lazy" referrerpolicy="no-referrer"></a>
+       alt="{{ att.name or _('Attached image') }}" loading="lazy" referrerpolicy="no-referrer"></a>
     {%- endfor %}
   </div>
   {%- endif %}
@@ -289,7 +288,7 @@
   {%- endif %}
   {%- set yt = item.content_html|youtube %}
   {%- if yt %}
-  <div class="video"><iframe src="{{ yt }}" title="YouTube video" loading="lazy" allowfullscreen
+  <div class="video"><iframe src="{{ yt }}" title="{{ _('YouTube video') }}" loading="lazy" allowfullscreen
     allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
     referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
   {%- endif %}
@@ -302,31 +301,31 @@
     {%- if have %}
     <ul class="attached">
       {%- for att in have %}
-      <li><a href="{{ att.url }}" target="_blank" rel="noopener">{{ att.name or 'file' }}</a>
-        <label class="check inline-check"><input type="checkbox" name="remove_attachment" value="{{ att.id }}"> Remove</label></li>
+      <li><a href="{{ att.url }}" target="_blank" rel="noopener">{{ att.name or _('file') }}</a>
+        <label class="check inline-check"><input type="checkbox" name="remove_attachment" value="{{ att.id }}"> {{ _('Remove') }}</label></li>
       {%- endfor %}
     </ul>
     {%- endif %}
-    <label>{{ 'Add files' if have else 'Attach files' }} <span class="meta">(optional; up to {{ settings.max_attachments }} per post; {{ upload_hint() }})</span>
+    <label>{{ _('Add files') if have else _('Attach files') }} <span class="meta">{{ _('(optional; up to %(num)s per post; %(kinds)s)', num=settings.max_attachments, kinds=upload_hint()) }}</span>
       <input type="file" name="attachment" multiple data-attach data-max="{{ settings.max_attachments - have|length }}"
         accept="{% for e in settings.upload_types %}.{{ e }}{{ ',' if not loop.last }}{% endfor %}"></label>
     <ul class="chosen-files" hidden></ul>
-    <p class="hint attach-js-hint" hidden>You can also paste images into the text box, or drop files onto it.</p>
+    <p class="hint attach-js-hint" hidden>{{ _('You can also paste images into the text box, or drop files onto it.') }}</p>
   </div>
   {%- endif %}
 {%- endmacro %}
 
 {% macro draft_notice(draft, loaded, next_url) -%}
   {%- if draft %}
-  {%- set path, _, frag = next_url.partition('#') %}
+  {%- set path, _hash, frag = next_url.partition('#') %}
   <div class="draft-notice">
     {%- if loaded %}
-    <span>You're editing your draft saved {{ draft.updated_at|timeago }}.</span>
+    <span>{{ _("You're editing your draft saved %(time)s.", time=draft.updated_at|timeago) }}</span>
     {%- else %}
-    <span>You have a draft saved {{ draft.updated_at|timeago }}.</span>
-    <a class="btn small" href="{{ path }}{{ '&' if '?' in path else '?' }}draft=1{{ '#' ~ frag if frag }}">Load draft</a>
+    <span>{{ _('You have a draft saved %(time)s.', time=draft.updated_at|timeago) }}</span>
+    <a class="btn small" href="{{ path }}{{ '&' if '?' in path else '?' }}draft=1{{ '#' ~ frag if frag }}">{{ _('Load draft') }}</a>
     {%- endif %}
-    <button class="link danger" form="discard-draft">Discard draft</button>
+    <button class="link danger" form="discard-draft">{{ _('Discard draft') }}</button>
   </div>
   {%- endif %}
 {%- endmacro %}
@@ -344,27 +343,27 @@
 {# The live-preview switch and the Preview button for a form with an editor(); site.js shows
    them (the preview needs scripts) and keeps the switch's choice in the browser. #}
 {% macro live_preview_check() -%}
-  <label class="check preview-toggle" hidden><input type="checkbox" checked> View live preview of post</label>
+  <label class="check preview-toggle" hidden><input type="checkbox" checked> {{ _('View live preview of post') }}</label>
 {%- endmacro %}
 
 {% macro preview_button() -%}
-  <button type="button" class="btn secondary preview-now" hidden>Preview</button>
+  <button type="button" class="btn secondary preview-now" hidden>{{ _('Preview') }}</button>
 {%- endmacro %}
 
 {% macro draft_button(key="", pending=False) -%}
   <button class="btn secondary" name="action" value="draft" formnovalidate
-    {%- if key %} data-draft-key="{{ key }}"{% endif %}{% if pending %} data-draft-pending{% endif %}>Save draft</button>
+    {%- if key %} data-draft-key="{{ key }}"{% endif %}{% if pending %} data-draft-pending{% endif %}>{{ _('Save draft') }}</button>
 {%- endmacro %}
 
 
 {% macro poll_box(p, thread, csrf) -%}
 {%- set poll = p.poll %}
 {%- set denom = (poll.voters_count if poll.multiple else p.total) or 0 %}
-<section class="poll" id="poll" aria-label="Poll">
+<section class="poll" id="poll" aria-label="{{ _('Poll') }}">
   <div class="poll-head">
-    <strong>Poll</strong> · {{ 'Choose one or more' if poll.multiple else 'Choose one' }}
-    {%- if poll.closed %} · <span class="tag muted">Closed</span>
-    {%- elif poll.closes_at %} · <span title="{{ poll.closes_at|iso }}">closes {{ poll.closes_at|timeleft }}</span>{% endif %}
+    <strong>{{ _('Poll') }}</strong> · {{ _('Choose one or more') if poll.multiple else _('Choose one') }}
+    {%- if poll.closed %} · <span class="tag muted">{{ _('Closed') }}</span>
+    {%- elif poll.closes_at %} · <span title="{{ poll.closes_at|iso }}">{{ _('closes %(time)s', time=poll.closes_at|timeleft) }}</span>{% endif %}
   </div>
   {%- if p.voting %}
   <form method="post" action="/t/{{ thread.id }}/vote" class="poll-form">
@@ -374,10 +373,10 @@
       {%- if o.id in p.mine %} checked{% endif %}{% if not poll.multiple %} required{% endif %}> {{ o.name }}</label>
     {%- endfor %}
     <div class="poll-actions">
-      <button class="btn small">{{ 'Change vote' if p.mine else 'Vote' }}</button>
-      {%- if p.mine %}<a href="/t/{{ thread.id }}#poll">Cancel</a>
-      {%- else %}<a href="/t/{{ thread.id }}?poll=results#poll">Show results</a>{% endif %}
-      {%- if not thread.local %}<span class="hint">Your vote goes to {{ thread.author.domain }} and can't be changed.</span>{% endif %}
+      <button class="btn small">{{ _('Change vote') if p.mine else _('Vote') }}</button>
+      {%- if p.mine %}<a href="/t/{{ thread.id }}#poll">{{ _('Cancel') }}</a>
+      {%- else %}<a href="/t/{{ thread.id }}?poll=results#poll">{{ _('Show results') }}</a>{% endif %}
+      {%- if not thread.local %}<span class="hint">{{ _("Your vote goes to %(domain)s and can't be changed.", domain=thread.author.domain) }}</span>{% endif %}
     </div>
   </form>
   {%- else %}
@@ -385,21 +384,21 @@
     {%- for o in poll.options %}
     {%- set pct = ((o.votes * 100 / denom)|round|int) if denom else 0 %}
     <li{% if o.id in p.mine %} class="mine"{% endif %}>
-      <span class="poll-label">{{ o.name }}{% if o.id in p.mine %} <span class="poll-mine" title="Your vote">✓</span>{% endif %}</span>
+      <span class="poll-label">{{ o.name }}{% if o.id in p.mine %} <span class="poll-mine" title="{{ _('Your vote') }}">✓</span>{% endif %}</span>
       <span class="poll-count">{{ pct }}% <span class="meta">({{ o.votes }})</span></span>
       <progress class="poll-bar" max="100" value="{{ pct }}" aria-label="{{ o.name }}: {{ pct }}%">{{ pct }}%</progress>
     </li>
     {%- endfor %}
   </ul>
   <div class="poll-foot meta">
-    {{ poll.voters_count }} {{ 'person' if poll.voters_count == 1 else 'people' }} voted
-    {%- if not thread.local %} · counts from {{ thread.author.domain }}{% endif %}
-    {%- if p.can_change %} · <a href="/t/{{ thread.id }}?poll=vote#poll">Change your vote</a> ·
+    {{ ngettext('%(num)s person voted', '%(num)s people voted', poll.voters_count or 0) }}
+    {%- if not thread.local %} · {{ _('counts from %(domain)s', domain=thread.author.domain) }}{% endif %}
+    {%- if p.can_change %} · <a href="/t/{{ thread.id }}?poll=vote#poll">{{ _('Change your vote') }}</a> ·
     <form method="post" action="/t/{{ thread.id }}/vote" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="action" value="remove"><button class="link">Remove it</button></form>
-    {%- elif p.mine and not thread.local and not poll.closed %} · your vote was sent and can't be changed
-    {%- elif not p.mine and not p.vote_block %} · <a href="/t/{{ thread.id }}#poll">Vote</a>
-    {%- elif p.vote_block and not p.mine and not poll.closed %} · {% if p.vote_block == 'Log in to vote.' %}<a href="/login?next=/t/{{ thread.id }}%23poll">Log in to vote</a>{% else %}{{ p.vote_block }}{% endif %}
+      <input type="hidden" name="action" value="remove"><button class="link">{{ _('Remove it') }}</button></form>
+    {%- elif p.mine and not thread.local and not poll.closed %} · {{ _("your vote was sent and can't be changed") }}
+    {%- elif not p.mine and not p.vote_block %} · <a href="/t/{{ thread.id }}#poll">{{ _('Vote') }}</a>
+    {%- elif p.vote_block and not p.mine and not poll.closed %} · {% if p.vote_block == _('Log in to vote.') %}<a href="/login?next=/t/{{ thread.id }}%23poll">{{ _('Log in to vote') }}</a>{% else %}{{ p.vote_block }}{% endif %}
     {%- endif %}
   </div>
   {%- endif %}
@@ -412,12 +411,12 @@
   {% if already_deleted %}
   <input type="hidden" name="permanent" value="true">
   {% else %}
-  <label>Reason (optional, shown in the moderation log) <input name="reason" maxlength="500"></label>
+  <label>{{ _('Reason (optional, shown in the moderation log)') }} <input name="reason" maxlength="500"></label>
   <label class="check"><input type="checkbox" name="permanent" value="true">
-    Delete permanently: erase all its threads, replies, attachments, followers and moderators. This can't be undone.</label>
+    {{ _("Delete permanently: erase all its threads, replies, attachments, followers and moderators. This can't be undone.") }}</label>
   {% endif %}
-  <label class="confirm-name">{% if not already_deleted %}For a permanent delete, type{% else %}Type{% endif %} its name, <code>{{ sf.name }}</code>, to confirm
+  <label class="confirm-name">{% if not already_deleted %}{{ _('For a permanent delete, type its name, <code>%(name)s</code>, to confirm', name=sf.name) }}{% else %}{{ _('Type its name, <code>%(name)s</code>, to confirm', name=sf.name) }}{% endif %}
     <input name="confirm" autocomplete="off" spellcheck="false"{% if already_deleted %} required{% endif %}></label>
-  <button class="btn danger">{{ 'Delete permanently' if already_deleted else 'Delete subforum' }}</button>
+  <button class="btn danger">{{ _('Delete permanently') if already_deleted else _('Delete subforum') }}</button>
 </form>
 {%- endmacro %}

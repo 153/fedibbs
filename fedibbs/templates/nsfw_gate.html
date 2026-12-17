@@ -3,21 +3,17 @@
 {% block title %}NSFW · {{ settings.instance_name }}{% endblock %}
 {% block content %}
 <section class="narrow card">
-  <h1>Adult content</h1>
-  {% if thread and not sf.nsfw %}
-  <p>This thread in <strong>{{ sf.title }}</strong> is marked NSFW.
-  {% else %}
-  <p><strong>{{ sf.title }}</strong> (!{{ sf.name }}@{{ sf.domain }}) is marked NSFW.
-  {% endif %}
-    NSFW content is hidden {% if user %}in your settings{% else %}for visitors who haven't confirmed their age{% endif %}.</p>
+  <h1>{{ _('Adult content') }}</h1>
+  <p>{{ _('This thread in <strong>%(subforum)s</strong> is marked NSFW.', subforum=sf.title) if thread and not sf.nsfw else _('<strong>%(subforum)s</strong> is marked NSFW.', subforum=sf.title) }}
+    {{ _('NSFW content is hidden in your settings.') if user else _("NSFW content is hidden for visitors who haven't confirmed their age.") }}</p>
   <form method="post" action="/nsfw">
     {{ csrf_field(csrf) }}
     <input type="hidden" name="show" value="1">
     <input type="hidden" name="next" value="{{ request.url.path ~ ('?' ~ request.url.query if request.url.query else '') }}">
-    <label class="check"><input type="checkbox" name="adult" value="true" required> I'm 18 or older and want to see NSFW content</label>
-    <button class="btn">Show NSFW content</button>
+    <label class="check"><input type="checkbox" name="adult" value="true" required> {{ _("I'm 18 or older and want to see NSFW content") }}</label>
+    <button class="btn">{{ _('Show NSFW content') }}</button>
   </form>
-  <p class="meta">{% if user %}You can change this later in <a href="/settings">Settings</a>.{% else %}This lasts until you close your browser or log in. Logged-in users choose in their settings.{% endif %}
-    {% if thread and not sf.nsfw %}<a href="{{ sf_path(sf) }}">Back to {{ sf.title }}</a>{% else %}<a href="/">Back to the front page</a>{% endif %}</p>
+  <p class="meta">{% if user %}{{ _('You can change this later in <a href="/settings">Settings</a>.') }}{% else %}{{ _('This lasts until you close your browser or log in. Logged-in users choose in their settings.') }}{% endif %}
+    {% if thread and not sf.nsfw %}<a href="{{ sf_path(sf) }}">{{ _('Back to %(subforum)s', subforum=sf.title) }}</a>{% else %}<a href="/">{{ _('Back to the front page') }}</a>{% endif %}</p>
 </section>
 {% endblock %}

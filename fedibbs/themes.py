@@ -3,15 +3,17 @@
 
 from __future__ import annotations
 
+from .i18n import N_
+
 # key, name, short description. "auto" follows the reader's system light/dark setting.
 THEMES: list[tuple[str, str, str]] = [
-    ("auto", "Automatic", "Light or dark, following your device"),
-    ("light", "Light", "Cool greys and orange-red"),
-    ("dark", "Dark", "Easy on the eyes at night"),
-    ("paper", "Paper", "Warm cream with a serif font"),
-    ("terminal", "Terminal", "Green phosphor, monospace, square corners"),
-    ("amber", "Amber", "Amber phosphor, monospace, square corners"),
-    ("contrast", "High contrast", "Black and white, yellow links, underlined"),
+    ("auto", N_("Automatic"), N_("Light or dark, following your device")),
+    ("light", N_("Light"), N_("Cool greys and orange-red")),
+    ("dark", N_("Dark"), N_("Easy on the eyes at night")),
+    ("paper", N_("Paper"), N_("Warm cream with a serif font")),
+    ("terminal", N_("Terminal"), N_("Green phosphor, monospace, square corners")),
+    ("amber", N_("Amber"), N_("Amber phosphor, monospace, square corners")),
+    ("contrast", N_("High contrast"), N_("Black and white, yellow links, underlined")),
 ]
 
 KEYS = [key for key, _, _ in THEMES]
@@ -31,8 +33,8 @@ def valid(key: str | None) -> str | None:
 
 # The quick picks in Settings. Each needs a `.chip.c<hex>` rule in style.css (no inline styles).
 ACCENT_PRESETS: list[tuple[str, str]] = [
-    ("e2653f", "Orange-red"), ("2d5fd3", "Blue"), ("7b4fd6", "Violet"), ("d23f8f", "Pink"),
-    ("d9731a", "Orange"), ("2f9a4a", "Green"), ("13908f", "Teal"), ("5a6b85", "Slate"),
+    ("e2653f", N_("Orange-red")), ("2d5fd3", N_("Blue")), ("7b4fd6", N_("Violet")), ("d23f8f", N_("Pink")),
+    ("d9731a", N_("Orange")), ("2f9a4a", N_("Green")), ("13908f", N_("Teal")), ("5a6b85", N_("Slate")),
 ]
 
 

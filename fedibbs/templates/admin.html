@@ -44,7 +44,7 @@
               <form method="post" action="/admin/users/{{ u.id }}">
                 <input type="hidden" name="csrf" value="{{ csrf }}">
                 <input type="hidden" name="action" value="suspend">
-                <select name="duration" aria-label="How long">{% for key, (label, _) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+                <select name="duration" aria-label="How long">{% for key, (label, _length) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
                 <input name="reason" placeholder="Reason">
                 <button class="btn small danger">Suspend</button>
               </form>
@@ -62,7 +62,7 @@
               <form method="post" action="/admin/users/{{ u.id }}">
                 <input type="hidden" name="csrf" value="{{ csrf }}">
                 <input type="hidden" name="action" value="silence">
-                <select name="duration" aria-label="How long">{% for key, (label, _) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+                <select name="duration" aria-label="How long">{% for key, (label, _length) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
                 <input name="reason" placeholder="Reason">
                 <button class="btn small">Silence</button>
               </form>
@@ -117,7 +117,7 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input name="network" placeholder="203.0.113.7 or 203.0.113.0/24" required>
       <input name="reason" placeholder="Reason">
-      <select name="duration" aria-label="How long">{% for key, (label, _) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      <select name="duration" aria-label="How long">{% for key, (label, _length) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
       <button class="btn small danger">Ban</button>
     </form>
     <ul class="plain">

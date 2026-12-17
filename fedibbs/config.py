@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from .i18n import languages
 from .themes import THEMES
 
 CONFIG_PATH = Path(os.environ.get("FEDIBBS_CONFIG", "config.toml"))
@@ -151,6 +152,9 @@ OPTIONS: list[Option] = [
     Option("default_theme", "default_theme", "choice", "auto", "Default theme",
            "What visitors see until they pick a theme of their own. Automatic follows their device's light or dark setting.",
            group="Site", live=True, choices=tuple((k, name) for k, name, _ in THEMES)),
+    Option("language", "default_language", "choice", "en", "Default language",
+           "For visitors whose browser asks for a language there's no translation for. Everyone can pick another.",
+           group="Site", live=True, choices=tuple(languages().items())),
     Option("accent", "site_accent", "colour", "e2653f", "Accent colour",
            "Links, buttons and highlights in the Automatic, Light and Dark themes, and the logo and the browser-tab "
            "icon. It's darkened or lightened where needed so links stay readable. Readers can still pick their own.",

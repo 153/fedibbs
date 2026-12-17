@@ -11,11 +11,13 @@ from pathlib import Path
 from fastapi import Depends, HTTPException, Request
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
+from markupsafe import Markup
 from sqlalchemy.orm import Session
 
-from .. import REPOSITORY, __version__, themes
+from .. import REPOSITORY, __version__, i18n, themes
 from ..config import settings
 from ..db import get_db
+from ..i18n import _, ngettext
 from ..models import Subforum, User, utcnow
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
@@ -34,6 +36,7 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User | None
     if user is None or not user.local or request.session.get("sv", 0) != (user.session_version or 0):
         request.session.pop("uid", None)  # gone, or logged out everywhere by a password change
         return None
+    i18n.choose(user.language)
     return user
 
 
@@ -63,7 +66,7 @@ async def verify_csrf(request: Request) -> None:
     sent = form.get("csrf") or ""
     expected = request.session.get("csrf") or ""
     if not expected or not hmac.compare_digest(str(sent), expected):
-        raise HTTPException(403, "Invalid or missing CSRF token. Reload the page and try again.")
+        raise HTTPException(403, _("Invalid or missing CSRF token. Reload the page and try again."))
     check_address(request)
 
 
@@ -82,8 +85,7 @@ def check_address(request: Request) -> None:
     with SessionLocal() as db:
         ban = ip_ban_for(db, address)
         if ban is not None:
-            raise HTTPException(403, "Your network address is banned from posting here."
-                                + (f" Reason: {ban.reason}" if ban.reason else ""))
+            raise HTTPException(403, _("Your network address is banned from posting here.") + (" " + _("Reason: %(reason)s", reason=ban.reason) if ban.reason else ""))
         uid = request.session.get("uid")
         user = db.get(User, uid) if uid else None
         if user is not None:
@@ -115,12 +117,16 @@ def timeago(dt: datetime | None) -> str:
         return ""
     secs = int((utcnow() - dt).total_seconds())
     if secs < 60:
-        return "just now"
-    for unit, size in (("year", 31536000), ("month", 2592000), ("day", 86400), ("hour", 3600), ("minute", 60)):
-        if secs >= size:
-            n = secs // size
-            return f"{n} {unit}{'s' if n != 1 else ''} ago"
-    return "just now"
+        return _("just now")
+    if secs >= 31536000:
+        return ngettext("%(num)s year ago", "%(num)s years ago", secs // 31536000)
+    if secs >= 2592000:
+        return ngettext("%(num)s month ago", "%(num)s months ago", secs // 2592000)
+    if secs >= 86400:
+        return ngettext("%(num)s day ago", "%(num)s days ago", secs // 86400)
+    if secs >= 3600:
+        return ngettext("%(num)s hour ago", "%(num)s hours ago", secs // 3600)
+    return ngettext("%(num)s minute ago", "%(num)s minutes ago", secs // 60)
 
 
 _STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -139,7 +145,31 @@ def static_url(name: str) -> str:
     return f"/static/{name}?v={v}" if v else f"/static/{name}"
 
 
+def _page_text(message: str, **values) -> Markup:
+    """`_` in a page: the text may hold markup, and the values put into it are escaped. Never give it
+    anything typed by a user as the text; for a text held in a variable there's `tr`, which is escaped."""
+    text = Markup(_(message))
+    return text % values if values else text
+
+
+def _page_ntext(one: str, many: str, n: int, **values) -> Markup:
+    return Markup(i18n.plural(one, many, n)) % {"num": n, **values}
+
+
+def _js_text() -> Markup:
+    """The translations site.js needs, as JSON; nothing for English, which it has itself."""
+    import json
+    texts = i18n.script_texts()
+    return Markup(json.dumps(texts, ensure_ascii=False).replace("<", "\\u003c")) if texts else Markup("")
+
+
 templates.env.globals.update(
+    _=_page_text,
+    ngettext=_page_ntext,
+    tr=lambda text: _(text) if text else "",
+    js_text=_js_text,
+    language=i18n.current,
+    languages=i18n.languages,
     static_url=static_url,
     sf_path=sf_path,
     user_path=user_path,
@@ -171,7 +201,7 @@ def when_other(ctx, dt: datetime | None) -> str:
 
 def day(dt: datetime | None) -> str:
     """A plain date, e.g. "Dec 7, 2026"."""
-    return f"{dt:%b} {dt.day}, {dt.year}" if dt else ""
+    return i18n.format_day(dt) if dt else ""
 
 
 def timeleft(dt: datetime | None) -> str:
@@ -179,11 +209,13 @@ def timeleft(dt: datetime | None) -> str:
     if dt is None:
         return ""
     secs = int((dt - utcnow()).total_seconds())
-    for unit, size in (("day", 86400), ("hour", 3600), ("minute", 60)):
-        if secs >= size:
-            n = secs // size
-            return f"in {n} {unit}{'s' if n != 1 else ''}"
-    return "in a moment"
+    if secs >= 86400:
+        return ngettext("in %(num)s day", "in %(num)s days", secs // 86400)
+    if secs >= 3600:
+        return ngettext("in %(num)s hour", "in %(num)s hours", secs // 3600)
+    if secs >= 60:
+        return ngettext("in %(num)s minute", "in %(num)s minutes", secs // 60)
+    return _("in a moment")
 
 
 templates.env.filters["timeago"] = when
@@ -287,7 +319,6 @@ _IMG_TAG_RE = re.compile(r"<img (?![^>]*\bloading=)")
 def _local_links(html_text: str | None, object_links: str | None = None):
     """Sanitized content, with links to threads and replies we hold pointed at our copy.
     `object_links` is the item's stored FEP-e232 map, if it has one."""
-    from markupsafe import Markup
     from ..db import SessionLocal
     from ..objectlinks import localize, parse_aliases
     html_text = html_text or ""

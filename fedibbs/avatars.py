@@ -11,6 +11,7 @@ import warnings
 
 from PIL import Image, ImageOps
 
+from .i18n import _
 from .config import settings
 from .services import ServiceError
 
@@ -23,20 +24,20 @@ def process_avatar(raw: bytes) -> bytes:
     from .uploads import format_size
     limit = settings.upload_max_bytes   # same limit as attachments (upload_max_mb)
     if limit <= 0:
-        raise ServiceError("Uploads are turned off on this server.", 403)
+        raise ServiceError(_("Uploads are turned off on this server."), 403)
     if not raw:
-        raise ServiceError("Choose an image to upload.")
+        raise ServiceError(_("Choose an image to upload."))
     if len(raw) > limit:
-        raise ServiceError(f"That image is too large ({format_size(limit)} maximum).")
+        raise ServiceError(_("That image is too large (%(limit)s maximum).", limit=format_size(limit)))
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(io.BytesIO(raw)) as im:
                 if im.format not in ALLOWED_FORMATS:
-                    raise ServiceError("Use a PNG, JPEG, GIF or WebP image.")
+                    raise ServiceError(_("Use a PNG, JPEG, GIF or WebP image."))
                 w, h = im.size
                 if w * h > MAX_PIXELS:
-                    raise ServiceError("That image's dimensions are too large.")
+                    raise ServiceError(_("That image's dimensions are too large."))
                 im.seek(0)  # first frame of animated images
                 im = ImageOps.exif_transpose(im).convert("RGBA")
                 im = ImageOps.fit(im, (AVATAR_SIZE, AVATAR_SIZE), Image.Resampling.LANCZOS)
@@ -46,6 +47,6 @@ def process_avatar(raw: bytes) -> bytes:
     except ServiceError:
         raise
     except (Image.DecompressionBombError, Image.DecompressionBombWarning):
-        raise ServiceError("That image's dimensions are too large.") from None
+        raise ServiceError(_("That image's dimensions are too large.")) from None
     except Exception:
-        raise ServiceError("That file isn't a readable image.") from None
+        raise ServiceError(_("That file isn't a readable image.")) from None

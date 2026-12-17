@@ -19,6 +19,8 @@ def main(argv: list[str] | None = None) -> int:
     newmig = sub.add_parser("new-migration", help="(developers) write a migration for changes to models.py")
     newmig.add_argument("message", help='what it changes, e.g. "add password resets"')
     newmig.add_argument("--empty", action="store_true", help="don't compare with the models; write an empty one")
+    trans = sub.add_parser("translations", help="(developers, translators) update the translation files from the code")
+    trans.add_argument("--add", metavar="CODE", help="start a new language, e.g. fr or pt-BR")
     sub.add_parser("make-smilies", help="(developers) redraw the smilie pictures in fedibbs/static/smilies")
     reset = sub.add_parser("reset-link", help="make a one-time link that lets a local user set a new password")
     reset.add_argument("username")
@@ -30,6 +32,16 @@ def main(argv: list[str] | None = None) -> int:
     chg.add_argument("--dry-run", action="store_true", help="only show what would change")
     args = parser.parse_args(argv)
 
+    if args.cmd == "translations":
+        from babel import UnknownLocaleError
+        from .translate import update
+        try:
+            for code, done, total in update(args.add):
+                print(f"{code}: {done} of {total} texts translated")
+        except (UnknownLocaleError, ValueError) as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        return 0
     if args.cmd == "change-url":
         from .config import settings
         from .maintenance import MaintenanceError, backup_database, change_url

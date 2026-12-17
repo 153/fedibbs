@@ -2,6 +2,16 @@
 (function () {
   "use strict";
 
+  // Text in the reader's language: the page brings the translations (see i18n.script_texts).
+  var texts = {};
+  var textsEl = document.getElementById("js-text");
+  if (textsEl) try { texts = JSON.parse(textsEl.textContent); } catch (e) { /* English, then */ }
+  function _(text, values) {
+    return (texts[text] || text).replace(/%\((\w+)\)s/g, function (all, name) {
+      return values && name in values ? values[name] : all;
+    });
+  }
+
   function selectedFormat(form) {
     var r = form && form.querySelector('input[name="format"]:checked');
     return r ? r.value : "markdown";
@@ -141,7 +151,7 @@
             parent.value = a.dataset.quote;
             replyForm.appendChild(parent);
             var heading = document.querySelector("#reply .reply-heading");
-            if (heading) heading.textContent = "Reply to post #" + a.dataset.quote;
+            if (heading) heading.textContent = _("Reply to post #%(num)s", { num: a.dataset.quote });
           }
           replyBox.scrollIntoView({ block: "center" });
           replyBox.focus();
@@ -176,7 +186,7 @@
         text = input.value;
       }
       var done = function () {
-        btn.textContent = btn.dataset.copied || "Copied";
+        btn.textContent = btn.dataset.copied || _("Copied");
         if (!input) setTimeout(function () { btn.textContent = label; }, 1500);
       };
       // When the clipboard is refused, try the old copy command, then show the text to copy.
@@ -195,7 +205,7 @@
         try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
         if (field !== input) field.remove();
         if (ok) done();
-        else if (!input) window.prompt("Copy this address:", text);
+        else if (!input) window.prompt(_("Copy this address:"), text);
       };
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, fallback);
       else fallback();
@@ -218,11 +228,11 @@
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "link quote-toggle";
-    btn.textContent = "Long quote: show all";
+    btn.textContent = _("Long quote: show all");
     btn.setAttribute("aria-expanded", "false");
     btn.addEventListener("click", function () {
       var open = q.classList.toggle("clamped") === false;
-      btn.textContent = open ? "Show less" : "Long quote: show all";
+      btn.textContent = open ? _("Show less") : _("Long quote: show all");
       btn.setAttribute("aria-expanded", open ? "true" : "false");
       if (!open && q.getBoundingClientRect().top < 0) q.scrollIntoView({ block: "start" });
     });
@@ -279,7 +289,7 @@
         var remove = document.createElement("button");
         remove.type = "button";
         remove.className = "link";
-        remove.textContent = "Remove";
+        remove.textContent = _("Remove");
         remove.addEventListener("click", function () { chosen.splice(i, 1); sync(); });
         li.append(name, size, remove);
         list.appendChild(li);
@@ -287,7 +297,7 @@
       if (chosen.length > max) {
         var warn = document.createElement("li");
         warn.className = "field-error";
-        warn.textContent = "Only " + max + " can be attached here: remove " + (chosen.length - max) + ".";
+        warn.textContent = _("Only %(max)s can be attached here: remove %(num)s.", { max: max, num: chosen.length - max });
         list.appendChild(warn);
       }
       list.hidden = chosen.length === 0;
@@ -392,6 +402,9 @@
       showTheme(select.value);
       saveTheme(select.form, { theme: select.value });
     });
+  });
+  document.querySelectorAll(".language-pick select").forEach(function (select) {
+    select.addEventListener("change", function () { select.form.submit(); });
   });
   document.querySelectorAll('.theme-choices input[name="theme"]').forEach(function (radio) {
     radio.addEventListener("change", function () {
@@ -564,33 +577,33 @@
     var sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
     var multi = sel.indexOf("\n") >= 0;
     switch (tool) {
-      case "bold": return bb ? wrap(ta, "[b]", "[/b]", "bold text") : wrap(ta, "**", "**", "bold text");
-      case "italic": return bb ? wrap(ta, "[i]", "[/i]", "italic text") : wrap(ta, "*", "*", "italic text");
-      case "underline": return bb ? wrap(ta, "[u]", "[/u]", "underlined text") : null;
-      case "strike": return bb ? wrap(ta, "[s]", "[/s]", "struck text") : wrap(ta, "~~", "~~", "struck text");
+      case "bold": return bb ? wrap(ta, "[b]", "[/b]", _("bold text")) : wrap(ta, "**", "**", _("bold text"));
+      case "italic": return bb ? wrap(ta, "[i]", "[/i]", _("italic text")) : wrap(ta, "*", "*", _("italic text"));
+      case "underline": return bb ? wrap(ta, "[u]", "[/u]", _("underlined text")) : null;
+      case "strike": return bb ? wrap(ta, "[s]", "[/s]", _("struck text")) : wrap(ta, "~~", "~~", _("struck text"));
       case "link": {
-        var url = askUrl("Link to which address?");
+        var url = askUrl(_("Link to which address?"));
         if (!url) return;
-        return bb ? wrap(ta, "[url=" + url + "]", "[/url]", "link text") : wrap(ta, "[", "](" + url + ")", "link text");
+        return bb ? wrap(ta, "[url=" + url + "]", "[/url]", _("link text")) : wrap(ta, "[", "](" + url + ")", _("link text"));
       }
       case "image": {
-        var src = askUrl("Address of the picture?");
+        var src = askUrl(_("Address of the picture?"));
         if (!src) return;
         return bb ? wrap(ta, "[img]", "[/img]", src) : wrap(ta, "![", "](" + src + ")", "description");
       }
-      case "quote": return bb ? wrap(ta, "[quote]\n", "\n[/quote]\n", "quoted text") : linePrefix(ta, "> ", "quoted text");
+      case "quote": return bb ? wrap(ta, "[quote]\n", "\n[/quote]\n", _("quoted text")) : linePrefix(ta, "> ", _("quoted text"));
       case "code":
         if (bb) return wrap(ta, "[code]", "[/code]", "code");
         return multi ? wrap(ta, "```\n", "\n```\n", "code") : wrap(ta, "`", "`", "code");
       case "spoiler":
-        if (bb) return wrap(ta, "[spoiler]", "[/spoiler]", "hidden text");
-        return multi ? wrap(ta, "::: spoiler\n", "\n:::\n", "hidden text") : wrap(ta, "||", "||", "hidden text");
+        if (bb) return wrap(ta, "[spoiler]", "[/spoiler]", _("hidden text"));
+        return multi ? wrap(ta, "::: spoiler\n", "\n:::\n", _("hidden text")) : wrap(ta, "||", "||", _("hidden text"));
       case "list":
         if (bb) {
           var items = (sel || "first item\nsecond item").split("\n").map(function (l) { return "[*]" + l; }).join("\n");
           return replaceSelection(ta, "[list]\n" + items + "\n[/list]\n");
         }
-        return linePrefix(ta, "- ", "first item");
+        return linePrefix(ta, "- ", _("first item"));
       case "heading": {
         if (bb) return;
         // The current line (or the selection's first) becomes a heading, as a block of its own.
@@ -602,7 +615,7 @@
         var gap = blockGap(ta, lineStart);
         var after = ta.value.slice(lineEnd);
         var tail = !after || /^\n\s*\n/.test(after) ? "" : /^\n/.test(after) ? "\n" : "\n\n";
-        var words = line || "Heading";
+        var words = line || _("Heading");
         return replaceSelection(ta, gap + "## " + words + tail, gap.length + 3, gap.length + 3 + words.length);
       }
       case "rule":
@@ -613,13 +626,13 @@
           var steps = (sel || "first item\nsecond item").split("\n").map(function (l) { return "[*]" + l; }).join("\n");
           return replaceSelection(ta, "[list=1]\n" + steps + "\n[/list]\n");
         }
-        return numberLines(ta, "first item");
+        return numberLines(ta, _("first item"));
       case "video": {
-        var video = askUrl("Address of the YouTube video? (Only a post's first video is shown as a player.)");
+        var video = askUrl(_("Address of the YouTube video? (Only a post's first video is shown as a player.)"));
         if (!video) return;
         if (!/^https?:\/\//i.test(video)) video = "https://" + video;
         if (!YOUTUBE_RE.test(video)) {
-          window.alert("That doesn't look like a YouTube address (youtube.com/… or youtu.be/…).");
+          window.alert(_("That doesn't look like a YouTube address (youtube.com/… or youtu.be/…)."));
           return;
         }
         return onOwnLine(ta, video);
@@ -801,7 +814,7 @@
     status.setAttribute("aria-live", "polite");
     btn.parentNode.appendChild(status);   // its own line under the form's buttons
     if (btn.hasAttribute("data-draft-pending")) {
-      status.textContent = "Not saving automatically while an older draft is waiting: load or discard it.";
+      status.textContent = _("Not saving automatically while an older draft is waiting: load or discard it.");
       return;
     }
     var title = form.querySelector('input[name="title"]');
@@ -818,9 +831,9 @@
         .then(function (r) { return r.ok ? r.json() : r.json().then(function (j) { return Promise.reject(j); }); })
         .then(function (j) {
           lastSaved = now;
-          status.textContent = "Draft saved at " + j.time + ".";
+          status.textContent = _("Draft saved at %(time)s.", { time: j.time });
         })
-        .catch(function (j) { status.textContent = (j && j.error) || "Couldn't save the draft."; })
+        .catch(function (j) { status.textContent = (j && j.error) || _("Couldn't save the draft."); })
         .then(function () { busy = false; });
     }
     function soon() {
@@ -832,7 +845,7 @@
     form.addEventListener("submit", function () { clearTimeout(timer); });
   });
   // ---- more of a list as you reach its end -------------------------------------------
-  // A list split into pages ([data-page-items]) gets a "Load more" button after it, which
+  // A list split into pages ([data-page-items]) gets a _("Load more") button after it, which
   // brings in the next page's items without leaving this one. It presses itself when you
   // scroll near it, unless you untick "automatically" (remembered in this browser). The
   // page links follow along; the address stays the page you opened.
@@ -852,7 +865,7 @@
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "btn secondary";
-    btn.textContent = "Load more";
+    btn.textContent = _("Load more");
     var auto = document.createElement("label");
     auto.className = "check inline-check meta";
     var box = document.createElement("input");
@@ -868,7 +881,7 @@
       if (loading || !next) return;
       loading = true;
       btn.disabled = true;
-      btn.textContent = "Loading…";
+      btn.textContent = _("Loading…");
       var url = next;
       fetch(url, { credentials: "same-origin" })
         .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
@@ -898,7 +911,7 @@
         .then(function () {
           loading = false;
           btn.disabled = false;
-          btn.textContent = "Load more";
+          btn.textContent = _("Load more");
           if (!next) bar.remove();
         });
     }
@@ -925,7 +938,7 @@
   setUpLoadMore(document);
 
   // Bulk moderation: tick threads in a subforum's list, then choose what to do with them.
-  // Rows added by "Load more" work too, as everything is looked up when needed.
+  // Rows added by _("Load more") work too, as everything is looked up when needed.
   var bulk = document.querySelector("form[data-bulk]");
   if (bulk) {
     var picks = function () { return Array.prototype.slice.call(document.querySelectorAll("input.bulk-pick")); };
@@ -933,10 +946,9 @@
     var allBox = bulk.querySelector("[data-bulk-all]");
     var go = bulk.querySelector("[data-bulk-go]");
     var actionSel = bulk.querySelector("select[name=action]");
-    var nouns = (bulk.dataset.bulkNoun || "thread threads").split(" ");
     var refresh = function () {
       var all = picks(), n = all.filter(function (c) { return c.checked; }).length;
-      countEl.textContent = n ? n + " selected" : "None selected";
+      countEl.textContent = n ? _("%(num)s selected", { num: n }) : _("None selected");
       go.disabled = !n;
       allBox.checked = n > 0 && n === all.length;
       allBox.indeterminate = n > 0 && n < all.length;
@@ -975,7 +987,8 @@
     }
     bulk.addEventListener("submit", function (e) {
       var n = picks().filter(function (c) { return c.checked; }).length;
-      if (actionSel.value === "delete" && !window.confirm("Delete " + n + " " + (n === 1 ? nouns[0] : nouns[1]) + "?")) {
+      if (actionSel.value === "delete" && !window.confirm(bulk.dataset.bulkOf === "replies"
+          ? _("Delete the selected replies (%(num)s)?", { num: n }) : _("Delete the selected threads (%(num)s)?", { num: n }))) {
         e.preventDefault();
       }
     });
@@ -1007,7 +1020,7 @@
         .then(function (s) {
           if (s.running) {
             if (tries < MAX_TRIES) setTimeout(check, POLL_MS);
-            else fetching.textContent = "This is taking a while. Reload the page later to see new threads.";
+            else fetching.textContent = _("This is taking a while. Reload the page later to see new threads.");
             return;
           }
           return fetch(location.href, { credentials: "same-origin", cache: "no-store" })

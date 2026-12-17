@@ -19,6 +19,7 @@ dependencies = [
     "nh3>=0.2",
     "pillow>=10",
     "alembic>=1.13",
+    "babel>=2.14",
     # fastapi 0.165's built-in telemetry calls an opentelemetry API removed in 1.46.
     "opentelemetry-api<1.46",
 ]
@@ -37,7 +38,7 @@ build-backend = "setuptools.build_meta"
 include = ["fedibbs*"]
 
 [tool.setuptools.package-data]
-fedibbs = ["templates/*.html", "static/*"]
+fedibbs = ["templates/*.html", "static/*", "translations/*/*.po"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

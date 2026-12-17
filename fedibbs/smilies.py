@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass
 
 from .config import settings
+from .i18n import N_
 
 
 @dataclass(frozen=True)
@@ -32,22 +33,22 @@ class Smilie:
 
 
 SMILIES = (
-    Smilie("smile", "Smile", (":)", ":-)")),
-    Smilie("grin", "Grin", (":D", ":-D")),
-    Smilie("laugh", "Laughing", ("XD", ":lol:")),
-    Smilie("wink", "Wink", (";)", ";-)")),
-    Smilie("tongue", "Tongue out", (":P", ":-P", ":p", ":-p", ":razz:")),
-    Smilie("cool", "Cool", ("8-)", "B-)")),
-    Smilie("blush", "Blushing", (":oops:",)),
-    Smilie("neutral", "Neutral", (":|", ":-|")),
-    Smilie("confused", "Confused", (":?", ":-?", ":/", ":-/")),
-    Smilie("rolleyes", "Rolling eyes", (":roll:",)),
-    Smilie("surprised", "Surprised", (":o", ":-o", ":O", ":-O")),
-    Smilie("shock", "Shocked", (":eek:", ":shock:")),
-    Smilie("sad", "Sad", (":(", ":-(")),
-    Smilie("cry", "Crying", (":'(", ";(")),
-    Smilie("mad", "Angry", (":x", ":-x", ">:(")),
-    Smilie("heart", "Heart", ("<3",)),
+    Smilie("smile", N_("Smile"), (":)", ":-)")),
+    Smilie("grin", N_("Grin"), (":D", ":-D")),
+    Smilie("laugh", N_("Laughing"), ("XD", ":lol:")),
+    Smilie("wink", N_("Wink"), (";)", ";-)")),
+    Smilie("tongue", N_("Tongue out"), (":P", ":-P", ":p", ":-p", ":razz:")),
+    Smilie("cool", N_("Cool"), ("8-)", "B-)")),
+    Smilie("blush", N_("Blushing"), (":oops:",)),
+    Smilie("neutral", N_("Neutral"), (":|", ":-|")),
+    Smilie("confused", N_("Confused"), (":?", ":-?", ":/", ":-/")),
+    Smilie("rolleyes", N_("Rolling eyes"), (":roll:",)),
+    Smilie("surprised", N_("Surprised"), (":o", ":-o", ":O", ":-O")),
+    Smilie("shock", N_("Shocked"), (":eek:", ":shock:")),
+    Smilie("sad", N_("Sad"), (":(", ":-(")),
+    Smilie("cry", N_("Crying"), (":'(", ";(")),
+    Smilie("mad", N_("Angry"), (":x", ":-x", ">:(")),
+    Smilie("heart", N_("Heart"), ("<3",)),
 )
 BY_NAME = {s.name: s for s in SMILIES}
 

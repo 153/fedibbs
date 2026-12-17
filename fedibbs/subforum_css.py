@@ -18,6 +18,8 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
+from .i18n import _
+
 MAX_LENGTH = 20_000
 SCOPE = ".sf-style"
 
@@ -55,7 +57,7 @@ def _string_end(text: str, i: int) -> int:
             return j + 1
         if text[j] == "\n":
             break
-    raise CssError(f"A quoted text isn't closed on line {_line(text, i)}.")
+    raise CssError(_("A quoted text isn't closed on line %(line)s.", line=_line(text, i)))
 
 
 def _strip(text: str) -> tuple[str, str]:
@@ -65,7 +67,7 @@ def _strip(text: str) -> tuple[str, str]:
         if text.startswith("/*", i):
             end = text.find("*/", i + 2)
             if end < 0:
-                raise CssError(f"A comment isn't closed: it starts on line {_line(text, i)}.")
+                raise CssError(_("A comment isn't closed: it starts on line %(line)s.", line=_line(text, i)))
             gap = " " + "\n" * text.count("\n", i, end)     # keeps line numbers right
             out.append(gap)
             bare.append(gap)
@@ -93,9 +95,9 @@ def _find(bare: str, i: int, stops: str) -> int:
             open_.append(_PAIRS[c])
         elif c in ")]}":
             if not open_ or open_.pop() != c:
-                raise CssError(f"There's a “{c}” too many on line {_line(bare, j)}.")
+                raise CssError(_("There's a “%(char)s” too many on line %(line)s.", char=c, line=_line(bare, j)))
     if open_:
-        raise CssError(f"A “{open_[-1]}” is missing.")
+        raise CssError(_("A “%(char)s” is missing.", char=open_[-1]))
     return len(bare)
 
 
@@ -103,16 +105,16 @@ def _scoped(selector: str) -> str:
     """The selector, matching only inside the content area."""
     sel = " ".join(selector.split())
     if not sel:
-        raise CssError("There's an empty selector (a comma too many?).")
+        raise CssError(_("There's an empty selector (a comma too many?)."))
     if "&" in sel:
-        raise CssError("Nested rules (&) aren't supported.")
+        raise CssError(_("Nested rules (&) aren't supported."))
     if sel[0] in ">+~|":
-        raise CssError(f"“{sel[:60]}” can't start with “{sel[0]}”.")
+        raise CssError(_("“%(selector)s” can't start with “%(char)s”.", selector=sel[:60], char=sel[0]))
     theme = _THEME.match(sel)
     if theme:     # the reader's theme is on <html>
         rest = sel[theme.end():].strip()
         if rest[:1] in tuple(">+~|"):
-            raise CssError(f"“{sel[:60]}” isn't supported.")
+            raise CssError(_("“%(selector)s” isn't supported.", selector=sel[:60]))
         return f"[data-theme={theme.group(1).lower()}] " + (_scoped(rest) if rest else SCOPE)
     while m := _ROOT.match(sel):
         rest = sel[m.end():]
@@ -125,24 +127,24 @@ def _scoped(selector: str) -> str:
 
 def _rules(css: str, bare: str, start: int, end: int, frames: bool = False, depth: int = 0) -> list[str]:
     if depth > 4:
-        raise CssError("Too many rules inside each other.")
+        raise CssError(_("Too many rules inside each other."))
     out, i = [], start
     while True:
         j = _find(bare[:end], i, "{;}")
         head = css[i:j].strip()
         if j >= end:
             if head:
-                raise CssError(f"“{head[:60]}” isn't followed by a {{ }} block.")
+                raise CssError(_("“%(rule)s” isn't followed by a { } block.", rule=head[:60]))
             return out
         if bare[j] == "}":
-            raise CssError(f"There's a “}}” too many on line {_line(css, j)}.")
+            raise CssError(_("There's a “}” too many on line %(line)s.", line=_line(css, j)))
         if bare[j] == ";":
             if head.startswith("@"):
-                raise CssError(f"{head.split()[0]} isn't allowed here.")
-            raise CssError(f"There's a stray “;” on line {_line(css, j)}.")
+                raise CssError(_("%(rule)s isn't allowed here.", rule=head.split()[0]))
+            raise CssError(_("There's a stray “;” on line %(line)s.", line=_line(css, j)))
         close = _find(bare[:end], j + 1, "}")
         if close >= end:
-            raise CssError(f"The “{{” on line {_line(css, j)} isn't closed.")
+            raise CssError(_("The “{” on line %(line)s isn't closed.", line=_line(css, j)))
         if head.startswith("@"):
             name = re.match(r"@([\w-]*)", head).group(1).lower()
             if name in _KEYFRAMES and not frames:
@@ -150,18 +152,18 @@ def _rules(css: str, bare: str, start: int, end: int, frames: bool = False, dept
             elif name in _GROUPING and not frames:
                 inner = _rules(css, bare, j + 1, close, depth=depth + 1)
             else:
-                raise CssError(f"@{name} isn't allowed here.")
+                raise CssError(_("@%(name)s isn't allowed here.", name=name))
             out.append(head + " {\n" + "\n".join(inner) + "\n}")
         else:
             if "{" in bare[j + 1:close] or "@" in bare[j + 1:close]:
-                raise CssError(f"Rules inside rules aren't supported (line {_line(css, j)}).")
+                raise CssError(_("Rules inside rules aren't supported (line %(line)s).", line=_line(css, j)))
             selectors, k = [], i
             while k <= j:
                 comma = _find(bare[:j], k, ",")
                 part = css[k:comma].strip()
                 if frames:
                     if not _FRAME.fullmatch(part):
-                        raise CssError(f"“{part[:60]}” isn't a keyframe: use from, to or a percentage.")
+                        raise CssError(_("“%(part)s” isn't a keyframe: use from, to or a percentage.", part=part[:60]))
                     selectors.append(part)
                 else:
                     selectors.append(_scoped(part))
@@ -177,14 +179,14 @@ def compile_css(text: str) -> str:
     """The stylesheet to serve. Raises CssError if it has something that isn't allowed."""
     text = re.sub(r"\r\n?|\f", "\n", text or "")
     if len(text) > MAX_LENGTH:
-        raise CssError(f"That's too long (max {MAX_LENGTH} characters).")
+        raise CssError(_("That's too long (max %(max)s characters).", max=MAX_LENGTH))
     if "\\" in text:
-        raise CssError("Backslashes aren't allowed: type the character itself.")
+        raise CssError(_("Backslashes aren't allowed: type the character itself."))
     if "\0" in text or "<!--" in text or "-->" in text:
-        raise CssError("Leave out <!-- and -->: only CSS goes here.")
+        raise CssError(_("Leave out <!-- and -->: only CSS goes here."))
     css, bare = _strip(text)
     for m in re.finditer(r"([\w-]+)\(", bare):
         if m.group(1).lower() not in _FUNCTIONS:
-            why = " Nothing can be loaded from an address." if m.group(1).lower() == "url" else ""
-            raise CssError(f"{m.group(1)}() isn't allowed (line {_line(bare, m.start())}).{why}")
+            why = " " + _("Nothing can be loaded from an address.") if m.group(1).lower() == "url" else ""
+            raise CssError(_("%(name)s() isn't allowed (line %(line)s).%(why)s", name=m.group(1), line=_line(bare, m.start()), why=why))
     return "\n".join(_rules(css, bare, 0, len(css))) + "\n"

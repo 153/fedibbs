@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
+from .i18n import LanguageMiddleware, _
 from . import __version__, discovery
 from .ap import wants_activitypub
 from .ap.delivery import worker
@@ -83,9 +84,10 @@ class GuestLimitMiddleware:
                 self._logged.clear()
             self._logged[network] = now
             log.info("Guest page limit reached for %s (%s)", network, request.headers.get("user-agent", "-"))
-        response = render(request, "error.html", None, status_code=429, heading="Slow down a little",
-                          message=f"This server allows {settings.guest_page_views} page views a minute for "
-                                  f"visitors who aren't logged in. Try again in {ratelimit.wait_text(wait)}.",
+        response = render(request, "error.html", None, status_code=429, heading=_("Slow down a little"),
+                          message=_("This server allows %(num)s page views a minute for visitors who aren't "
+                                    "logged in. Try again in %(time)s.", num=settings.guest_page_views,
+                                    time=ratelimit.wait_text(wait)),
                           guest_limit=True)
         response.headers["Retry-After"] = str(wait)
         await response(scope, receive, send)
@@ -124,6 +126,8 @@ def create_app() -> FastAPI:
         same_site="lax",
         https_only=settings.secure_cookies,
     )
+
+    app.add_middleware(LanguageMiddleware)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):

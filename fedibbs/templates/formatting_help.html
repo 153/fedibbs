@@ -1,20 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Formatting help · {{ settings.instance_name }}{% endblock %}
+{% block title %}{{ _('Formatting help') }} · {{ settings.instance_name }}{% endblock %}
 {% block content %}
-<h1>Formatting help</h1>
-<p>Posts can be written in <a href="#markdown">Markdown</a> (CommonMark) or <a href="#bbcode">BBCode</a>.
-Pick one with the <strong>Markdown / BBCode</strong> switch above the text box; your last choice is remembered.
-The <strong>Quote</strong> button under a post adds a quote of it to your reply in whichever syntax is selected.</p>
-<p><strong>YouTube videos:</strong> paste a YouTube link anywhere in your post (in either syntax) and the
-video is shown under the post. Only the first YouTube link in a post becomes a video.</p>
-{% if settings.uploads_enabled %}<p><strong>Attachments:</strong> each thread or reply can have up to
-{{ settings.max_attachments }} attached files ({{ upload_hint() }}). Images are shown under the post.</p>{% endif %}
+<h1>{{ _('Formatting help') }}</h1>
+<p>{{ _('Posts can be written in <a href="#markdown">Markdown</a> (CommonMark) or <a href="#bbcode">BBCode</a>. Pick one with the <strong>Markdown / BBCode</strong> switch above the text box; your last choice is remembered. The <strong>Quote</strong> button under a post adds a quote of it to your reply in whichever syntax is selected.') }}</p>
+<p>{{ _('<strong>YouTube videos:</strong> paste a YouTube link anywhere in your post (in either syntax) and the video is shown under the post. Only the first YouTube link in a post becomes a video.') }}</p>
+{% if settings.uploads_enabled %}<p>{{ _('<strong>Attachments:</strong> each thread or reply can have up to %(num)s attached files (%(kinds)s). Images are shown under the post.', num=settings.max_attachments, kinds=upload_hint()) }}</p>{% endif %}
 
 {% for anchor, name, rows in sections %}
 <section class="card help" id="{{ anchor }}">
   <h2>{{ name }}</h2>
   <table class="list syntax">
-    <thead><tr><th></th><th>You type</th><th>You get</th></tr></thead>
+    <thead><tr><th></th><th>{{ _('You type') }}</th><th>{{ _('You get') }}</th></tr></thead>
     <tbody>
     {% for label, src, html in rows %}
       <tr>
@@ -26,16 +22,10 @@ video is shown under the post. Only the first YouTube link in a post becomes a v
     </tbody>
   </table>
   {% if anchor == 'markdown' %}
-  <p class="hint">Markdown here is <a href="https://commonmark.org/help/">CommonMark</a>, the same
-  standard Lemmy, Mbin and most of the fediverse use, so posts look much the same there as here. On top of it
-  you get GitHub-style tables and strikethrough, Lemmy-style spoilers, and a line break wherever you press Enter.
-  To nest a list, indent the inner items to line up with the text of the item above (two spaces after
-  <code>-</code>, three after <code>1.</code>).</p>
-  <p class="hint">Inline spoilers are revealed by hovering over them or tapping them.
-  Other fediverse software may show spoilers and quote headers as plain text.</p>
+  <p class="hint">{{ _('Markdown here is <a href="https://commonmark.org/help/">CommonMark</a>, the same standard Lemmy, Mbin and most of the fediverse use, so posts look much the same there as here. On top of it you get GitHub-style tables and strikethrough, Lemmy-style spoilers, and a line break wherever you press Enter. To nest a list, indent the inner items to line up with the text of the item above (two spaces after <code>-</code>, three after <code>1.</code>).') }}</p>
+  <p class="hint">{{ _('Inline spoilers are revealed by hovering over them or tapping them. Other fediverse software may show spoilers and quote headers as plain text.') }}</p>
   {% else %}
-  <p class="hint">Tags can be nested, e.g. <code>[b][i]bold italic[/i][/b]</code>.
-  Tags that aren't closed are shown as typed.</p>
+  <p class="hint">{{ _("Tags can be nested, e.g. <code>[b][i]bold italic[/i][/b]</code>. Tags that aren't closed are shown as typed.") }}</p>
   {% endif %}
 </section>
 {% endfor %}

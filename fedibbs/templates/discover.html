@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import csrf_field %}
-{% block title %}{{ (single.name or single.domain) if single else 'Discover forums' }} · {{ settings.instance_name }}{% endblock %}
+{% block title %}{{ (single.name or single.domain) if single else _('Discover forums') }} · {{ settings.instance_name }}{% endblock %}
 
 {% macro admin_buttons(kind, item, here) -%}
   {% if user and user.is_admin %}
@@ -8,8 +8,8 @@
     {{ csrf_field(csrf) }}
     <input type="hidden" name="{{ kind }}_id" value="{{ item.id }}">
     <input type="hidden" name="next" value="{{ here }}">
-    <button class="link" name="action" value="{{ 'unfeature' if item.featured else 'feature' }}">{{ 'unfeature' if item.featured else 'feature' }}</button>
-    · <button class="link" name="action" value="{{ 'unhide' if item.hidden else 'hide' }}">{{ 'unhide' if item.hidden else 'hide' }}</button>
+    <button class="link" name="action" value="{{ 'unfeature' if item.featured else 'feature' }}">{{ _('unfeature') if item.featured else _('feature') }}</button>
+    · <button class="link" name="action" value="{{ 'unhide' if item.hidden else 'hide' }}">{{ _('unhide') if item.hidden else _('hide') }}</button>
   </form>
   {% endif %}
 {%- endmacro %}
@@ -20,20 +20,20 @@
     <td>
       {% if copy %}<a class="sf-title" href="{{ sf_path(copy) }}">{{ c.title or c.name }}</a>
       {% else %}<span class="sf-title">{{ c.title or c.name }}</span>{% endif %}
-      {% if c.nsfw %}<span class="tag danger" title="Adult content">NSFW</span>{% endif %}
-      {% if c.featured %}<span class="tag">Featured</span>{% endif %}
-      {% if c.hidden %}<span class="tag muted">Hidden</span>{% endif %}
-      <div class="meta">!{{ c.handle }}{% if c.posts is not none %} · {{ c.posts }} {{ 'thread' if c.instance.software == 'fedibbs' else 'post' }}{{ '' if c.posts == 1 else 's' }}{% endif %}{% if c.last_activity_at %} · active {{ c.last_activity_at|timeago }}{% endif %}</div>
+      {% if c.nsfw %}<span class="tag danger" title="{{ _('Adult content') }}">NSFW</span>{% endif %}
+      {% if c.featured %}<span class="tag">{{ _('Featured') }}</span>{% endif %}
+      {% if c.hidden %}<span class="tag muted">{{ _('Hidden') }}</span>{% endif %}
+      <div class="meta">!{{ c.handle }}{% if c.posts is not none %} · {{ ngettext('%(num)s thread', '%(num)s threads', c.posts) if c.instance.software == 'fedibbs' else ngettext('%(num)s post', '%(num)s posts', c.posts) }}{% endif %}{% if c.last_activity_at %} · {{ _('active %(time)s', time=c.last_activity_at|timeago) }}{% endif %}</div>
       {% if c.description %}<div class="desc">{{ c.description|first_line }}</div>{% endif %}
       <div class="actions meta">
-        {% if copy %}<a href="{{ sf_path(copy) }}">Browse here</a>
+        {% if copy %}<a href="{{ sf_path(copy) }}">{{ _('Browse here') }}</a>
         {% else %}
         <form class="inline" method="post" action="/discover/open">
           {{ csrf_field(csrf) }}<input type="hidden" name="community_id" value="{{ c.id }}">
-          <button class="link">Browse here</button>
+          <button class="link">{{ _('Browse here') }}</button>
         </form>
         {% endif %}
-        · <a href="{{ c.ap_id }}" rel="nofollow noopener" target="_blank">Visit on {{ c.instance.domain }}</a>
+        · <a href="{{ c.ap_id }}" rel="nofollow noopener" target="_blank">{{ _('Visit on %(domain)s', domain=c.instance.domain) }}</a>
         {{ admin_buttons("community", c, here) }}
       </div>
     </td>
@@ -46,74 +46,72 @@
 <div class="heading-row">
   {% if single %}
     <h1>{{ single.name or single.domain }}</h1>
-    <a class="btn small secondary" href="/discover">All servers</a>
+    <a class="btn small secondary" href="/discover">{{ _('All servers') }}</a>
   {% else %}
-    <h1>Discover forums</h1>
+    <h1>{{ _('Discover forums') }}</h1>
   {% endif %}
 </div>
 {% if single %}
   <p class="meta">{{ single.domain }}{% if single.software %} · {{ filters.get(single.software, single.software) }}{% if single.version %} {{ single.version }}{% endif %}{% endif %}
-    {%- if single.users is not none %} · {{ single.users }} user{{ '' if single.users == 1 else 's' }}{% endif %}
-    {%- if single.open_signups %} · open sign-ups{% endif %}
-    · <a href="https://{{ single.domain }}/" rel="nofollow noopener" target="_blank">visit the site</a></p>
+    {%- if single.users is not none %} · {{ ngettext('%(num)s user', '%(num)s users', single.users) }}{% endif %}
+    {%- if single.open_signups %} · {{ _('open sign-ups') }}{% endif %}
+    · <a href="https://{{ single.domain }}/" rel="nofollow noopener" target="_blank">{{ _('visit the site') }}</a></p>
   {% if single.description %}<p>{{ single.description }}</p>{% endif %}
-  {% if user and user.is_admin %}<p class="meta">Admin: {{ admin_buttons("instance", single, here) }} · <a href="/admin/discover">all known servers</a></p>{% endif %}
+  {% if user and user.is_admin %}<p class="meta">{{ _('Admin:') }} {{ admin_buttons("instance", single, here) }} · <a href="/admin/discover">{{ _('all known servers') }}</a></p>{% endif %}
   {% if follow_all %}
   {% set st = follow_all.status %}
   {% if st and st.running %}
-  <div class="flash info" role="status">Following forums on {{ single.domain }}: {{ st.followed + st.already + st.failed }} of {{ st.total }} done.
-    <a href="{{ request.url.path }}">Reload</a> to see how far it's got.</div>
+  <div class="flash info" role="status">{{ _('Following forums on %(domain)s: %(num)s of %(total)s done. <a href="%(url)s">Reload</a> to see how far it\'s got.', domain=single.domain, num=st.followed + st.already + st.failed, total=st.total, url=request.url.path) }}</div>
   {% elif st %}
-  <div class="flash info" role="status">Followed {{ st.followed }} forum{{ '' if st.followed == 1 else 's' }} on {{ single.domain }}
-    {%- if st.already %} ({{ st.already }} already followed){% endif %}
-    {%- if st.failed %}; {{ st.failed }} couldn't be reached{% endif %}.</div>
+  <div class="flash info" role="status">{{ ngettext('Followed %(num)s forum on %(domain)s', 'Followed %(num)s forums on %(domain)s', st.followed, domain=single.domain) }}
+    {%- if st.already %} {{ _('(%(num)s already followed)', num=st.already) }}{% endif %}
+    {%- if st.failed %}; {{ _("%(num)s couldn't be reached", num=st.failed) }}{% endif %}.</div>
   {% endif %}
   {% if follow_all.count and not (st and st.running) %}
   <form method="post" action="/discover/{{ single.domain }}/follow-all" class="follow-all">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button class="btn small secondary" title="Follow them from your account, so their new threads come to this server">
-      Follow all {{ follow_all.count if follow_all.count <= follow_all.max else 'the ' ~ follow_all.max ~ ' most followed' }} forums</button>
-    {% if follow_all.nsfw %}<label class="check inline-check"><input type="checkbox" name="nsfw" value="true"> and the {{ follow_all.nsfw }} NSFW ones</label>{% endif %}
-    <span class="hint">From your account, so their new threads come to {{ settings.domain }}.</span>
+    <button class="btn small secondary" title="{{ _('Follow them from your account, so their new threads come to this server') }}">
+      {{ _('Follow all %(num)s forums', num=follow_all.count) if follow_all.count <= follow_all.max else _('Follow the %(num)s most followed forums', num=follow_all.max) }}</button>
+    {% if follow_all.nsfw %}<label class="check inline-check"><input type="checkbox" name="nsfw" value="true"> {{ _('and the %(num)s NSFW ones', num=follow_all.nsfw) }}</label>{% endif %}
+    <span class="hint">{{ _('From your account, so their new threads come to %(domain)s.', domain=settings.domain) }}</span>
   </form>
   {% endif %}
   {% endif %}
 {% else %}
-  <p class="meta">Forums on other servers that federate with {{ settings.domain }}: fedibbs servers first, then Lemmy, PieFed, Mbin and others.
-    Following one here brings its threads to {{ settings.instance_name }} and lets you reply from your account here.</p>
+  <p class="meta">{{ _('Forums on other servers that federate with %(domain)s: fedibbs servers first, then Lemmy, PieFed, Mbin and others. Following one here brings its threads to %(site)s and lets you reply from your account here.', domain=settings.domain, site=settings.instance_name) }}</p>
 {% endif %}
 
 <form class="discover-filters" method="get" action="{{ request.url.path }}">
-  <input type="search" name="q" value="{{ q }}" placeholder="{{ 'Search this server’s forums' if single else 'Search forums and servers' }}" aria-label="Search the directory">
+  <input type="search" name="q" value="{{ q }}" placeholder="{{ _('Search this server’s forums') if single else _('Search forums and servers') }}" aria-label="{{ _('Search the directory') }}">
   {% if not single %}
-  <select name="software" aria-label="Software">
-    <option value="">Any software</option>
+  <select name="software" aria-label="{{ _('Software') }}">
+    <option value="">{{ _('Any software') }}</option>
     {% for key, label in filters.items() %}<option value="{{ key }}"{% if software == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
   {% endif %}
-  <button class="btn small">Search</button>
+  <button class="btn small">{{ _('Search') }}</button>
 </form>
 
 <form class="nsfw-toggle meta" method="post" action="/nsfw">
   {{ csrf_field(csrf) }}<input type="hidden" name="next" value="{{ here }}">
   {% if show_nsfw %}
-    NSFW forums are shown. <input type="hidden" name="show" value="0"><button class="link">Hide them</button>
+    {{ _('NSFW forums are shown.') }} <input type="hidden" name="show" value="0"><button class="link">{{ _('Hide them') }}</button>
   {% else %}
-    NSFW forums are hidden. <input type="hidden" name="show" value="1">
-    <label class="check inline-check"><input type="checkbox" name="adult" value="true" required> I'm 18 or older</label>
-    <button class="link">Show them</button>
+    {{ _('NSFW forums are hidden.') }} <input type="hidden" name="show" value="1">
+    <label class="check inline-check"><input type="checkbox" name="adult" value="true" required> {{ _("I'm 18 or older") }}</label>
+    <button class="link">{{ _('Show them') }}</button>
   {% endif %}
 </form>
 
 {% if featured %}
-<h2>Featured by {{ settings.instance_name }}</h2>
+<h2>{{ _('Featured by %(site)s', site=settings.instance_name) }}</h2>
 <table class="forums">
-  <thead><tr><th scope="col">Forum</th><th class="num" scope="col">Subscribers</th></tr></thead>
+  <thead><tr><th scope="col">{{ _('Forum') }}</th><th class="num" scope="col">{{ _('Subscribers') }}</th></tr></thead>
   <tbody>{% for c in featured %}{{ community_row(c, here) }}{% endfor %}</tbody>
 </table>
 {% endif %}
 
-{% for section, label in ([('fedibbs', 'fedibbs forums'), ('', 'Other federated forums')] if not single else [('', '')]) %}
+{% for section, label in ([('fedibbs', _('fedibbs forums')), ('', _('Other federated forums'))] if not single else [('', '')]) %}
   {% set rs = rows|selectattr('kind', 'equalto', 'fedibbs')|list if section == 'fedibbs' else (rows if single else rows|rejectattr('kind', 'equalto', 'fedibbs')|list) %}
   {% if label %}<h2>{{ label }}</h2>{% endif %}
   {% for r in rs %}
@@ -121,28 +119,27 @@
     {% if not single %}
     <div class="server-heading">
       <h3><a href="/discover/{{ inst.domain }}">{{ inst.name or inst.domain }}</a>
-        {% if inst.featured %}<span class="tag">Featured</span>{% endif %}</h3>
-      <span class="meta">{{ inst.domain }}{% if inst.software %} · {{ filters.get(inst.software, inst.software) }}{% endif %}{% if inst.users is not none %} · {{ inst.users }} user{{ '' if inst.users == 1 else 's' }}{% endif %}</span>
+        {% if inst.featured %}<span class="tag">{{ _('Featured') }}</span>{% endif %}</h3>
+      <span class="meta">{{ inst.domain }}{% if inst.software %} · {{ filters.get(inst.software, inst.software) }}{% endif %}{% if inst.users is not none %} · {{ ngettext('%(num)s user', '%(num)s users', inst.users) }}{% endif %}</span>
       {{ admin_buttons("instance", inst, here) }}
     </div>
     {% if inst.description %}<p class="desc">{{ inst.description }}</p>{% endif %}
     {% endif %}
     {% if r.shown %}
     <table class="forums">
-      <thead><tr><th scope="col">Forum</th><th class="num" scope="col">Subscribers</th></tr></thead>
+      <thead><tr><th scope="col">{{ _('Forum') }}</th><th class="num" scope="col">{{ _('Subscribers') }}</th></tr></thead>
       <tbody>{% for c in r.shown %}{{ community_row(c, here) }}{% endfor %}</tbody>
     </table>
-    {% if r.communities|length > r.shown|length %}<p class="meta"><a href="/discover/{{ inst.domain }}{% if q %}?q={{ q|urlencode }}{% endif %}">All {{ r.communities|length }} forums on {{ inst.domain }} →</a></p>{% endif %}
+    {% if r.communities|length > r.shown|length %}<p class="meta"><a href="/discover/{{ inst.domain }}{% if q %}?q={{ q|urlencode }}{% endif %}">{{ _('All %(num)s forums on %(domain)s →', num=r.communities|length, domain=inst.domain) }}</a></p>{% endif %}
     {% else %}
-    <p class="empty">{% if q %}No forums matching “{{ q }}”.{% elif inst.software in filters and inst.software != 'other' %}No forums listed yet.{% else %}This server doesn't list its forums. Search for one by its handle, like <code>!name@{{ inst.domain }}</code>.{% endif %}</p>
+    <p class="empty">{% if q %}{{ _('No forums matching “%(words)s”.', words=q) }}{% elif inst.software in filters and inst.software != 'other' %}{{ _('No forums listed yet.') }}{% else %}{{ _("This server doesn't list its forums. Search for one by its handle, like <code>!name@%(domain)s</code>.", domain=inst.domain) }}{% endif %}</p>
     {% endif %}
   {% else %}
-    <p class="empty">{% if q or software %}Nothing matches.{% elif section == 'fedibbs' %}No other fedibbs servers known yet.{% else %}None known yet.{% endif %}</p>
+    <p class="empty">{% if q or software %}{{ _('Nothing matches.') }}{% elif section == 'fedibbs' %}{{ _('No other fedibbs servers known yet.') }}{% else %}{{ _('None known yet.') }}{% endif %}</p>
   {% endfor %}
 {% endfor %}
 
 {% if not single %}
-<p class="meta">Servers appear here once something from them reaches {{ settings.domain }}, or when an admin adds one.
-  Know a forum's address? Paste it into the search box at the top, like <code>!community@lemmy.example</code>{% if not user %} (log in first){% endif %}.</p>
+<p class="meta">{{ _("Servers appear here once something from them reaches %(domain)s, or when an admin adds one. Know a forum's address? Paste it into the search box at the top, like <code>!community@lemmy.example</code>", domain=settings.domain) }}{% if not user %} {{ _('(log in first)') }}{% endif %}.</p>
 {% endif %}
 {% endblock %}

@@ -11,7 +11,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import services, themes, urls
+from .. import i18n, services, themes, urls
+from ..i18n import N_, _, ngettext
 from ..ap import comments
 from ..ap import routes as ap_views
 from ..ap import wants_activitypub
@@ -83,8 +84,8 @@ def _read_check(db: Session, viewer: User | None, sf: Subforum, ask_login: bool 
                               for p in [sf, *services.subforum_trail(sf)]):
         if ask_login:
             raise LoginRequired()
-        raise HTTPException(403, "Log in to read this subforum.")
-    raise HTTPException(404, "No such subforum.")
+        raise HTTPException(403, _("Log in to read this subforum."))
+    raise HTTPException(404, _("No such subforum."))
 
 
 def get_subforum_or_404(db: Session, handle: str, viewer: User | None, ask_login: bool = True) -> Subforum:
@@ -95,7 +96,7 @@ def get_subforum_or_404(db: Session, handle: str, viewer: User | None, ask_login
         else q.where(Subforum.domain == domain, Subforum.local.is_(False))
     sf = db.scalar(q)
     if sf is None:
-        raise HTTPException(404, "No such subforum.")
+        raise HTTPException(404, _("No such subforum."))
     _read_check(db, viewer, sf, ask_login)
     return sf
 
@@ -109,8 +110,10 @@ def _look_up_instead(request: Request, handle: str, user: User | None, prefix: s
     """For /f/name@server or /u/name@server we haven't fetched yet: look it up through search
     (which fetches it and comes back here), or ask a guest to log in, as search does."""
     if user is None:
-        raise HTTPException(404, f"This {what} hasn't been fetched to this server yet. "
-                                 f"Log in to look up {what}s on other servers.")
+        raise HTTPException(404, _("This forum hasn't been fetched to this server yet. Log in to look up "
+                                   "forums on other servers.") if what == "forum" else
+                            _("This user hasn't been fetched to this server yet. Log in to look up "
+                              "users on other servers."))
     return redirect("/search?" + urlencode({"q": prefix + handle}))
 
 
@@ -139,14 +142,14 @@ def get_user_or_404(db: Session, handle: str) -> User:
         else q.where(User.domain == domain, User.local.is_(False))
     u = db.scalar(q)
     if u is None:
-        raise HTTPException(404, "No such user.")
+        raise HTTPException(404, _("No such user."))
     return u
 
 
 def get_thread_or_404(db: Session, thread_id: int, viewer: User | None, ask_login: bool = True) -> Thread:
     t = db.get(Thread, thread_id)
     if t is None:
-        raise HTTPException(404, "No such thread.")
+        raise HTTPException(404, _("No such thread."))
     _read_check(db, viewer, t.subforum, ask_login)
     return t
 
@@ -154,7 +157,7 @@ def get_thread_or_404(db: Session, thread_id: int, viewer: User | None, ask_logi
 def get_post_or_404(db: Session, post_id: int, viewer: User | None) -> Post:
     p = db.get(Post, post_id)
     if p is None:
-        raise HTTPException(404, "No such post.")
+        raise HTTPException(404, _("No such post."))
     _read_check(db, viewer, p.thread.subforum)
     return p
 
@@ -165,7 +168,8 @@ def _read_attachments(uploads: list[UploadFile] | None) -> list:
     chosen = [u for u in uploads or () if u is not None and u.filename]
     if len(chosen) > settings.max_attachments:
         n = settings.max_attachments
-        raise ServiceError(f"A post can have up to {n} attachment{'s' if n != 1 else ''}.")
+        raise ServiceError(ngettext("A post can have up to %(num)s attachment.",
+                                    "A post can have up to %(num)s attachments.", n))
     files = []
     for upload in chosen:
         raw = upload.file.read(settings.upload_max_bytes + 1)
@@ -250,14 +254,14 @@ def search(request: Request, q: str = "", f: str = "", by: str = "", sort: str =
         guest_remote = user is None and not urls.is_local(q)
         held = find_held(db, q) if guest_remote and q.startswith(("http://", "https://")) else None
         if guest_remote and held is None:
-            error = "Log in to look up remote subforums, users and threads."
+            error = _("Log in to look up remote subforums, users and threads.")
         else:
             try:
                 found = held or resolve_reference(db, q)
                 db.commit()
             except FetchError as e:
                 db.rollback()
-                error = f"Could not resolve {q}: {e}"
+                error = _("Could not resolve %(address)s: %(problem)s", address=q, problem=e)
             else:
                 if isinstance(found, Subforum):
                     return redirect(sf_path(found))
@@ -265,7 +269,7 @@ def search(request: Request, q: str = "", f: str = "", by: str = "", sort: str =
                     return redirect(user_path(found))
                 thread = found if isinstance(found, Thread) else found.thread
                 if found.deleted or thread.deleted:
-                    error = f"{q} was deleted or is waiting for a moderator's approval."
+                    error = _("%(address)s was deleted or is waiting for a moderator's approval.", address=q)
                 else:
                     return redirect(f"/t/{found.id}" if isinstance(found, Thread) else f"/p/{found.id}")
     elif q:
@@ -274,14 +278,14 @@ def search(request: Request, q: str = "", f: str = "", by: str = "", sort: str =
             try:
                 sf_filter = get_subforum_or_404(db, f.strip().lstrip("!"), user)
             except HTTPException:
-                error = f"No subforum {f} here."
+                error = _("No subforum %(name)s here.", name=f)
         if by and error is None:
             name, domain = _split_handle(by.strip().lstrip("@"))
             uq = select(User).where(func.lower(User.username) == name)
             uq = uq.where(User.local.is_(True)) if domain is None or domain == settings.domain.lower()                 else uq.where(User.domain == domain)
             author = db.scalar(uq)
             if author is None:
-                error = f"No user {by} known here."
+                error = _("No user %(name)s known here.", name=by)
         if error is None:
             if page == 1 and sf_filter is None and author is None:
                 like = f"%{q}%"
@@ -327,7 +331,7 @@ def captcha_image(captcha_id: str):
     from .. import captcha
     png = captcha.image_png(captcha_id)
     if png is None:
-        raise HTTPException(404, "That captcha has expired. Reload the sign-up page.")
+        raise HTTPException(404, _("That captcha has expired. Reload the sign-up page."))
     return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
@@ -336,12 +340,12 @@ def register(request: Request, username: str = Form(...), password: str = Form(.
              display_name: str = Form(""), captcha_answer: str = Form("", alias="captcha"),
              wants_nsfw: bool = Form(False, alias="show_nsfw"), db: Session = Depends(get_db)):
     if not settings.open_signups:
-        raise HTTPException(403, "Registration is closed.")
+        raise HTTPException(403, _("Registration is closed."))
     if settings.captcha:
         from .. import captcha
         # Each challenge can be tried once: a wrong answer gets a new image.
         if not captcha.check(request.session.pop("captcha", None), captcha_answer):
-            flash(request, "The characters didn't match the image. Please try the new one.", "error")
+            flash(request, _("The characters didn't match the image. Please try the new one."), "error")
             return _register_page(request, None, status_code=400, username=username, display_name=display_name)
     try:
         new = services.register(db, username, password, display_name)
@@ -353,7 +357,7 @@ def register(request: Request, username: str = Form(...), password: str = Form(.
         db.commit()
     services.note_address(db, new, _client_address(request), registering=True)
     log_in(request, new)
-    flash(request, f"Welcome, {new.username}!" + (" You are the instance admin." if new.is_admin else ""))
+    flash(request, _("Welcome, %(name)s!", name=new.username) + (" " + _("You are the instance admin.") if new.is_admin else ""))
     return redirect("/")
 
 
@@ -383,11 +387,11 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     if u is None or not verify_password(password, u.password_hash):
         account_failures.fail(account_key)
         address_failures.fail(address_key)
-        flash(request, "Wrong username or password.", "error")
+        flash(request, _("Wrong username or password."), "error")
         return render(request, "auth.html", None, mode="login", status_code=400, username=username)
     account_failures.clear(account_key)
     if u.is_suspended:
-        flash(request, "This account is suspended.", "error")
+        flash(request, _("This account is suspended."), "error")
         return render(request, "auth.html", None, mode="login", status_code=403)
     services.note_address(db, u, address)
     log_in(request, u)
@@ -420,13 +424,13 @@ def new_subforum(request: Request, name: str = Form(...), title: str = Form(""),
     parent = db.get(Subforum, int(parent_id)) if parent_id.isdigit() else None
     try:
         if parent_id and parent is None:
-            raise ServiceError("That subforum no longer exists.")
+            raise ServiceError(_("That subforum no longer exists."))
         if visibility != "public":
             services.require_admin(user)
             if visibility not in services.VISIBILITIES:
-                raise ServiceError("Choose who can read it.")
+                raise ServiceError(_("Choose who can read it."))
             if visibility == "groups" and not read_group_id:
-                raise ServiceError("Choose at least one group that can read it.")
+                raise ServiceError(_("Choose at least one group that can read it."))
         sf = services.create_subforum(db, user, name, title, description, restricted, nsfw, parent=parent)
         if visibility != "public":
             services.set_visibility(db, user, sf, visibility, read_group_id)
@@ -462,7 +466,7 @@ def unread_page(request: Request, page: int = 1, db: Session = Depends(get_db), 
 @router.post("/unread/mark-read", dependencies=[Depends(verify_csrf)])
 def mark_everything_read(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
     services.mark_everything_read(db, user)
-    flash(request, "Marked everything read.")
+    flash(request, _("Marked everything read."))
     return redirect("/unread")
 
 
@@ -471,7 +475,7 @@ def mark_subforum_read(request: Request, handle: str, db: Session = Depends(get_
                        user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle, user)
     services.mark_subforum_read(db, user, sf)
-    flash(request, f"Marked all threads in {sf.title or sf.name} read.")
+    flash(request, _("Marked all threads in %(name)s read.", name=sf.title or sf.name))
     return redirect(sf_path(sf))
 
 
@@ -484,7 +488,7 @@ def subforum_page(request: Request, handle: str, page: int = 1, tag: str = "", d
     if isinstance(sf, Response):
         return sf
     if sf.deleted and not _is_admin(user):
-        raise HTTPException(410, "This subforum was deleted.")
+        raise HTTPException(410, _("This subforum was deleted."))
     is_mod = services.is_moderator(db, user, sf)
     if sf.nsfw and not show_nsfw(request, user) and not is_mod:
         return render(request, "nsfw_gate.html", user, sf=sf)
@@ -557,7 +561,7 @@ def _nsfw_feed_check(request: Request, db: Session, nsfw: bool) -> bool:
     so they get nothing. Returns True if the reader may see NSFW threads."""
     allowed = show_nsfw(request, current_user(request, db))
     if nsfw and not allowed:
-        raise HTTPException(404, "This is marked NSFW, so it has no public feed.")
+        raise HTTPException(404, _("This is marked NSFW, so it has no public feed."))
     return allowed
 
 
@@ -566,7 +570,7 @@ def subforum_feed(request: Request, handle: str, db: Session = Depends(get_db)):
     from .. import feeds
     sf = get_subforum_or_404(db, handle, None, ask_login=False)    # feed readers don't log in
     if sf.deleted:
-        raise HTTPException(410, "This subforum was deleted.")
+        raise HTTPException(410, _("This subforum was deleted."))
     nsfw_ok = _nsfw_feed_check(request, db, sf.nsfw)
     threads = db.scalars(select(Thread).where(Thread.subforum_id == sf.id, Thread.deleted.is_(False),
                                               *([] if nsfw_ok else [Thread.nsfw.is_(False)]))
@@ -579,9 +583,9 @@ def thread_feed(request: Request, thread_id: int, db: Session = Depends(get_db))
     from .. import feeds
     thread = get_thread_or_404(db, thread_id, None, ask_login=False)   # feed readers don't log in
     if thread.deleted:
-        raise HTTPException(410, "This thread was deleted.")
+        raise HTTPException(410, _("This thread was deleted."))
     if thread.subforum.deleted:
-        raise HTTPException(410, "This subforum was deleted.")
+        raise HTTPException(410, _("This subforum was deleted."))
     _nsfw_feed_check(request, db, thread.is_nsfw)
     posts = db.scalars(select(Post).where(Post.thread_id == thread.id, Post.deleted.is_(False))
                        .order_by(Post.created_at.desc(), Post.id.desc()).limit(feeds.FEED_POSTS)).all()
@@ -592,7 +596,7 @@ def thread_feed(request: Request, thread_id: int, db: Session = Depends(get_db))
 def subscribe(request: Request, handle: str, db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle, user)
     if _try(request, services.subscribe, db, user, sf):
-        flash(request, "Subscribed." if sf.local else "Follow request sent to the remote subforum.")
+        flash(request, _("Subscribed.") if sf.local else _("Follow request sent to the remote subforum."))
     return redirect(sf_path(sf))
 
 
@@ -600,7 +604,7 @@ def subscribe(request: Request, handle: str, db: Session = Depends(get_db), user
 def unsubscribe(request: Request, handle: str, db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle, user)
     services.unsubscribe(db, user, sf)
-    flash(request, "Unsubscribed.")
+    flash(request, _("Unsubscribed."))
     return redirect(sf_path(sf))
 
 
@@ -626,14 +630,14 @@ def refresh_remote(request: Request, handle: str, db: Session = Depends(get_db),
         address = _client_address(request)
         wait = _refresh_wait(request, user, sf)
         if wait:
-            flash(request, f"This forum was refreshed recently. Try again in {wait_text(wait)}.", "error")
+            flash(request, _("This forum was refreshed recently. Try again in %(wait)s.", wait=wait_text(wait)), "error")
             return redirect(sf_path(sf))
         note_refresh(sf.id, user.id if user else None, address)
         try:
             get_actor(db, sf.ap_id, refresh=True)
             db.commit()
         except FetchError as e:
-            flash(request, f"Refresh failed: {e}", "error")
+            flash(request, _("Refresh failed: %(problem)s", problem=e), "error")
         start_backfill(sf.id)       # the page shows that it's running, and updates when it's done
     return redirect(sf_path(sf))
 
@@ -660,7 +664,7 @@ def crosspost_form(request: Request, thread_id: int, to: int = 0, db: Session = 
     """Choose where to crosspost a thread; then the usual form for a new thread there, filled in."""
     thread = _crosspost_source(db, user, thread_id)
     if thread is None:
-        raise HTTPException(404, "No such thread.")
+        raise HTTPException(404, _("No such thread."))
     targets = services.crosspost_targets(db, user, thread)
     chosen = next((sf for sf in targets if sf.id == to), None)
     if chosen is not None:
@@ -705,8 +709,7 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
     try:
         if action == "draft":
             services.save_draft(db, user, key, body, fmt, title=title)
-            flash(request, "Draft saved." + (" Attachments aren't saved with drafts; attach the files again "
-                                             "when you post." if _chose_file(attachment) else ""))
+            flash(request, _("Draft saved.") + (" " + _("Attachments aren't saved with drafts; attach the files again when you post.") if _chose_file(attachment) else ""))
             return redirect(f"{sf_path(sf)}/new?draft=1" + (f"&crosspost={source.id}" if source else ""))
         tag = _form_tag(db, user, sf, tag_id, tag_name)
         thread = services.create_thread(db, user, sf, title, body, fmt, _read_attachments(attachment),
@@ -726,7 +729,7 @@ def new_thread(request: Request, handle: str, title: str = Form(""), body: str =
     if subscribe:
         services.set_thread_subscription(db, user, thread, True)
     if thread.held:
-        flash(request, "Your thread is waiting for a moderator. It will appear once a moderator approves it.")
+        flash(request, _("Your thread is waiting for a moderator. It will appear once a moderator approves it."))
     return redirect(f"/t/{thread.id}")
 
 
@@ -742,7 +745,7 @@ def _mod_panel(request: Request, db: Session, user: User, sf: Subforum, css: str
                status_code: int = 200):
     """`css`: what was typed, when it couldn't be saved."""
     if not services.is_moderator(db, user, sf):
-        raise HTTPException(403, "Moderators only.")
+        raise HTTPException(403, _("Moderators only."))
     mods = db.scalars(select(SubforumModerator).where(SubforumModerator.subforum_id == sf.id)).all()
     bans = db.scalars(select(SubforumBan).where(SubforumBan.subforum_id == sf.id)
                       .order_by(SubforumBan.created_at.desc())).all()
@@ -768,12 +771,12 @@ def mod_logo(request: Request, handle: str, logo: UploadFile | None = File(None)
     sf = get_subforum_or_404(db, handle, user)
     if action == "remove":
         if _try(request, services.set_subforum_logo, db, user, sf, None):
-            flash(request, "Logo removed.")
+            flash(request, _("Logo removed."))
     else:
         services.require_moderator(db, user, sf)
         raw = logo.file.read(settings.upload_max_bytes + 1) if logo is not None else b""
         if _try(request, lambda: services.set_subforum_logo(db, user, sf, process_avatar(raw))):
-            flash(request, "Logo saved.")
+            flash(request, _("Logo saved."))
     return redirect(f"{sf_path(sf)}/mod#look")
 
 
@@ -788,7 +791,7 @@ def mod_css(request: Request, handle: str, css: str = Form(""), db: Session = De
             raise
         flash(request, e.message, "error")
         return _mod_panel(request, db, user, sf, css=css, status_code=e.status)
-    flash(request, "CSS saved." if css.strip() else "This subforum has no CSS of its own now.")
+    flash(request, _("CSS saved.") if css.strip() else _("This subforum has no CSS of its own now."))
     return redirect(f"{sf_path(sf)}/mod#look")
 
 
@@ -796,7 +799,7 @@ def mod_css(request: Request, handle: str, css: str = Form(""), db: Session = De
 def subforum_stylesheet(handle: str, db: Session = Depends(get_db), user: User | None = Depends(current_user)):
     css = services.subforum_stylesheet(get_subforum_or_404(db, handle, user), None)
     if css is None:
-        raise HTTPException(404, "This subforum has no CSS of its own.")
+        raise HTTPException(404, _("This subforum has no CSS of its own."))
     return Response(css, media_type="text/css", headers={"Cache-Control": "private, max-age=86400"})
 
 
@@ -804,7 +807,7 @@ def subforum_stylesheet(handle: str, db: Session = Depends(get_db), user: User |
 def subforum_logo(logo_id: int, db: Session = Depends(get_db), user: User | None = Depends(current_user)):
     logo = db.get(SubforumLogo, logo_id)
     if logo is None or not services.can_read_subforum(db, user, logo.subforum):
-        raise HTTPException(404, "No such logo.")
+        raise HTTPException(404, _("No such logo."))
     # A new id per upload, so it can be cached for good.
     return Response(logo.data, media_type="image/png",
                     headers=_FOREVER if logo.subforum.visibility == "public" else {"Cache-Control": "private, max-age=86400"})
@@ -813,11 +816,11 @@ def subforum_logo(logo_id: int, db: Session = Depends(get_db), user: User | None
 def _resolve_target_user(db: Session, handle: str) -> User:
     handle = handle.strip().lstrip("@")
     if not handle:
-        raise ServiceError("Enter a user handle.")
+        raise ServiceError(_("Enter a user handle."))
     if "@" not in handle or handle.split("@", 1)[1].lower() == settings.domain.lower():
         u = db.scalar(select(User).where(User.local.is_(True), User.username == handle.split("@")[0].lower()))
         if u is None:
-            raise ServiceError(f"No local user named {handle}.")
+            raise ServiceError(_("No local user named %(handle)s.", handle=handle))
         return u
     name, domain = handle.split("@", 1)
     known = db.scalar(select(User).where(func.lower(User.username) == name.lower(), User.domain == domain.lower()))
@@ -826,9 +829,9 @@ def _resolve_target_user(db: Session, handle: str) -> User:
     try:
         actor = resolve_handle_or_url(db, handle)
     except FetchError as e:
-        raise ServiceError(f"Could not find {handle}: {e}")
+        raise ServiceError(_("Could not find %(handle)s: %(problem)s", handle=handle, problem=e))
     if not isinstance(actor, User):
-        raise ServiceError(f"{handle} is not a user.")
+        raise ServiceError(_("%(handle)s is not a user.", handle=handle))
     db.commit()
     return actor
 
@@ -840,9 +843,9 @@ def delete_subforum(request: Request, handle: str, reason: str = Form(""), perma
     if not _try(request, services.delete_subforum, db, user, sf, reason, permanent, confirm):
         return redirect(f"{sf_path(sf)}/mod" if not sf.deleted else sf_path(sf))
     if permanent:
-        flash(request, f"Deleted !{sf.name} permanently. Its name stays taken.")
+        flash(request, _("Deleted !%(name)s permanently. Its name stays taken.", name=sf.name))
         return redirect("/admin")
-    flash(request, f"Deleted !{sf.name}. Only admins can see it now; restore it from here or the Admin page.")
+    flash(request, _("Deleted !%(name)s. Only admins can see it now; restore it from here or the Admin page.", name=sf.name))
     return redirect(sf_path(sf))
 
 
@@ -850,7 +853,7 @@ def delete_subforum(request: Request, handle: str, reason: str = Form(""), perma
 def restore_subforum(request: Request, handle: str, db: Session = Depends(get_db), user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle, user)
     if _try(request, services.restore_subforum, db, user, sf):
-        flash(request, f"Restored !{sf.name}.")
+        flash(request, _("Restored !%(name)s.", name=sf.name))
     return redirect(sf_path(sf))
 
 
@@ -860,7 +863,7 @@ def mod_settings(request: Request, handle: str, title: str = Form(...), descript
                  user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle, user)
     if _try(request, services.update_subforum, db, user, sf, title, description, restricted, nsfw):
-        flash(request, "Settings saved.")
+        flash(request, _("Settings saved."))
     return redirect(f"{sf_path(sf)}/mod")
 
 
@@ -877,14 +880,39 @@ def bulk_moderate(request: Request, handle: str, action: str = Form(""), thread_
     except ServiceError as e:
         flash(request, e.message, "error")
     else:
-        verb = services.BULK_ACTIONS[action]
-        where = (f" to {dest.title or dest.name}" if action == "move" and dest
-                 else f" {tag.name}" if action == "tag" and tag else "")
-        flash(request, f"{verb} {done} thread{'' if done == 1 else 's'}{where}." if done
-              else "Nothing changed: the selected threads were already like that.")
+        flash(request, _bulk_done(action, done, (dest.title or dest.name) if dest else tag.name if tag else "") if done
+              else _("Nothing changed: the selected threads were already like that."))
         for err in errors[:5]:
             flash(request, err, "error")
     return redirect(sf_path(sf) + (f"?page={page}" if page > 1 else ""))
+
+
+def _bulk_done(action: str, n: int, name: str) -> str:
+    if action == "lock":
+        return ngettext("Locked %(num)s thread.", "Locked %(num)s threads.", n)
+    if action == "unlock":
+        return ngettext("Unlocked %(num)s thread.", "Unlocked %(num)s threads.", n)
+    if action == "pin":
+        return ngettext("Pinned %(num)s thread.", "Pinned %(num)s threads.", n)
+    if action == "unpin":
+        return ngettext("Unpinned %(num)s thread.", "Unpinned %(num)s threads.", n)
+    if action == "move":
+        return ngettext("Moved %(num)s thread to %(name)s.", "Moved %(num)s threads to %(name)s.", n, name=name)
+    if action == "merge":
+        return ngettext("Merged %(num)s thread.", "Merged %(num)s threads.", n)
+    if action == "tag":
+        return ngettext("Tagged %(num)s thread %(name)s.", "Tagged %(num)s threads %(name)s.", n, name=name)
+    if action == "untag":
+        return ngettext("Removed the tag from %(num)s thread.", "Removed the tag from %(num)s threads.", n)
+    return ngettext("Deleted %(num)s thread.", "Deleted %(num)s threads.", n)
+
+
+def _bulk_replies_done(action: str, n: int) -> str:
+    if action == "approve":
+        return ngettext("Approved %(num)s reply.", "Approved %(num)s replies.", n)
+    if action == "ban":
+        return ngettext("Banned %(num)s person from this subforum.", "Banned %(num)s people from this subforum.", n)
+    return ngettext("Deleted %(num)s reply.", "Deleted %(num)s replies.", n)
 
 
 @router.post("/t/{thread_id}/bulk", dependencies=[Depends(verify_csrf)])
@@ -898,17 +926,15 @@ def bulk_moderate_posts(request: Request, thread_id: int, action: str = Form("")
         if action == "split":
             dest = db.get(Subforum, int(to)) if to.isdigit() else None
             new = services.split_thread(db, user, thread, post_id, title, dest, and_after, reason)
-            flash(request, f"Split {new.reply_count + 1} repl{'ies' if new.reply_count else 'y'} off into this thread.")
+            flash(request, ngettext("Split %(num)s reply off into this thread.",
+                                    "Split %(num)s replies off into this thread.", new.reply_count + 1))
             return redirect(f"/t/{new.id}")
         done, errors = services.bulk_moderate_posts(db, user, thread, post_id, action, reason, duration)
     except ServiceError as e:
         flash(request, e.message, "error")
     else:
-        what = "person" if action == "ban" else "reply"
-        whats = "people" if action == "ban" else "replies"
-        flash(request, f"{services.POST_BULK_ACTIONS[action]} {done} {what if done == 1 else whats}"
-                       + (" from this subforum." if action == "ban" else ".") if done
-              else "Nothing changed: the selected replies were already like that.")
+        flash(request, _bulk_replies_done(action, done) if done
+              else _("Nothing changed: the selected replies were already like that."))
         for err in errors[:5]:
             flash(request, err, "error")
     return redirect(f"/t/{thread.id}" + (f"?page={page}" if page > 1 else ""))
@@ -923,24 +949,24 @@ def mod_tags(request: Request, handle: str, action: str = Form(...), tag_id: str
     sf = get_subforum_or_404(db, handle, user)
     if action == "add":
         if _try(request, services.add_tag, db, user, sf, name, colour, mod_only):
-            flash(request, f"Added the tag “{' '.join(name.split())}”.")
+            flash(request, _("Added the tag “%(name)s”.", name=" ".join(name.split())))
     elif action == "open":
         if _try(request, services.set_open_tags, db, user, sf, on):
-            flash(request, "Members can add tags now." if on else "Only moderators add tags now.")
+            flash(request, _("Members can add tags now.") if on else _("Only moderators add tags now."))
     elif action == "require":
         if _try(request, services.set_require_tag, db, user, sf, on):
-            flash(request, "New threads need a tag now." if on else "Tags are optional now.")
+            flash(request, _("New threads need a tag now.") if on else _("Tags are optional now."))
     else:
         tag = db.get(SubforumTag, int(tag_id)) if tag_id.isdigit() else None
         if tag is None or tag.subforum_id != sf.id:
-            raise HTTPException(404, "No such tag.")
+            raise HTTPException(404, _("No such tag."))
         if action == "update":
             if _try(request, services.update_tag, db, user, tag, name, colour, mod_only):
-                flash(request, "Saved the tag.")
+                flash(request, _("Saved the tag."))
         elif action == "delete":
             label = tag.name
             if _try(request, services.delete_tag, db, user, tag):
-                flash(request, f"Deleted the tag “{label}”. Its threads no longer have one.")
+                flash(request, _("Deleted the tag “%(name)s”. Its threads no longer have one.", name=label))
         elif action in ("up", "down"):
             _try(request, services.move_tag, db, user, tag, action)
         else:
@@ -954,7 +980,7 @@ def remote_on_front_page(request: Request, handle: str, on: bool = Form(True), d
     """Admins: show a remote subforum on the front page, or stop."""
     sf = get_subforum_or_404(db, handle, user)
     if _try(request, services.set_on_front_page, db, user, sf, on):
-        flash(request, "It's on the front page now." if on else "It's no longer on the front page.")
+        flash(request, _("It's on the front page now.") if on else _("It's no longer on the front page."))
     return redirect(sf_path(sf))
 
 
@@ -965,9 +991,9 @@ def mod_parent(request: Request, handle: str, parent_id: str = Form(""), db: Ses
     sf = get_subforum_or_404(db, handle, user)
     parent = db.get(Subforum, int(parent_id)) if parent_id.isdigit() else None
     if parent_id and parent is None:
-        raise HTTPException(404, "No such subforum.")
+        raise HTTPException(404, _("No such subforum."))
     if _try(request, services.set_subforum_parent, db, user, sf, parent):
-        flash(request, f"It's now inside {parent.title or parent.name}." if parent else "It's now on the front page.")
+        flash(request, _("It's now inside %(name)s.", name=parent.title or parent.name) if parent else _("It's now on the front page."))
     return redirect(f"{sf_path(sf)}/mod#placement")
 
 
@@ -976,8 +1002,8 @@ def mod_slow_mode(request: Request, handle: str, seconds: int = Form(0), db: Ses
                   user: User = Depends(require_user)):
     sf = get_subforum_or_404(db, handle, user)
     if _try(request, services.set_slow_mode, db, user, sf, seconds):
-        flash(request, f"Slow mode: {services.SLOW_MODE_CHOICES.get(seconds, 'off').lower()}." if seconds
-              else "Slow mode is off.")
+        flash(request, _("Slow mode: one post every %(time)s per person.", time=services._duration_text(seconds)) if seconds
+              else _("Slow mode is off."))
     return redirect(f"{sf_path(sf)}/mod#slow-mode")
 
 
@@ -991,7 +1017,7 @@ def mod_moderators(request: Request, handle: str, target: str = Form(...), actio
             services.remove_moderator(db, user, sf, t)
         else:
             services.add_moderator(db, user, sf, t)
-        flash(request, "Moderators updated.")
+        flash(request, _("Moderators updated."))
     except ServiceError as e:
         flash(request, e.message, "error")
     return redirect(f"{sf_path(sf)}/mod")
@@ -1006,11 +1032,11 @@ def mod_ban(request: Request, handle: str, target: str = Form(...), reason: str 
         t = _resolve_target_user(db, target)
         if action == "unban":
             services.unban_user(db, user, sf, t)
-            flash(request, f"Unbanned {t.handle}.")
+            flash(request, _("Unbanned %(name)s.", name=t.handle))
         else:
             services.ban_user(db, user, sf, t, reason, remove_content, duration)
-            length = services.DURATIONS.get(duration, ("", None))[0].lower()
-            flash(request, f"Banned {t.handle}" + (f" for {length}." if duration else "."))
+            flash(request, _("Banned %(name)s for %(length)s.", name=t.handle, length=_(services.DURATIONS[duration][0]))
+                  if duration else _("Banned %(name)s.", name=t.handle))
     except ServiceError as e:
         flash(request, e.message, "error")
     return redirect(request.headers.get("referer") or f"{sf_path(sf)}/mod")
@@ -1025,7 +1051,7 @@ def thread_on_remote(thread_id: int, db: Session = Depends(get_db), user: User |
     from ..ap.remote_copy import remote_copy_url
     thread = get_thread_or_404(db, thread_id, user)
     if thread.deleted or (thread.held and not user):
-        raise HTTPException(404, "No such thread.")
+        raise HTTPException(404, _("No such thread."))
     return RedirectResponse(remote_copy_url(db, thread, thread.subforum), status_code=303)
 
 
@@ -1035,7 +1061,7 @@ def post_on_remote(post_id: int, db: Session = Depends(get_db), user: User | Non
     from ..ap.remote_copy import remote_copy_url
     post = get_post_or_404(db, post_id, user)
     if post.deleted or post.thread.deleted:
-        raise HTTPException(404, "No such post.")
+        raise HTTPException(404, _("No such post."))
     return RedirectResponse(remote_copy_url(db, post, post.thread.subforum), status_code=303)
 
 
@@ -1058,14 +1084,14 @@ def thread_page(request: Request, thread_id: int, page: int = 1, quote: str = ""
         return redirect(_item_path(moved))
     sf = thread.subforum
     if sf.deleted and not _is_admin(user):
-        raise HTTPException(410, "This subforum was deleted.")
+        raise HTTPException(410, _("This subforum was deleted."))
     is_mod = services.is_moderator(db, user, sf)
     own_thread = user is not None and user.id == thread.author_id
     if thread.is_nsfw and not show_nsfw(request, user) and not is_mod and not own_thread:
         return render(request, "nsfw_gate.html", user, sf=sf, thread=thread)
     own_held = thread.held and user is not None and user.id == thread.author_id
     if thread.deleted and not is_mod and not own_held:
-        raise HTTPException(410, "This thread was deleted.")
+        raise HTTPException(410, _("This thread was deleted."))
     base = select(Post).where(Post.thread_id == thread.id)
     if not (is_mod and sf.local):   # replies waiting for approval are only shown to their authors and moderators
         base = base.where(Post.held.is_(False) | (Post.author_id == (user.id if user else -1)))
@@ -1145,14 +1171,14 @@ def _poll_context(db: Session, user: User | None, thread: Thread, view: str) -> 
     mine = services.my_poll_votes(db, user, poll)
     vote_block = None
     if user is None:
-        vote_block = "Log in to vote."
+        vote_block = _("Log in to vote.")
     else:
         try:
             services.check_can_vote(db, user, thread)
         except ServiceError as e:
             vote_block = e.message
     if mine and not thread.local and vote_block is None:
-        vote_block = "Votes on polls from other servers can't be changed."
+        vote_block = _("Votes on polls from other servers can't be changed.")
     voting = vote_block is None and ((not mine and view != "results") or (bool(mine) and view == "vote"))
     return {"poll": poll, "mine": mine, "vote_block": vote_block, "voting": voting,
             "can_change": vote_block is None and bool(mine) and thread.local,
@@ -1163,7 +1189,7 @@ def _history_page(request: Request, db: Session, user: User | None, item):
     thread = item if isinstance(item, Thread) else item.thread
     revisions = services.revisions_of(db, item) if services.can_see_history(db, user, item) else []
     if not revisions:
-        raise HTTPException(404, "There is no edit history to show here.")
+        raise HTTPException(404, _("There is no edit history to show here."))
     return render(request, "history.html", user, item=item, thread=thread, sf=thread.subforum,
                   is_thread=isinstance(item, Thread), revisions=revisions)
 
@@ -1179,7 +1205,7 @@ def post_history(request: Request, post_id: int, db: Session = Depends(get_db),
                  user: User | None = Depends(current_user)):
     post = db.get(Post, post_id)
     if post is None:
-        raise HTTPException(404, "No such post.")
+        raise HTTPException(404, _("No such post."))
     return _history_page(request, db, user, post)
 
 
@@ -1241,7 +1267,7 @@ def quote_source(thread_id: int, which: str = "", fmt: str = Query("markdown", a
     thread = get_thread_or_404(db, thread_id, user)
     text = _quote_text(db, thread, which, normalize_format(fmt))
     if not text:
-        raise HTTPException(404, "Nothing to quote.")
+        raise HTTPException(404, _("Nothing to quote."))
     return PlainTextResponse(text, headers={"Cache-Control": "no-store"})
 
 
@@ -1282,8 +1308,7 @@ def reply(request: Request, thread_id: int, body: str = Form(""), parent_id: int
     key = services.draft_key("reply", thread.id)
     if action == "draft":
         if _try(request, services.save_draft, db, user, key, body, fmt):
-            flash(request, "Draft saved." + (" Attachments aren't saved with drafts; attach the files again "
-                                             "when you post." if _chose_file(attachment) else ""))
+            flash(request, _("Draft saved.") + (" " + _("Attachments aren't saved with drafts; attach the files again when you post.") if _chose_file(attachment) else ""))
             return redirect(f"/t/{thread.id}?page={_last_page_of(db, thread)}&draft=1#reply")
         return redirect(f"/t/{thread.id}?page={_last_page_of(db, thread)}#reply")
     try:
@@ -1294,7 +1319,7 @@ def reply(request: Request, thread_id: int, body: str = Form(""), parent_id: int
         if body.strip():
             try:
                 services.save_draft(db, user, key, body, fmt)
-                flash(request, "Your text was kept as a draft.")
+                flash(request, _("Your text was kept as a draft."))
                 return redirect(f"/t/{thread.id}?page={_last_page_of(db, thread)}&draft=1#reply")
             except ServiceError:
                 pass
@@ -1303,7 +1328,7 @@ def reply(request: Request, thread_id: int, body: str = Form(""), parent_id: int
     # The box starts out showing the current state, so leaving it alone changes nothing.
     services.set_thread_subscription(db, user, thread, subscribe)
     if post.held:
-        flash(request, "Your reply is waiting for a moderator. It will appear once a moderator approves it.")
+        flash(request, _("Your reply is waiting for a moderator. It will appear once a moderator approves it."))
     total = db.scalar(select(func.count()).select_from(Post).where(Post.thread_id == thread.id))
     return redirect(f"/t/{thread.id}?page={_thread_page_of(total - 1)}#p{post.id}")
 
@@ -1327,10 +1352,9 @@ def poll_vote(request: Request, thread_id: int, option: list[int] = Form([]), ac
     thread = get_thread_or_404(db, thread_id, user)
     if action == "remove":
         if _try(request, services.remove_vote, db, user, thread):
-            flash(request, "Your vote was removed.")
+            flash(request, _("Your vote was removed."))
     elif _try(request, services.vote, db, user, thread, option):
-        flash(request, "Your vote was counted." if thread.local else
-              f"Your vote was sent to {thread.author.domain}.")
+        flash(request, _("Your vote was counted.") if thread.local else _("Your vote was sent to %(domain)s.", domain=thread.author.domain))
     return redirect(f"/t/{thread.id}#poll")
 
 
@@ -1354,7 +1378,7 @@ def subscribe_thread(request: Request, thread_id: int, on: bool = Form(True), db
                      user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id, user)
     if _try(request, services.set_thread_subscription, db, user, thread, on):
-        flash(request, "You'll be notified of new replies." if on else "Unsubscribed from this thread.")
+        flash(request, _("You'll be notified of new replies.") if on else _("Unsubscribed from this thread."))
     return redirect(f"/t/{thread.id}")
 
 
@@ -1363,7 +1387,7 @@ def delete_thread(request: Request, thread_id: int, reason: str = Form(""), db: 
                   user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id, user)
     if _try(request, services.delete_thread, db, user, thread, reason):
-        flash(request, "Thread deleted.")
+        flash(request, _("Thread deleted."))
         return redirect(sf_path(thread.subforum))
     return redirect(f"/t/{thread.id}")
 
@@ -1373,7 +1397,7 @@ def thread_nsfw(request: Request, thread_id: int, nsfw: bool = Form(True), db: S
                 user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id, user)
     if _try(request, services.set_thread_nsfw, db, user, thread, nsfw):
-        flash(request, "Marked NSFW." if nsfw else "Removed the NSFW mark.")
+        flash(request, _("Marked NSFW.") if nsfw else _("Removed the NSFW mark."))
     return redirect(f"/t/{thread.id}")
 
 
@@ -1391,9 +1415,9 @@ def move_thread(request: Request, thread_id: int, to: int = Form(...), reason: s
     thread = get_thread_or_404(db, thread_id, user)
     dest = db.get(Subforum, to)
     if dest is None:
-        raise HTTPException(404, "No such subforum.")
+        raise HTTPException(404, _("No such subforum."))
     if _try(request, services.move_thread, db, user, thread, dest, reason):
-        flash(request, f"Moved to {dest.title or dest.name}.")
+        flash(request, _("Moved to %(name)s.", name=dest.title or dest.name))
     return redirect(f"/t/{thread.id}")
 
 
@@ -1407,7 +1431,7 @@ def merge_thread(request: Request, thread_id: int, into: str = Form(""), reason:
     except ServiceError as e:
         flash(request, e.message, "error")
         return redirect(f"/t/{thread.id}")
-    flash(request, f"Merged “{thread.title}” into this thread.")
+    flash(request, _("Merged “%(title)s” into this thread.", title=thread.title))
     return redirect(f"/p/{post.id}")
 
 
@@ -1416,7 +1440,7 @@ def tag_thread(request: Request, thread_id: int, tag_id: str = Form(""), tag_nam
                db: Session = Depends(get_db), user: User = Depends(require_user)):
     thread = get_thread_or_404(db, thread_id, user)
     if _change_tag(request, db, user, thread, tag_id, tag_name):
-        flash(request, f"Tagged it {thread.tag.name}." if thread.tag_id else "Removed its tag.")
+        flash(request, _("Tagged it %(name)s.", name=thread.tag.name) if thread.tag_id else _("Removed its tag."))
     return redirect(f"/t/{thread.id}")
 
 
@@ -1428,7 +1452,7 @@ def _form_tag(db: Session, user: User, sf: Subforum, tag_id: str, tag_name: str 
         return None
     tag = db.get(SubforumTag, int(tag_id))
     if tag is None:
-        raise ServiceError("No such tag.", 404)
+        raise ServiceError(_("No such tag."), 404)
     return tag
 
 
@@ -1437,7 +1461,7 @@ def _change_tag(request: Request, db: Session, user: User, thread: Thread, tag_i
     """Set the thread's tag from a form, if it changed. False (with a message shown) if refused."""
     try:
         if not services.can_tag(db, user, thread):
-            raise ServiceError("Only the thread's author and moderators can change its tag.", 403)
+            raise ServiceError(_("Only the thread's author and moderators can change its tag."), 403)
         tag = _form_tag(db, user, thread.subforum, tag_id, tag_name)
         if (tag.id if tag else None) != thread.tag_id:
             services.set_thread_tag(db, user, thread, tag)
@@ -1512,7 +1536,7 @@ def delete_post(request: Request, post_id: int, reason: str = Form(""), db: Sess
                 user: User = Depends(require_user)):
     post = get_post_or_404(db, post_id, user)
     if _try(request, services.delete_post, db, user, post, reason):
-        flash(request, "Post deleted.")
+        flash(request, _("Post deleted."))
     return redirect(f"/t/{post.thread_id}")
 
 
@@ -1557,8 +1581,8 @@ def ignore_user(request: Request, handle: str, on: bool = Form(True), back: str 
                 db: Session = Depends(get_db), user: User = Depends(require_user)):
     profile = get_user_or_404(db, handle)
     if _try(request, services.set_ignored, db, user, profile, on):
-        flash(request, f"You're ignoring {profile.name}: their threads are hidden from your lists and their "
-                       "replies are collapsed." if on else f"You're no longer ignoring {profile.name}.")
+        flash(request, _("You're ignoring %(name)s: their threads are hidden from your lists and their "
+                         "replies are collapsed.", name=profile.name) if on else _("You're no longer ignoring %(name)s.", name=profile.name))
     return redirect("/settings#ignored" if back == "settings" else user_path(profile))
 
 
@@ -1567,7 +1591,7 @@ def add_user_note(request: Request, handle: str, body: str = Form(""), db: Sessi
                   user: User = Depends(require_user)):
     profile = get_user_or_404(db, handle)
     if _try(request, services.add_user_note, db, user, profile, body):
-        flash(request, "Note added.")
+        flash(request, _("Note added."))
     return redirect(f"{user_path(profile)}#notes")
 
 
@@ -1577,9 +1601,9 @@ def delete_user_note(request: Request, handle: str, note_id: int, db: Session = 
     profile = get_user_or_404(db, handle)
     note = db.get(UserNote, note_id)
     if note is None or note.user_id != profile.id:
-        raise HTTPException(404, "No such note.")
+        raise HTTPException(404, _("No such note."))
     if _try(request, services.delete_user_note, db, user, note):
-        flash(request, "Note deleted.")
+        flash(request, _("Note deleted."))
     return redirect(f"{user_path(profile)}#notes")
 
 
@@ -1592,7 +1616,7 @@ def settings_form(request: Request, db: Session = Depends(get_db), user: User = 
 def save_settings(request: Request, display_name: str = Form(""), bio: str = Form(""),
                   db: Session = Depends(get_db), user: User = Depends(require_user)):
     services.update_profile(db, user, display_name, bio)
-    flash(request, "Profile saved.")
+    flash(request, _("Profile saved."))
     return redirect(user_path(user))
 
 
@@ -1604,7 +1628,7 @@ def save_signature(request: Request, body: str = Form(""), fmt: str = Form("mark
     except ServiceError as e:
         flash(request, e.message, "error")
         return render(request, "settings.html", user, signature_draft=body, signature_fmt=fmt, status_code=e.status)
-    flash(request, "Signature saved." if user.signature_html else "Signature removed.")
+    flash(request, _("Signature saved.") if user.signature_html else _("Signature removed."))
     return redirect("/settings")
 
 
@@ -1626,15 +1650,17 @@ def change_password(request: Request, current: str = Form(""), new: str = Form("
         return render(request, "settings.html", user, status_code=e.status)
     account_failures.clear(key)
     log_in(request, user)  # keep this session; the version bump logged out the others
-    flash(request, "Password changed. Any other devices you were logged in on are now logged out.")
+    flash(request, _("Password changed. Any other devices you were logged in on are now logged out."))
     return redirect("/settings")
 
 
 @router.post("/settings/display", dependencies=[Depends(verify_csrf)])
 def save_display_settings(request: Request, time_format: str = Form("relative"), wants_nsfw: bool = Form(False, alias="show_nsfw"),
-                          theme: str = Form(""), accent: str = Form(""), accent_custom: str = Form(""),
+                          theme: str = Form(""), accent: str = Form(""), accent_custom: str = Form(""), language: str = Form(""),
                           scroll_threads: bool = Form(False), plain_subforums: bool = Form(False),
                           db: Session = Depends(get_db), user: User = Depends(require_user)):
+    user.language = i18n.valid(language)   # "" (or anything else): the browser's
+    i18n.choose(user.language)
     user.time_format = "absolute" if time_format == "absolute" else None
     user.show_nsfw = wants_nsfw
     user.scroll_threads = scroll_threads
@@ -1642,7 +1668,7 @@ def save_display_settings(request: Request, time_format: str = Form("relative"),
     user.theme = themes.valid(theme)   # "" (or anything else): the site's default
     user.accent = themes.valid_accent(accent_custom if accent == "custom" else accent)   # "": the theme's own
     db.commit()
-    flash(request, "Display settings saved.")
+    flash(request, _("Display settings saved."))
     return redirect("/settings")
 
 
@@ -1661,21 +1687,21 @@ _FOREVER = {"Cache-Control": "public, max-age=31536000, immutable"}   # the colo
 def site_icon(name: str):
     """The site's ring icon in a colour: /icon/<hex>.svg, /icon/<hex>-32.png or /icon/<hex>-180.png."""
     from .. import brand
-    stem, _, ext = name.partition(".")
-    hex6, _, size = stem.partition("-")
+    stem, _dot, ext = name.partition(".")
+    hex6, _dash, size = stem.partition("-")
     if themes.valid_accent(hex6) != hex6:
-        raise HTTPException(404, "No such icon.")
+        raise HTTPException(404, _("No such icon."))
     if ext == "svg" and not size:
         return Response(brand.favicon_svg(hex6), media_type="image/svg+xml", headers=_FOREVER)
     if ext == "png" and size.isdigit() and int(size) in brand.PNG_SIZES:
         return Response(brand.favicon_png(hex6, int(size)), media_type="image/png", headers=_FOREVER)
-    raise HTTPException(404, "No such icon.")
+    raise HTTPException(404, _("No such icon."))
 
 
 @router.get("/site-accent/{hex6}.css", include_in_schema=False)
 def site_accent_stylesheet(hex6: str):
     if themes.valid_accent(hex6) != hex6:
-        raise HTTPException(404, "No such colour.")
+        raise HTTPException(404, _("No such colour."))
     return Response(themes.site_accent_css(hex6), media_type="text/css", headers=_FOREVER)
 
 
@@ -1683,7 +1709,7 @@ def site_accent_stylesheet(hex6: str):
 def accent_stylesheet(hex6: str):
     """The stylesheet that gives a page a reader's own accent colour, adjusted for each theme."""
     if themes.valid_accent(hex6) != hex6:
-        raise HTTPException(404, "No such colour.")
+        raise HTTPException(404, _("No such colour."))
     return Response(themes.accent_css(hex6), media_type="text/css",
                     headers={"Cache-Control": "public, max-age=86400"})
 
@@ -1699,10 +1725,10 @@ def pick_theme(request: Request, theme: str = Form(""), accent: str | None = For
         accent = ""
     chosen = themes.valid(theme) if theme else None
     if theme and chosen is None:
-        raise HTTPException(400, "No such theme.")
+        raise HTTPException(400, _("No such theme."))
     colour = themes.valid_accent(accent) if accent else None
     if accent and colour is None:
-        raise HTTPException(400, "Colours look like #3d7cff.")
+        raise HTTPException(400, _("Colours look like #3d7cff."))
     if not back.startswith("/") or back.startswith("//") or "\\" in back:
         back = "/"
     if request.headers.get("x-requested-with") == "fetch":
@@ -1726,6 +1752,28 @@ def pick_theme(request: Request, theme: str = Form(""), accent: str | None = For
     return response
 
 
+@router.post("/language", dependencies=[Depends(verify_csrf)])
+def pick_language(request: Request, language: str = Form(""), back: str = Form("/"), db: Session = Depends(get_db),
+                  user: User | None = Depends(current_user)):
+    """The language switch in the footer: kept on the account when logged in, in a cookie otherwise.
+    "auto" goes back to the browser's."""
+    chosen = i18n.valid(language)
+    if chosen is None and language != "auto":
+        raise HTTPException(400, _("No such language."))
+    if not back.startswith("/") or back.startswith("//") or "\\" in back:
+        back = "/"
+    response = redirect(back)
+    if user is not None:
+        user.language = chosen
+        db.commit()
+    if chosen and user is None:
+        response.set_cookie(i18n.COOKIE, chosen, max_age=400 * 86400, httponly=True, samesite="lax",
+                            secure=settings.secure_cookies)
+    else:
+        response.delete_cookie(i18n.COOKIE, httponly=True, samesite="lax", secure=settings.secure_cookies)
+    return response
+
+
 @router.post("/settings/delete", dependencies=[Depends(verify_csrf)])
 def delete_account(request: Request, password: str = Form(""), confirm: str = Form(""),
                    remove_content: bool = Form(False), db: Session = Depends(get_db),
@@ -1736,7 +1784,7 @@ def delete_account(request: Request, password: str = Form(""), confirm: str = Fo
         flash(request, e.message, "error")
         return redirect("/settings#delete-account")
     request.session.clear()
-    flash(request, "Your account has been deleted. Goodbye!")
+    flash(request, _("Your account has been deleted. Goodbye!"))
     return redirect("/")
 
 
@@ -1746,11 +1794,11 @@ def save_avatar(request: Request, avatar: UploadFile | None = File(None), action
     from ..avatars import process_avatar
     if action == "remove":
         services.set_avatar(db, user, None)
-        flash(request, "Avatar removed.")
+        flash(request, _("Avatar removed."))
         return redirect("/settings")
     raw = avatar.file.read(settings.upload_max_bytes + 1) if avatar is not None else b""
     if _try(request, lambda: services.set_avatar(db, user, process_avatar(raw))):
-        flash(request, "Avatar updated.")
+        flash(request, _("Avatar updated."))
     return redirect("/settings")
 
 
@@ -1758,7 +1806,7 @@ def save_avatar(request: Request, avatar: UploadFile | None = File(None), action
 def avatar_image(avatar_id: int, db: Session = Depends(get_db)):
     avatar = db.get(Avatar, avatar_id)
     if avatar is None:
-        raise HTTPException(404, "No such avatar.")
+        raise HTTPException(404, _("No such avatar."))
     return Response(avatar.data, media_type="image/png",
                     headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
@@ -1778,7 +1826,7 @@ def notifications_page(request: Request, page: int = 1, db: Session = Depends(ge
 @router.post("/notifications/read-all", dependencies=[Depends(verify_csrf)])
 def notifications_read_all(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
     services.mark_all_read(db, user)
-    flash(request, "All notifications marked as read.")
+    flash(request, _("All notifications marked as read."))
     return redirect("/notifications")
 
 
@@ -1787,7 +1835,7 @@ def notification_open(notification_id: int, db: Session = Depends(get_db), user:
     """Mark one notification read and go to the post it's about."""
     n = db.get(Notification, notification_id)
     if n is None or n.user_id != user.id:
-        raise HTTPException(404, "No such notification.")
+        raise HTTPException(404, _("No such notification."))
     n.read = True
     db.commit()
     if n.kind == "rejected":
@@ -1813,13 +1861,13 @@ def _find_person(db: Session, handle: str) -> User:
         return get_user_or_404(db, handle)
     except HTTPException:
         if domain is None or domain == settings.domain.lower():
-            raise ServiceError(f"There's no user called {handle} here.", 404) from None
+            raise ServiceError(_("There's no user called %(handle)s here.", handle=handle), 404) from None
     try:
         actor = resolve_handle_or_url(db, handle)
     except FetchError:
-        raise ServiceError(f"Couldn't find {handle}.", 404) from None
+        raise ServiceError(_("Couldn't find %(handle)s.", handle=handle), 404) from None
     if not isinstance(actor, User):
-        raise ServiceError(f"{handle} is a forum, not a person.")
+        raise ServiceError(_("%(handle)s is a forum, not a person.", handle=handle))
     db.commit()
     return actor
 
@@ -1857,7 +1905,7 @@ def _send(request: Request, db: Session, user: User, to, body: str, fmt: str, ac
           path: str, key: str | None):
     if action == "draft" and key:
         if _try(request, services.save_draft, db, user, key, body, fmt):
-            flash(request, "Draft saved.")
+            flash(request, _("Draft saved."))
             return redirect(f"{path}?draft=1#compose")
         return redirect(f"{path}#compose")
     try:
@@ -1961,7 +2009,7 @@ def _conversation_or_404(db: Session, user: User, conv_id: int):
     from ..models import Conversation
     conv = db.get(Conversation, conv_id)
     if conv is None or conv.member(user) is None:
-        raise HTTPException(404, "No such conversation.")
+        raise HTTPException(404, _("No such conversation."))
     return conv
 
 
@@ -1990,7 +2038,7 @@ def delete_group_conversation(request: Request, conv_id: int, db: Session = Depe
                               user: User = Depends(require_user)):
     conv = _conversation_or_404(db, user, conv_id)
     services.delete_conversation(db, user, conv)
-    flash(request, "Conversation deleted from your messages.")
+    flash(request, _("Conversation deleted from your messages."))
     return redirect("/messages")
 
 
@@ -2020,7 +2068,7 @@ def delete_conversation(request: Request, handle: str, db: Session = Depends(get
     conv = services.find_conversation(db, [user, other])
     if conv is not None:
         services.delete_conversation(db, user, conv)
-    flash(request, f"Conversation with {other.username} deleted from your messages.")
+    flash(request, _("Conversation with %(name)s deleted from your messages.", name=other.username))
     return redirect("/messages")
 
 
@@ -2031,7 +2079,7 @@ def message_link(request: Request, message_id: int, db: Session = Depends(get_db
     from ..models import Message
     msg = db.get(Message, message_id)
     if msg is None or user is None or msg.conversation.member(user) is None:
-        raise HTTPException(404, "No such message.")
+        raise HTTPException(404, _("No such message."))
     return redirect(f"{services.message_path(msg.conversation, user)}#m{msg.id}")
 
 
@@ -2047,7 +2095,7 @@ def drafts_page(request: Request, db: Session = Depends(get_db), user: User = De
     """Every saved draft, with a link back to where it continues."""
     items = []
     for d in services.list_drafts(db, user):
-        kind, _, raw_id = d.key.partition(":")
+        kind, _colon, raw_id = d.key.partition(":")
         target = None
         if raw_id.isdigit():
             from ..models import Conversation
@@ -2058,16 +2106,16 @@ def drafts_page(request: Request, db: Session = Depends(get_db), user: User = De
         if target is None:
             continue
         if kind == "thread":
-            label, url = f"New thread in {target.title or target.name}", f"{sf_path(target)}/new?draft=1"
+            label, url = _("New thread in %(subforum)s", subforum=target.title or target.name), f"{sf_path(target)}/new?draft=1"
         elif kind == "reply":
             if target.deleted:
                 continue
-            label, url = f"Reply in {target.title}", f"/t/{target.id}?page={_last_page_of(db, target)}&draft=1#reply"
+            label, url = _("Reply in %(thread)s", thread=target.title), f"/t/{target.id}?page={_last_page_of(db, target)}&draft=1#reply"
         elif kind == "conversation":
             names = ", ".join(u.name for u in target.others(user))
-            label, url = f"Message to {names}", f"{services.message_path(target, user)}?draft=1#compose"
+            label, url = _("Message to %(names)s", names=names), f"{services.message_path(target, user)}?draft=1#compose"
         else:
-            label, url = f"Message to {target.name}", f"/messages/{_handle_of(target)}?draft=1#compose"
+            label, url = _("Message to %(names)s", names=target.name), f"/messages/{_handle_of(target)}?draft=1#compose"
         items.append({"draft": d, "label": label, "url": url})
     return render(request, "drafts.html", user, items=items)
 
@@ -2081,7 +2129,7 @@ def autosave_draft(key: str = Form(...), body: str = Form(""), title: str = Form
                    user: User = Depends(require_user)):
     """Saves a draft while someone types (site.js); answers JSON."""
     if not _DRAFT_KEY_RE.match(key):
-        return JSONResponse({"error": "Unknown draft."}, status_code=400)
+        return JSONResponse({"error": _("Unknown draft.")}, status_code=400)
     try:
         draft = services.save_draft(db, user, key, body, fmt, title=title or None)
     except ServiceError as e:
@@ -2093,7 +2141,7 @@ def autosave_draft(key: str = Form(...), body: str = Form(""), title: str = Form
 def discard_draft(request: Request, key: str = Form(...), next: str = Form("/drafts"),
                   db: Session = Depends(get_db), user: User = Depends(require_user)):
     services.delete_draft(db, user, key)
-    flash(request, "Draft discarded.")
+    flash(request, _("Draft discarded."))
     return redirect(_safe_next(next, "/drafts"))
 
 
@@ -2105,7 +2153,7 @@ def link_preview_image(preview_id: int, db: Session = Depends(get_db)):
     from ..models import LinkPreview
     pv = db.get(LinkPreview, preview_id)
     if pv is None or not pv.image or pv.image_type not in ("image/jpeg", "image/png"):
-        raise HTTPException(404, "No such image.")
+        raise HTTPException(404, _("No such image."))
     return Response(pv.image, media_type=pv.image_type, headers={
         "Cache-Control": "public, max-age=86400",
         "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"})
@@ -2118,7 +2166,7 @@ def upload_file(upload_id: int, name: str, db: Session = Depends(get_db),
     from ..uploads import INLINE_TYPES
     upload = db.get(Upload, upload_id)
     if upload is None:
-        raise HTTPException(404, "No such file.")
+        raise HTTPException(404, _("No such file."))
     # A file attached only to posts in subforums this person can't read isn't theirs to see.
     from ..models import Attachment
     places = []
@@ -2128,7 +2176,7 @@ def upload_file(upload_id: int, name: str, db: Session = Depends(get_db),
             places.append(item.subforum if isinstance(item, Thread) else item.thread.subforum)
     private = any(not services.federates(sf) and sf.visibility != "local" for sf in places)
     if places and not any(services.can_read_subforum(db, user, sf) for sf in places):
-        raise HTTPException(404, "No such file.")
+        raise HTTPException(404, _("No such file."))
     if name != upload.filename:
         return RedirectResponse(f"/uploads/{upload.id}/{upload.filename}", status_code=301)
     headers = {"Cache-Control": ("private" if private else "public") + ", max-age=31536000, immutable",
@@ -2154,36 +2202,36 @@ def preview(body: str = Form(""), fmt: str = Form("markdown", alias="format"), d
 
 # Examples on the formatting guide; each is rendered by the real renderer so the guide can't drift.
 MARKDOWN_EXAMPLES = [
-    ("Bold, italic", "**bold** and *italic*"),
-    ("Strikethrough", "~~no longer true~~"),
-    ("Spoiler (inline)", "The killer is ||the butler||."),
-    ("Spoiler (block)", "::: spoiler Ending\nThey all **lived** happily ever after.\n:::"),
-    ("Link", "[fedibbs](https://example.com)"),
-    ("Image", "![a picture](/static/sample.svg)"),
-    ("Mention someone", "Thanks @alice! (or @bob@other.server)"),
-    ("Quote someone", "> @alice\n> I think we should meet on Friday."),
-    ("Plain quote", "> Just a quote, no name."),
-    ("Inline code", "Run `pip install -e .` first."),
-    ("Code block", "```\nprint(\"hello\")\n```"),
-    ("List", "- apples\n- pears\n\n1. first\n2. second"),
-    ("Nested list", "- fruit\n  - apples\n  - pears\n- vegetables"),
-    ("Heading", "## A heading"),
-    ("Table", "Name | Posts\n--- | ---\nalice | 12\nbob | 3"),
-    ("Line break", "Lines you break\nstay broken."),
+    (N_("Bold, italic"), "**bold** and *italic*"),
+    (N_("Strikethrough"), "~~no longer true~~"),
+    (N_("Spoiler (inline)"), "The killer is ||the butler||."),
+    (N_("Spoiler (block)"), "::: spoiler Ending\nThey all **lived** happily ever after.\n:::"),
+    (N_("Link"), "[fedibbs](https://example.com)"),
+    (N_("Image"), "![a picture](/static/sample.svg)"),
+    (N_("Mention someone"), "Thanks @alice! (or @bob@other.server)"),
+    (N_("Quote someone"), "> @alice\n> I think we should meet on Friday."),
+    (N_("Plain quote"), "> Just a quote, no name."),
+    (N_("Inline code"), "Run `pip install -e .` first."),
+    (N_("Code block"), "```\nprint(\"hello\")\n```"),
+    (N_("List"), "- apples\n- pears\n\n1. first\n2. second"),
+    (N_("Nested list"), "- fruit\n  - apples\n  - pears\n- vegetables"),
+    (N_("Heading"), "## A heading"),
+    (N_("Table"), "Name | Posts\n--- | ---\nalice | 12\nbob | 3"),
+    (N_("Line break"), "Lines you break\nstay broken."),
 ]
 BBCODE_EXAMPLES = [
-    ("Bold, italic, underline", "[b]bold[/b], [i]italic[/i] and [u]underlined[/u]"),
-    ("Strikethrough", "[s]no longer true[/s]"),
-    ("Spoiler", "[spoiler]The killer is the butler.[/spoiler]"),
-    ("Spoiler with title", "[spoiler=Ending]They all lived happily ever after.[/spoiler]"),
-    ("Link", "[url=https://example.com]fedibbs[/url] or [url]https://example.com[/url]"),
-    ("Image", "[img]/static/sample.svg[/img]"),
-    ("Mention someone", "Thanks @alice! (or @bob@other.server)"),
-    ("Quote someone", "[quote=alice]I think we should meet on Friday.[/quote]"),
-    ("Plain quote", "[quote]Just a quote, no name.[/quote]"),
-    ("Code", "[code]print(\"hello\")[/code]"),
-    ("List", "[list]\n[*]apples\n[*]pears\n[/list]"),
-    ("Numbered list", "[list=1]\n[*]first\n[*]second\n[/list]"),
+    (N_("Bold, italic, underline"), "[b]bold[/b], [i]italic[/i] and [u]underlined[/u]"),
+    (N_("Strikethrough"), "[s]no longer true[/s]"),
+    (N_("Spoiler"), "[spoiler]The killer is the butler.[/spoiler]"),
+    (N_("Spoiler with title"), "[spoiler=Ending]They all lived happily ever after.[/spoiler]"),
+    (N_("Link"), "[url=https://example.com]fedibbs[/url] or [url]https://example.com[/url]"),
+    (N_("Image"), "[img]/static/sample.svg[/img]"),
+    (N_("Mention someone"), "Thanks @alice! (or @bob@other.server)"),
+    (N_("Quote someone"), "[quote=alice]I think we should meet on Friday.[/quote]"),
+    (N_("Plain quote"), "[quote]Just a quote, no name.[/quote]"),
+    (N_("Code"), "[code]print(\"hello\")[/code]"),
+    (N_("List"), "[list]\n[*]apples\n[*]pears\n[/list]"),
+    (N_("Numbered list"), "[list=1]\n[*]first\n[*]second\n[/list]"),
 ]
 
 
@@ -2195,9 +2243,9 @@ def formatting_help(request: Request, user: User | None = Depends(current_user))
         return "/u/" + handle
 
     sections = [
-        ("markdown", "Markdown", [(lbl, src, render_source(src, "markdown", example_profile))
+        ("markdown", "Markdown", [(_(lbl), src, render_source(src, "markdown", example_profile))
                                   for lbl, src in MARKDOWN_EXAMPLES]),
-        ("bbcode", "BBCode", [(lbl, src, render_source(src, "bbcode", example_profile))
+        ("bbcode", "BBCode", [(_(lbl), src, render_source(src, "bbcode", example_profile))
                               for lbl, src in BBCODE_EXAMPLES]),
     ]
     return render(request, "formatting_help.html", user, sections=sections)
@@ -2213,7 +2261,7 @@ def _item_path(item) -> str:
 def _report_form(request: Request, user: User, item, reason: str = "", status_code: int = 200):
     thread = item if isinstance(item, Thread) else item.thread
     if item.deleted or thread.deleted:
-        raise HTTPException(404, "That post was deleted.")
+        raise HTTPException(404, _("That post was deleted."))
     return render(request, "report.html", user, item=item, thread=thread, sf=thread.subforum,
                   item_path=_item_path(item), reason=reason, max_reason=services.MAX_REPORT_REASON,
                   status_code=status_code)
@@ -2226,11 +2274,11 @@ def _submit_report(request: Request, user: User, item, reason: str, db: Session)
         flash(request, e.message, "error")
         return _report_form(request, user, item, reason, status_code=e.status)
     if not is_new:
-        flash(request, "You'd already reported this; your reason was updated.")
+        flash(request, _("You'd already reported this; your reason was updated."))
     elif report.sent_to:
-        flash(request, f"Thanks. Your report was sent to the moderators on {report.sent_to}.")
+        flash(request, _("Thanks. Your report was sent to the moderators on %(domain)s.", domain=report.sent_to))
     else:
-        flash(request, "Thanks. The moderators will take a look.")
+        flash(request, _("Thanks. The moderators will take a look."))
     return redirect(_item_path(item))
 
 
@@ -2265,13 +2313,13 @@ REPORTS_PER_PAGE = 30
 def reports_page(request: Request, status: str = "open", f: str = "", page: int = 1,
                  db: Session = Depends(get_db), user: User = Depends(require_user)):
     if not services.can_review_reports(db, user):
-        raise HTTPException(403, "Moderators only.")
+        raise HTTPException(403, _("Moderators only."))
     status = "closed" if status == "closed" else "open"
     sf = get_subforum_or_404(db, f, user) if f else None
-    _, total = services.list_reports(db, user, status, sf, 0, 0)
+    _none, total = services.list_reports(db, user, status, sf, 0, 0)
     pages = _pages(total, REPORTS_PER_PAGE)
     page = min(max(1, page), pages)
-    reports, _ = services.list_reports(db, user, status, sf, (page - 1) * REPORTS_PER_PAGE, REPORTS_PER_PAGE)
+    reports, _total = services.list_reports(db, user, status, sf, (page - 1) * REPORTS_PER_PAGE, REPORTS_PER_PAGE)
     can_delete = {r.id for r in reports if services.can_delete_reported(db, user, r)}
     return render(request, "reports.html", user, reports=reports, status=status, sf=sf, page=page, pages=pages,
                   total=total, can_delete=can_delete,
@@ -2283,11 +2331,11 @@ def report_action(request: Request, report_id: int, action: str = Form(...), rea
                   db: Session = Depends(get_db), user: User = Depends(require_user)):
     report = db.get(Report, report_id)
     if report is None:
-        raise HTTPException(404, "No such report.")
+        raise HTTPException(404, _("No such report."))
     if _try(request, services.handle_report, db, user, report, action, reason):
-        flash(request, {"delete": "Deleted the post and resolved the report.", "approve": "Approved: it's posted now.",
-                        "resolve": "Report resolved.",
-                        "dismiss": "Report dismissed.", "reopen": "Report reopened."}[action])
+        flash(request, {"delete": _("Deleted the post and resolved the report."),
+                        "approve": _("Approved: it's posted now."), "resolve": _("Report resolved."),
+                        "dismiss": _("Report dismissed."), "reopen": _("Report reopened.")}[action])
     back = request.headers.get("referer") or "/reports"
     return redirect(back if back.startswith(settings.base_url) or back.startswith("/") else "/reports")
 
@@ -2320,10 +2368,10 @@ def reset_password(request: Request, token: str, new: str = Form(""), confirm: s
         return _reset_page(request, token, reset, status_code=e.status)
     if target.is_suspended:
         request.session.clear()
-        flash(request, "Your password was changed, but this account is suspended.", "error")
+        flash(request, _("Your password was changed, but this account is suspended."), "error")
         return redirect("/login")
     log_in(request, target)
-    flash(request, "Your password was changed and you're logged in. Any other devices were logged out.")
+    flash(request, _("Your password was changed and you're logged in. Any other devices were logged out."))
     return redirect("/")
 
 
@@ -2342,7 +2390,7 @@ def modlog_page(request: Request, db: Session = Depends(get_db), user: User | No
 @router.get("/admin")
 def admin_page(request: Request, q: str = "", db: Session = Depends(get_db), user: User = Depends(require_user)):
     if not user.is_admin:
-        raise HTTPException(403, "Admins only.")
+        raise HTTPException(403, _("Admins only."))
     users_q = select(User).order_by(User.local.desc(), User.created_at.desc()).limit(100)
     if q:
         users_q = users_q.where(or_(User.username.like(f"%{q}%"), User.domain.like(f"%{q}%")))
@@ -2404,10 +2452,10 @@ async def save_admin_settings(request: Request, user: User = Depends(require_use
         if value != getattr(settings, opt.attr):
             changes[opt.key] = value
     if errors:
-        flash(request, "Nothing was saved: fix the settings marked below.", "error")
+        flash(request, _("Nothing was saved: fix the settings marked below."), "error")
         return _settings_page(request, user, values, errors, status_code=400)
     if not changes:
-        flash(request, "No changes to save.")
+        flash(request, _("No changes to save."))
         return redirect("/admin/settings")
     try:
         config.save_settings(changes)
@@ -2415,7 +2463,8 @@ async def save_admin_settings(request: Request, user: User = Depends(require_use
         flash(request, str(e), "error")
         return _settings_page(request, user, values, status_code=400)
     logging.getLogger("fedibbs").info("admin %s changed settings: %s", user.username, ", ".join(changes))
-    flash(request, f"Saved {len(changes)} setting{'' if len(changes) == 1 else 's'} to config.toml: "
+    flash(request, ngettext("Saved %(num)s setting to config.toml:", "Saved %(num)s settings to config.toml:",
+                            len(changes)) + " "
                    + ", ".join(changes) + ".")
     return redirect("/admin/settings")
 
@@ -2425,12 +2474,12 @@ def admin_ip_bans(request: Request, action: str = Form("ban"), network: str = Fo
                   duration: str = Form(""), ban_id: int = Form(0), db: Session = Depends(get_db),
                   user: User = Depends(require_user)):
     if not user.is_admin:
-        raise HTTPException(403, "Admins only.")
+        raise HTTPException(403, _("Admins only."))
     if action == "unban":
         services.unban_ip(db, user, ban_id)
-        flash(request, "Ban lifted.")
+        flash(request, _("Ban lifted."))
     elif _try(request, services.ban_ip, db, user, network, reason, duration, _client_address(request)):
-        flash(request, f"Banned {network.strip()}.")
+        flash(request, _("Banned %(address)s.", address=network.strip()))
     return redirect("/admin#ip-bans")
 
 
@@ -2474,10 +2523,11 @@ def admin_blocks(request: Request, domain: str = Form(...), reason: str = Form("
                  severity: str = Form("block"), db: Session = Depends(get_db), user: User = Depends(require_user)):
     if action == "unblock":
         ok = _try(request, services.unblock_domain, db, user, domain)
-        done = f"Removed the limit on {domain}."
+        done = _("Removed the limit on %(domain)s.", domain=domain)
     else:
         ok = _try(request, services.block_domain, db, user, domain, reason, severity)
-        done = f"Blocked {domain}." if severity == "block" else f"New posts from {domain} will wait for approval."
+        done = (_("Blocked %(domain)s.", domain=domain) if severity == "block"
+                else _("New posts from %(domain)s will wait for approval.", domain=domain))
     if ok:
         flash(request, done)
     return redirect("/admin")
@@ -2498,18 +2548,18 @@ def admin_group_action(request: Request, action: str = Form(...), group_id: str 
     services.require_admin(user)
     if action == "create":
         if _try(request, services.create_group, db, user, name, colour, show_badge):
-            flash(request, f"Added the group “{' '.join(name.split())}”.")
+            flash(request, _("Added the group “%(name)s”.", name=" ".join(name.split())))
         return redirect("/admin/groups")
     group = db.get(UserGroup, int(group_id)) if group_id.isdigit() else None
     if group is None:
-        raise HTTPException(404, "No such group.")
+        raise HTTPException(404, _("No such group."))
     if action == "update":
         if _try(request, services.update_group, db, user, group, name, colour, show_badge):
-            flash(request, "Saved the group.")
+            flash(request, _("Saved the group."))
     elif action == "delete":
         label = group.name
         if _try(request, services.delete_group, db, user, group):
-            flash(request, f"Deleted the group “{label}”.")
+            flash(request, _("Deleted the group “%(name)s”.", name=label))
     elif action in ("up", "down"):
         _try(request, services.move_group, db, user, group, action)
     else:
@@ -2522,7 +2572,7 @@ def admin_group(request: Request, group_id: int, db: Session = Depends(get_db), 
     services.require_admin(user)
     group = db.get(UserGroup, group_id)
     if group is None:
-        raise HTTPException(404, "No such group.")
+        raise HTTPException(404, _("No such group."))
     used = db.scalars(select(Subforum).join(SubforumGroupRule, SubforumGroupRule.subforum_id == Subforum.id)
                       .where(SubforumGroupRule.group_id == group.id).distinct().order_by(Subforum.name)).all()
     return render(request, "admin_group.html", user, group=group, members=services.group_members(db, group), used=used)
@@ -2535,21 +2585,21 @@ def admin_group_members(request: Request, group_id: int, action: str = Form(...)
     services.require_admin(user)
     group = db.get(UserGroup, group_id)
     if group is None:
-        raise HTTPException(404, "No such group.")
+        raise HTTPException(404, _("No such group."))
     if action == "add":
         added, unknown = services.add_group_members(db, user, group, names)
         if added:
-            flash(request, f"Added {', '.join(u.username for u in added)}.")
+            flash(request, _("Added %(names)s.", names=", ".join((u.username for u in added))))
         if unknown:
-            flash(request, f"No local user called {', '.join(unknown)}.", "error")
+            flash(request, _("No local user called %(names)s.", names=", ".join(unknown)), "error")
         if not added and not unknown:
-            flash(request, "They're already in the group.")
+            flash(request, _("They're already in the group."))
     elif action == "remove":
         member = db.get(User, user_id) if user_id else None
         if member is None:
             raise HTTPException(404)
         services.remove_group_member(db, user, group, member)
-        flash(request, f"Removed {member.username}.")
+        flash(request, _("Removed %(name)s.", name=member.username))
     else:
         raise HTTPException(400)
     return redirect(f"/admin/groups/{group.id}")
@@ -2561,7 +2611,7 @@ def mod_visibility(request: Request, handle: str, visibility: str = Form(...), g
     """Admins: who can read this subforum, and whether it federates."""
     sf = get_subforum_or_404(db, handle, user)
     if _try(request, services.set_visibility, db, user, sf, visibility, group_id):
-        flash(request, "Saved who can read it.")
+        flash(request, _("Saved who can read it."))
     return redirect(f"{sf_path(sf)}/mod#visibility")
 
 
@@ -2573,7 +2623,7 @@ def mod_group_rules(request: Request, handle: str, kind: str = Form(...), group_
     if kind not in ("post", "reply"):
         raise HTTPException(400)
     if _try(request, services.set_rule_groups, db, user, sf, kind, group_id):
-        flash(request, "Saved who can " + ("start threads" if kind == "post" else "reply") + " here.")
+        flash(request, _("Saved who can start threads here.") if kind == "post" else _("Saved who can reply here."))
     return redirect(f"{sf_path(sf)}/mod#groups")
 
 
@@ -2598,18 +2648,18 @@ def admin_category_action(request: Request, action: str = Form(...), name: str =
     services.require_admin(user)
     if action == "create":
         if _try(request, services.create_category, db, user, name):
-            flash(request, f"Added the category “{' '.join(name.split())}”.")
+            flash(request, _("Added the category “%(name)s”.", name=" ".join(name.split())))
         return redirect("/admin/categories")
     cat = db.get(Category, category_id) if category_id else None
     if cat is None:
         raise HTTPException(404)
     if action == "rename":
         if _try(request, services.rename_category, db, user, cat, name):
-            flash(request, "Renamed the category.")
+            flash(request, _("Renamed the category."))
     elif action == "delete":
         label = cat.name
         if _try(request, services.delete_category, db, user, cat):
-            flash(request, f"Deleted the category “{label}”. Its subforums are now under Other.")
+            flash(request, _("Deleted the category “%(name)s”. Its subforums are now under Other.", name=label))
     elif action in ("up", "down"):
         _try(request, services.move_category, db, user, cat, action)
     else:
@@ -2650,5 +2700,5 @@ def admin_retry(request: Request, db: Session = Depends(get_db), user: User = De
                .values(status="pending", attempts=0, next_attempt_at=utcnow()))
     db.commit()
     worker.wake()
-    flash(request, "Requeued failed deliveries.")
+    flash(request, _("Requeued failed deliveries."))
     return redirect("/admin")

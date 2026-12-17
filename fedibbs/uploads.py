@@ -15,6 +15,7 @@ import re
 import warnings
 from dataclasses import dataclass
 
+from .i18n import _
 from .config import settings
 
 # Extension -> Pillow format name, for the image types we know how to check.
@@ -40,8 +41,8 @@ class CleanFile:
 def allowed_description() -> str:
     """e.g. "JPG, JPEG, PNG, GIF or WEBP, up to 2 MB"."""
     exts = [e.upper() for e in settings.upload_types]
-    kinds = exts[0] if len(exts) == 1 else ", ".join(exts[:-1]) + " or " + exts[-1]
-    return f"{kinds}, up to {format_size(settings.upload_max_bytes)}"
+    kinds = exts[0] if len(exts) == 1 else _("%(kinds)s or %(last)s", kinds=", ".join(exts[:-1]), last=exts[-1])
+    return _("%(kinds)s, up to %(size)s", kinds=kinds, size=format_size(settings.upload_max_bytes))
 
 
 def format_size(n: int) -> str:
@@ -49,7 +50,7 @@ def format_size(n: int) -> str:
         return f"{n / (1024 * 1024):.3g} MB"
     if n >= 1024:
         return f"{n / 1024:.3g} KB"
-    return f"{n} bytes"
+    return _("%(num)s bytes", num=n)
 
 
 def safe_filename(name: str, ext: str) -> str:
@@ -66,15 +67,15 @@ def _extension(name: str) -> str:
 
 def process_upload(filename: str, raw: bytes) -> CleanFile:
     if not settings.uploads_enabled:
-        raise UploadError("Attachments are turned off on this server.")
+        raise UploadError(_("Attachments are turned off on this server."))
     ext = _extension(filename)
     if ext not in settings.upload_types:
-        raise UploadError(f"That kind of file isn't allowed. Attach {allowed_description()}.")
+        raise UploadError(_("That kind of file isn't allowed. Attach %(kinds)s.", kinds=allowed_description()))
     if not raw:
-        raise UploadError("The attached file is empty.")
+        raise UploadError(_("The attached file is empty."))
     if len(raw) > settings.upload_max_bytes:
-        raise UploadError(f"The attached file is too big ({format_size(len(raw))}). "
-                          f"The limit is {format_size(settings.upload_max_bytes)}.")
+        raise UploadError(_("The attached file is too big (%(size)s). The limit is %(limit)s.",
+                            size=format_size(len(raw)), limit=format_size(settings.upload_max_bytes)))
     if ext in IMAGE_EXTENSIONS:
         return _process_image(filename, ext, raw)
     media_type = mimetypes.guess_type(f"x.{ext}")[0] or "application/octet-stream"
@@ -93,17 +94,17 @@ def _process_image(filename: str, ext: str, raw: bytes) -> CleanFile:
             img.load()
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError,
             Image.DecompressionBombError, Image.DecompressionBombWarning):
-        raise UploadError("The attached file isn't a valid image.") from None
+        raise UploadError(_("The attached file isn't a valid image.")) from None
     fmt = img.format
     if fmt not in FORMAT_TYPES:
-        raise UploadError("The attached file isn't a JPEG, PNG, GIF or WebP image.")
+        raise UploadError(_("The attached file isn't a JPEG, PNG, GIF or WebP image."))
     if img.width * img.height > MAX_PIXELS:
-        raise UploadError("The attached image has too many pixels.")
+        raise UploadError(_("The attached image has too many pixels."))
     # A PNG named .jpg is fine, as long as its real type is allowed too; it gets the right extension.
     if ext not in FORMAT_EXTENSIONS[fmt]:
         ext = next((e for e in FORMAT_EXTENSIONS[fmt] if e in settings.upload_types), "")
         if not ext:
-            raise UploadError(f"That kind of file isn't allowed. Attach {allowed_description()}.")
+            raise UploadError(_("That kind of file isn't allowed. Attach %(kinds)s.", kinds=allowed_description()))
     data = raw
     animated = getattr(img, "n_frames", 1) > 1
     if fmt in ("JPEG", "PNG", "WEBP") and not animated:

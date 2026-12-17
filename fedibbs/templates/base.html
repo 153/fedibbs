@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="{{ theme }}" data-default-theme="{{ settings.default_theme }}">
+<html lang="{{ language() }}" data-theme="{{ theme }}" data-default-theme="{{ settings.default_theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,65 +21,64 @@
   <div class="wrap bar">
     <a class="brand" href="/"><svg class="brand-logo" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6"/></svg>{{ settings.instance_name }}</a>
     <form class="search" action="/search" method="get">
-      <input type="search" name="q" placeholder="Search, or !forum@other.server" value="{{ q or '' }}" aria-label="Search">
+      <input type="search" name="q" placeholder="{{ _('Search, or !forum@other.server') }}" value="{{ q or '' }}" aria-label="{{ _('Search') }}">
     </form>
     <nav>
       <form class="theme-toggle" method="post" action="/theme">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ here }}">
         <button class="icon-btn" name="theme" value="{{ 'light' if theme in dark_themes else 'dark' }}"
-                title="Switch between light and dark" aria-label="Switch between light and dark">
+                title="{{ _('Switch between light and dark') }}" aria-label="{{ _('Switch between light and dark') }}">
           <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
           <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
         </button>
       </form>
       {% if user %}
-        <a href="/unread" title="Threads with posts you haven't read">Unread</a>
-        {% if open_reports %}<a class="reports-link" href="/reports" title="Reports waiting for a moderator">Reports ({{ open_reports }})</a>{% endif %}
+        <a href="/unread" title="{{ _("Threads with posts you haven't read") }}">{{ _('Unread') }}</a>
+        {% if open_reports %}<a class="reports-link" href="/reports" title="{{ _('Reports waiting for a moderator') }}">{{ _('Reports (%(num)s)', num=open_reports) }}</a>{% endif %}
         {% set n_msg = unread_messages %}{% set n_notif = unread_notifications %}
         <a class="icon-link{% if n_msg %} has-unread{% endif %}" href="/messages"
-           title="Private messages{% if n_msg %} ({{ n_msg }} unread){% endif %}"
-           aria-label="Private messages{% if n_msg %}, {{ n_msg }} unread{% endif %}">
+           title="{{ _('Private messages (%(num)s unread)', num=n_msg) if n_msg else _('Private messages') }}"
+           aria-label="{{ _('Private messages, %(num)s unread', num=n_msg) if n_msg else _('Private messages') }}">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 7 8.5-7"/></svg>
           {%- if n_msg %}<span class="badge">{{ n_msg if n_msg < 100 else '99+' }}</span>{% endif %}</a>
         <a class="icon-link{% if n_notif %} has-unread{% endif %}" href="/notifications"
-           title="Notifications{% if n_notif %} ({{ n_notif }} unread){% endif %}"
-           aria-label="Notifications{% if n_notif %}, {{ n_notif }} unread{% endif %}">
+           title="{{ _('Notifications (%(num)s unread)', num=n_notif) if n_notif else _('Notifications') }}"
+           aria-label="{{ _('Notifications, %(num)s unread', num=n_notif) if n_notif else _('Notifications') }}">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
           {%- if n_notif %}<span class="badge">{{ n_notif if n_notif < 100 else '99+' }}</span>{% endif %}</a>
         <details class="menu account">
-          <summary title="Your account" aria-label="Account menu for {{ user.username }}">
+          <summary title="{{ _('Your account') }}" aria-label="{{ _('Account menu for %(username)s', username=user.username) }}">
             {%- if user.avatar_url %}<img class="avatar tiny" src="{{ user.avatar_url }}" alt="">
             {%- else %}<span class="avatar tiny letter" aria-hidden="true">{{ user.username[:1]|upper }}</span>{% endif -%}
             <span class="me-name">{{ user.username }}</span>
             <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
           </summary>
           <div class="menu-items">
-            <div class="menu-who">Signed in as @{{ user.username }}</div>
-            <a href="{{ user_path(user) }}">Your profile</a>
-            <a href="/bookmarks">Bookmarks</a>
-            <a href="/drafts">Drafts{% if draft_count %} <span class="count">{{ draft_count }}</span>{% endif %}</a>
-            <a href="/settings">Settings</a>
+            <div class="menu-who">{{ _('Signed in as @%(username)s', username=user.username) }}</div>
+            <a href="{{ user_path(user) }}">{{ _('Your profile') }}</a>
+            <a href="/bookmarks">{{ _('Bookmarks') }}</a>
+            <a href="/drafts">{{ _('Drafts') }}{% if draft_count %} <span class="count">{{ draft_count }}</span>{% endif %}</a>
+            <a href="/settings">{{ _('Settings') }}</a>
             <hr>
-            <a href="/new-subforum">New subforum</a>
-            {% if user.is_admin %}<a href="/admin">Admin</a>{% endif %}
+            <a href="/new-subforum">{{ _('New subforum') }}</a>
+            {% if user.is_admin %}<a href="/admin">{{ _('Admin') }}</a>{% endif %}
             <hr>
             <form method="post" action="/logout">
               <input type="hidden" name="csrf" value="{{ csrf }}">
-              <button class="menu-button">Log out</button>
+              <button class="menu-button">{{ _('Log out') }}</button>
             </form>
           </div>
         </details>
       {% else %}
-        <a href="/login">Log in</a>
-        {% if settings.open_signups %}<a class="btn small" href="/register">Sign up</a>{% endif %}
+        <a href="/login">{{ _('Log in') }}</a>
+        {% if settings.open_signups %}<a class="btn small" href="/register">{{ _('Sign up') }}</a>{% endif %}
       {% endif %}
     </nav>
   </div>
 </header>
 <main class="wrap{% if own_css %} themed{% endif %}">
   {% if user and user.is_silenced %}
-    <div class="flash error">Your account is silenced{% if user.silenced_until %} until {{ user.silenced_until.strftime('%Y-%m-%d %H:%M') }} UTC{% endif %}:
-      you can read, but not post or send messages.</div>
+    <div class="flash error">{{ _('Your account is silenced until %(time)s UTC: you can read, but not post or send messages.', time=user.silenced_until.strftime('%Y-%m-%d %H:%M')) if user.silenced_until else _('Your account is silenced: you can read, but not post or send messages.') }}</div>
   {% endif %}
   {% for kind, msg in flashes %}
     <div class="flash {{ kind }}" role="status">{{ msg }}</div>
@@ -92,25 +91,36 @@
   <div class="footer-style">
     <form class="theme-pick" method="post" action="/theme">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ here }}">
-      <label>Theme
+      <label>{{ _('Theme') }}
         <select name="theme" autocomplete="off">
-          {% for key, name, _ in themes %}<option value="{{ key }}"{% if key == theme %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          {% for key, name, _desc in themes %}<option value="{{ key }}"{% if key == theme %} selected{% endif %}>{{ tr(name) }}</option>{% endfor %}
         </select></label>
-      <noscript><button class="btn small secondary">Use</button></noscript>
+      <noscript><button class="btn small secondary">{{ _('Use') }}</button></noscript>
     </form>
     <form class="accent-pick" method="post" action="/theme">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ here }}">
-      <label title="Accent colour: links, buttons and highlights">Accent
+      <label title="{{ _('Accent colour: links, buttons and highlights') }}">{{ _('Accent') }}
         <input type="color" name="accent" value="#{{ accent or settings.site_accent }}" autocomplete="off"></label>
       <button class="link accent-reset" name="accent_reset" value="1"{% if not accent %} hidden{% endif %}
-              title="Use the site's own accent colour">reset</button>
-      <noscript><button class="btn small secondary">Use</button></noscript>
+              title="{{ _("Use the site's own accent colour") }}">{{ _('reset') }}</button>
+      <noscript><button class="btn small secondary">{{ _('Use') }}</button></noscript>
     </form>
+    {% if languages()|length > 1 %}
+    <form class="language-pick" method="post" action="/language">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ here }}">
+      <label>{{ _('Language') }}
+        <select name="language" autocomplete="off">
+          {% for code, name in languages().items() %}<option value="{{ code }}" lang="{{ code }}"{% if code == language() %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select></label>
+      <noscript><button class="btn small secondary">{{ _('Use') }}</button></noscript>
+    </form>
+    {% endif %}
   </div>
   <div class="footer-info">
-    <span>{{ settings.domain }}</span> · <a href="/discover">Discover forums</a> · <a href="/modlog">Moderation log</a> · <a href="/help/formatting">Formatting help</a> ·
-    <span><a href="{{ repository }}" rel="noopener">fedibbs {{ version }}</a> · federated via ActivityPub</span>
+    <span>{{ settings.domain }}</span> · <a href="/discover">{{ _('Discover forums') }}</a> · <a href="/modlog">{{ _('Moderation log') }}</a> · <a href="/help/formatting">{{ _('Formatting help') }}</a> ·
+    <span><a href="{{ repository }}" rel="noopener">fedibbs {{ version }}</a> · {{ _('federated via ActivityPub') }}</span>
   </div>
 </footer>
-</body>
+{% set js = js_text() %}{% if js %}<script type="application/json" id="js-text">{{ js }}</script>
+{% endif %}</body>
 </html>

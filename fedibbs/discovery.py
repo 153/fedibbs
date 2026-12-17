@@ -26,6 +26,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .i18n import _
 from .ap.fetch import FetchError, _published, domain_policy, fetch_api_json, host_of, is_domain_blocked
 from .config import settings
 from .content import html_to_text, render_markdown
@@ -110,11 +111,11 @@ def add_instance(db: Session, domain: str) -> KnownInstance:
     """An admin adds a server by hand. Raises ValueError for a blocked, local or malformed domain."""
     domain = _clean_domain(domain)
     if not domain or "." not in domain or " " in domain:
-        raise ValueError("Enter a server's domain, like forum.example.")
+        raise ValueError(_("Enter a server's domain, like forum.example."))
     if domain == settings.domain.lower():
-        raise ValueError("That's this server.")
+        raise ValueError(_("That's this server."))
     if domain_policy(db, domain) == "block":
-        raise ValueError(f"{domain} is blocked.")
+        raise ValueError(_("%(domain)s is blocked.", domain=domain))
     inst = db.scalar(select(KnownInstance).where(KnownInstance.domain == domain))
     if inst is None:
         inst = KnownInstance(domain=domain, source="admin")
