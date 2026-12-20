@@ -1480,7 +1480,9 @@ def test_local_threads_list_their_replies(make_client):
            for i in range(3)]
     c.post(f"/p/{ids[1]}/delete", data={"csrf": tok})
     page = c.get(f"/t/{tid}", headers=AP).json()
-    assert page["replies"] == f"http://testserver/t/{tid}/replies"
+    assert page["replies"]["id"] == f"http://testserver/t/{tid}/replies"
+    # written out, as Pleroma ignores a bare link; "items" even though they're in order, as it wants that
+    assert page["replies"]["first"]["items"] == [f"http://testserver/p/{ids[0]}", f"http://testserver/p/{ids[2]}"]
     coll = c.get(f"/t/{tid}/replies", headers=AP).json()
     assert coll["type"] == "OrderedCollection"
     assert coll["orderedItems"] == [f"http://testserver/p/{ids[0]}", f"http://testserver/p/{ids[2]}"]

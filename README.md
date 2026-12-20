@@ -235,11 +235,12 @@ fedibbs users can also follow and post in communities hosted on those servers.
   - Announce relay
   - For followers on Mastodon and other servers without groups, the subforum also boosts each new
     thread, as Lemmy's communities do. Mastodon shows it as a title and a link. Replies aren't
-    boosted: they go to the people they answer or mention. Edits and deletions of threads go to
-    everyone following. A server's software is looked up when it first follows something here.
+    boosted: they go to the people they answer or mention, and to followers' servers that run Pleroma
+    or Akkoma, which read a thread's replies only once. Edits and deletions of threads go to everyone
+    following. A server's software is looked up when it first follows something here.
   - Backfill of a remote subforum's outbox when you follow it
   - Backfill of a remote thread's earlier comments when someone opens it, from its `replies`
-    collection (fedibbs lists every thread's replies at `/t/<id>/replies`) or, for Lemmy posts,
+    collection (fedibbs lists every thread's replies in the thread itself and at `/t/<id>/replies`) or, for Lemmy posts,
     Lemmy's comment list API. Each comment is still fetched from its own server. Up to 300 per
     thread, checked again at most every 12 hours, without notifications.
   - A persistent delivery queue with exponential backoff
@@ -399,6 +400,63 @@ Other commands:
 - `python -m fedibbs make-admin <username>`
 - `python -m fedibbs reset-link <username>`: print a password reset link, e.g. when the only admin is locked out
 
+### Running as a systemd service
+
+This starts fedibbs at boot and restarts it if it crashes. It assumes the code is in `/opt/fedibbs`,
+with `config.toml` and the database beside it. Give fedibbs a user of its own, which must be able to
+write to that directory:
+
+```sh
+sudo useradd --system --home-dir /opt/fedibbs --shell /usr/sbin/nologin fedibbs
+sudo chown -R fedibbs:fedibbs /opt/fedibbs
+sudo chmod 600 /opt/fedibbs/config.toml
+```
+
+Make the virtual environment with a Python that user can reach, such as the system's. One from pyenv
+lives in somebody's home directory, where the service can't start it (`status=203/EXEC`):
+
+```sh
+cd /opt/fedibbs
+sudo -u fedibbs /usr/bin/python3 -m venv .venv
+sudo -u fedibbs .venv/bin/python -m pip install --no-cache-dir -e .
+```
+
+Create `/etc/systemd/system/fedibbs.service`. fedibbs looks for `config.toml` and the database in
+`WorkingDirectory`; if that's wrong, it starts a new, empty forum.
+
+```ini
+[Unit]
+Description=fedibbs forum
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=fedibbs
+Group=fedibbs
+WorkingDirectory=/opt/fedibbs
+ExecStart=/opt/fedibbs/.venv/bin/python -m fedibbs serve
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Stop any copy that's already running, then start the service:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now fedibbs
+systemctl status fedibbs
+```
+
+`sudo journalctl -u fedibbs -n 50` shows its log. If the proxy answers "502 Bad Gateway", fedibbs isn't
+running or isn't on the port the proxy uses, and the log usually says why. Run the other commands as the
+same user, from `/opt/fedibbs`: `sudo -u fedibbs .venv/bin/python -m fedibbs reset-link <username>`.
+
 ### Upgrading
 
 Stop the server, update the code (`git pull`, then `pip install -e .` again in case the dependencies
@@ -406,6 +464,16 @@ changed), and start it. If the new version changes the database, the server firs
 itself (`fedibbs.db.backup-<date>-<time>`) and then upgrades it. Keep the backup until you're happy
 with the new version: to go back, stop the server, replace `fedibbs.db` with the backup and run the
 older code. The server refuses to start on a database that a newer version has already upgraded.
+
+With the systemd service above:
+
+```sh
+cd /opt/fedibbs
+sudo systemctl stop fedibbs
+sudo -u fedibbs git pull
+sudo -u fedibbs .venv/bin/python -m pip install --no-cache-dir -e .
+sudo systemctl start fedibbs
+```
 
 Databases from before fedibbs used migrations are upgraded the same way.
 

@@ -171,6 +171,35 @@ def test_replies_to_people_on_mastodon_come_from_their_author(env):
     assert e.fan.ap_id in [t.get("href") for t in mine[0]["tag"] if t["type"] == "Mention"]
 
 
+def _pleroma_replies(obj):
+    """The replies Pleroma finds in a thread: what its fix_replies keeps. A bare link counts for nothing."""
+    replies = obj.get("replies")
+    if not isinstance(replies, dict):
+        return []
+    first = replies.get("first")
+    return (first.get("items") if isinstance(first, dict) else None) or replies.get("items") or []
+
+
+def test_pleroma_gets_a_threads_replies_old_and_new(env):
+    from fedibbs.models import Post
+    e = env
+    mark = _last(e)
+    _runs(e, "mastodon")
+    e.member.post(f"/t/{e.tid}/reply", data={"body": "first", "csrf": e.mtok})
+    assert not any(kind == "Create" for kind, _, _ in _sent(e, mark))      # Mastodon looks for itself
+
+    _runs(e, "pleroma")
+    mark = _last(e)
+    e.member.post(f"/t/{e.tid}/reply", data={"body": "second", "csrf": e.mtok})
+    created = [(actor, obj) for kind, actor, obj in _sent(e, mark) if kind == "Create"]
+    assert len(created) == 1 and created[0][0] == e.author.ap_id and created[0][1]["inReplyTo"] == e.thread.ap_id
+
+    e.db.expire_all()
+    ids = [p.ap_id for p in e.db.query(Post).filter_by(thread_id=e.tid, deleted=False).order_by(Post.id)]
+    page = e.client.get(f"/t/{e.tid}", headers=AP).json()
+    assert len(ids) >= 2 and _pleroma_replies(page) == ids
+
+
 def test_servers_with_groups_get_only_the_groups_announcements(env):
     e = env
     _runs(e, "lemmy")

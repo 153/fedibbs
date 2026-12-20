@@ -198,6 +198,16 @@ def _add_poll(obj: dict, thread: Thread) -> None:
     obj["content"] = (obj["content"] or "") + poll_fallback(thread)
 
 
+def _add_replies(obj: dict, thread: Thread) -> None:
+    """The replies' addresses, written out as Mastodon does. Pleroma and Akkoma ignore `replies` when
+    it's only a link, and then show the thread without any."""
+    address = f"{thread.ap_id}/replies"
+    db = object_session(thread)
+    ids = _reply_ids(db, thread) if db is not None else []
+    obj["replies"] = {"id": address, "type": "Collection", "totalItems": len(ids),
+                      "first": {"type": "CollectionPage", "partOf": address, "items": ids}}
+
+
 def thread_object(thread: Thread) -> dict:
     sf = thread.subforum
     obj = {
@@ -217,7 +227,7 @@ def thread_object(thread: Thread) -> dict:
         "stickied": thread.pinned,
     }
     if thread.ap_id == urls.thread(thread.id):   # not if it was split off: then it has a reply's address
-        obj["replies"] = f"{thread.ap_id}/replies"
+        _add_replies(obj, thread)
     if thread.poll is not None:
         _add_poll(obj, thread)
     _add_mentions(obj, thread.content_html)
@@ -285,13 +295,16 @@ def ordered_collection(ap_id: str, items: list, total: int | None = None) -> dic
 MAX_REPLIES_LISTED = 1000
 
 
-def replies_collection(db: Session, thread: Thread) -> dict:
-    """Every visible reply in a local thread, oldest first, so other servers can backfill them."""
-    ids = db.scalars(
+def _reply_ids(db: Session, thread: Thread) -> list[str]:
+    return list(db.scalars(
         select(Post.ap_id).where(Post.thread_id == thread.id, Post.deleted.is_(False))
         .order_by(Post.created_at, Post.id).limit(MAX_REPLIES_LISTED)
-    ).all()
-    return ordered_collection(f"{thread.ap_id}/replies", list(ids))
+    ))
+
+
+def replies_collection(db: Session, thread: Thread) -> dict:
+    """Every visible reply in a local thread, oldest first, so other servers can backfill them."""
+    return ordered_collection(f"{thread.ap_id}/replies", _reply_ids(db, thread))
 
 
 def moderators_collection(db: Session, sf: Subforum) -> dict:

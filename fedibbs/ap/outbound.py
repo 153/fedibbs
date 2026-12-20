@@ -88,15 +88,24 @@ def announce(db: Session, sf: Subforum, inner: dict, extra_inboxes: list[str] = 
 # themselves: their edits and deletions, and replies to the people they answer or mention.
 
 GROUP_AWARE = {"fedibbs", "lemmy", "piefed", "mbin", "kbin", "nodebb"}
+# These read a thread's replies only once, when it first reaches them, so later ones are sent to them.
+# (Mastodon looks again when someone opens the thread, and refuses replies nobody there asked for.)
+READS_REPLIES_ONCE = {"pleroma", "akkoma", "rebased"}
+
+
+def _running(db: Session, inboxes: list[str], software: set[str]) -> list[str]:
+    """Those of `inboxes` on servers known to run one of `software`."""
+    from .fetch import host_of
+    hosts = {host_of(i) for i in inboxes}
+    known = set(db.scalars(select(KnownInstance.domain).where(KnownInstance.domain.in_(hosts),
+                                                              KnownInstance.software.in_(software))))
+    return [i for i in inboxes if host_of(i) in known]
 
 
 def _without_groups(db: Session, inboxes: list[str]) -> list[str]:
     """Those of `inboxes` on servers not known to understand groups."""
-    from .fetch import host_of
-    hosts = {host_of(i) for i in inboxes}
-    aware = set(db.scalars(select(KnownInstance.domain).where(KnownInstance.domain.in_(hosts),
-                                                              KnownInstance.software.in_(GROUP_AWARE))))
-    return [i for i in inboxes if host_of(i) not in aware]
+    aware = set(_running(db, inboxes, GROUP_AWARE))
+    return [i for i in inboxes if i not in aware]
 
 
 def _boost(db: Session, sf: Subforum, thread: Thread, on: bool, followers: list[str]) -> None:
@@ -143,7 +152,11 @@ def publish(db: Session, sf: Subforum, activity: dict, actor: User, extra_inboxe
         kind, obj = activity["type"], activity["object"]
         own = isinstance(obj, dict) and obj.get("attributedTo") == actor.ap_id and kind in ("Create", "Update")
         if own or kind in ("Like", "Undo"):
-            to = [*extra_inboxes, *(follower_inboxes(db, sf) if kind == "Update" else [])]
+            to = list(extra_inboxes)
+            if kind == "Update":
+                to += follower_inboxes(db, sf)
+            elif kind == "Create" and obj.get("inReplyTo"):
+                to += _running(db, follower_inboxes(db, sf), READS_REPLIES_ONCE)
             enqueue(db, activity, actor, _without_groups(db, to))
             worker.wake()
     else:
