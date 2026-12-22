@@ -550,11 +550,20 @@ def hold_remote(db: Session, item: Thread | Post, why: str) -> None:
     _hold(db, item, why)
 
 
+def recount_replies(db: Session, *where) -> None:
+    """Set the reply counts of the threads matching `where`, after replies there were deleted or restored."""
+    db.flush()
+    visible = select(func.count(Post.id)).where(Post.thread_id == Thread.id, Post.deleted.is_(False)).scalar_subquery()
+    db.execute(update(Thread).where(*where).values(reply_count=visible).execution_options(synchronize_session="fetch"))
+
+
 def set_remote_deleted(db: Session, item: Thread | Post, deleted: bool) -> None:
     """Its home server deleted (or restored) a post. A held post stays held: deleting it takes it
     out of the approval queue, restoring it puts it back, and neither makes it visible."""
     if not item.held:
         item.deleted = deleted
+        if isinstance(item, Post):
+            recount_replies(db, Thread.id == item.thread_id)
         return
     held_reports = db.scalars(select(Report).where(_report_filter(item), Report.kind == "held")).all()
     for report in held_reports:
@@ -858,6 +867,7 @@ def delete_post(db: Session, actor: User, post: Post, reason: str = "") -> None:
     if post.deleted:
         return
     post.deleted = True
+    recount_replies(db, Thread.id == post.thread_id)
     if not own:
         modlog(db, "delete_post", post.ap_id, actor, sf, reason)
         close_reports_about(db, post, actor)
@@ -877,6 +887,8 @@ def restore_removed(db: Session, actor: User, item: Thread | Post) -> None:
     if not item.deleted or item.held or removed is None:
         return
     item.deleted = False
+    if isinstance(item, Post):
+        recount_replies(db, Thread.id == item.thread_id)
     modlog(db, f"restore_{kind}", item.ap_id, actor, sf)
     db.commit()
     outbound.restored(db, sf, item.ap_id, actor)
@@ -2445,6 +2457,7 @@ def delete_account(db: Session, user: User, password: str, confirm: str, remove_
     if remove_content:
         db.execute(update(Thread).where(Thread.author_id == user.id).values(deleted=True))
         db.execute(update(Post).where(Post.author_id == user.id).values(deleted=True))
+        recount_replies(db, Thread.id.in_(select(Post.thread_id).where(Post.author_id == user.id)))
         db.execute(update(Message).where(Message.sender_id == user.id)
                    .values(deleted=True, content_html="", source=None))
         db.execute(delete(Upload).where(Upload.user_id == user.id))

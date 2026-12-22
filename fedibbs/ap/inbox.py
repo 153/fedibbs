@@ -1016,6 +1016,7 @@ def _delete_actor(db: Session, user: User, remove_data: bool = True) -> None:
         return
     db.execute(update(Thread).where(Thread.author_id == user.id).values(deleted=True))
     db.execute(update(Post).where(Post.author_id == user.id).values(deleted=True))
+    services.recount_replies(db, Thread.id.in_(select(Post.thread_id).where(Post.author_id == user.id)))
     db.execute(update(Report).where(Report.kind == "held", Report.status == "open", Report.target_user_id == user.id)
                .values(status="dismissed", handled_at=utcnow()))
 
