@@ -994,6 +994,11 @@
     });
     refresh();
   }
+  // ---- ticked boxes that need a second thought -------------------------------------------
+  document.addEventListener("submit", function (e) {
+    var box = e.target.querySelector("input[type=checkbox][data-confirm]:checked");
+    if (box && !window.confirm(box.dataset.confirm)) e.preventDefault();
+  });
   // ---- buttons on a cooldown ---------------------------------------------------------
   // <button disabled data-ready-in="SECONDS">: enabled again once the wait is over.
   document.querySelectorAll("button[data-ready-in]").forEach(function (btn) {

@@ -2485,12 +2485,13 @@ def admin_ip_bans(request: Request, action: str = Form("ban"), network: str = Fo
 
 @router.post("/admin/users/{user_id}", dependencies=[Depends(verify_csrf)])
 def admin_user_action(request: Request, user_id: int, action: str = Form(...), reason: str = Form(""),
-                      duration: str = Form(""), db: Session = Depends(get_db), user: User = Depends(require_user)):
+                      duration: str = Form(""), remove_content: bool = Form(False),
+                      db: Session = Depends(get_db), user: User = Depends(require_user)):
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(404)
     fn = {
-        "suspend": lambda: services.set_suspended(db, user, target, True, reason, duration),
+        "suspend": lambda: services.set_suspended(db, user, target, True, reason, duration, remove_content),
         "unsuspend": lambda: services.set_suspended(db, user, target, False, reason),
         "silence": lambda: services.set_silenced(db, user, target, True, reason, duration),
         "unsilence": lambda: services.set_silenced(db, user, target, False, reason),
@@ -2500,7 +2501,8 @@ def admin_user_action(request: Request, user_id: int, action: str = Form(...), r
     if fn is None:
         raise HTTPException(400)
     if _try(request, fn):
-        flash(request, f"{action.replace('_', ' ').capitalize()}: {target.handle}")
+        with_posts = " (and deleted all their posts)" if action == "suspend" and remove_content else ""
+        flash(request, f"{action.replace('_', ' ').capitalize()}: {target.handle}{with_posts}")
     return redirect("/admin")
 
 

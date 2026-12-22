@@ -1868,14 +1868,41 @@ def ban_user(db: Session, actor: User, sf: Subforum, target: User, reason: str =
     outbound.banned(db, sf, target, actor, True, reason or None, until)
     db.commit()
     if remove_content:
-        threads = db.scalars(select(Thread).where(Thread.subforum_id == sf.id, Thread.author_id == target.id,
-                                                  Thread.deleted.is_(False))).all()
-        posts = db.scalars(select(Post).join(Thread).where(Thread.subforum_id == sf.id, Post.author_id == target.id,
-                                                           Post.deleted.is_(False))).all()
-        for t in threads:
-            delete_thread(db, actor, t, reason or "banned")
-        for p in posts:
-            delete_post(db, actor, p, reason or "banned")
+        for item in _posts_by(db, target, Thread.subforum_id == sf.id):
+            if sf.local or not item.held:      # only the subforum's own server approves or rejects
+                _delete_item(db, actor, item, reason or "banned")
+
+
+def _posts_by(db: Session, target: User, *where) -> list[Thread | Post]:
+    """`target`'s threads, then replies, that aren't deleted or that wait for approval."""
+    threads = db.scalars(select(Thread).where(Thread.author_id == target.id, *where,
+                                              or_(Thread.deleted.is_(False), Thread.held.is_(True)))).all()
+    posts = db.scalars(select(Post).join(Thread, Thread.id == Post.thread_id)
+                       .where(Post.author_id == target.id, *where,
+                              or_(Post.deleted.is_(False), Post.held.is_(True)))).all()
+    return [*threads, *posts]
+
+
+def _delete_item(db: Session, actor: User, item: Thread | Post, reason: str) -> None:
+    (delete_thread if isinstance(item, Thread) else delete_post)(db, actor, item, reason)
+
+
+def _delete_everything_by(db: Session, admin: User, target: User, reason: str) -> None:
+    """Delete all of someone's threads and replies on this server. In our subforums (and those
+    elsewhere the admin moderates) that's a moderator's deletion, which other servers are sent. In
+    other remote subforums, someone from here has theirs deleted in their own name, as their server
+    may; posts by people from elsewhere are only removed from this server."""
+    for item in _posts_by(db, target):
+        sf = _thread_of(item).subforum
+        if item.held or is_moderator(db, admin, sf):
+            _delete_item(db, admin, item, reason or "suspended")
+        elif target.local:
+            _delete_item(db, target, item, "")
+            close_reports_about(db, item, admin)
+        else:
+            set_remote_deleted(db, item, True)
+            close_reports_about(db, item, admin)
+    db.commit()
 
 
 def unban_user(db: Session, actor: User, sf: Subforum, target: User) -> None:
@@ -2044,7 +2071,9 @@ def use_password_reset(db: Session, token: str, new: str, confirm: str) -> User:
 
 
 def set_suspended(db: Session, admin: User, target: User, suspended: bool, reason: str = "",
-                  duration: str = "") -> None:
+                  duration: str = "", remove_content: bool = False) -> None:
+    """Suspend someone from the whole site, or lift it. With `remove_content`, all their threads and
+    replies are deleted too."""
     require_admin(admin)
     if target.id == admin.id:
         raise ServiceError(_("You cannot suspend yourself."))
@@ -2052,8 +2081,12 @@ def set_suspended(db: Session, admin: User, target: User, suspended: bool, reaso
         raise ServiceError(_("That account was deleted."))
     until = until_from(duration) if suspended else None
     target.suspended, target.suspended_until = suspended, until
-    modlog(db, "suspend" if suspended else "unsuspend", target.ap_id, admin, None, _with_until(reason, until))
+    remove_content = remove_content and suspended
+    note = f"{reason.strip()} (with their posts)".strip() if remove_content else reason
+    modlog(db, "suspend" if suspended else "unsuspend", target.ap_id, admin, None, _with_until(note, until))
     db.commit()
+    if remove_content:
+        _delete_everything_by(db, admin, target, reason)
 
 
 def set_silenced(db: Session, admin: User, target: User, silenced: bool, reason: str = "",

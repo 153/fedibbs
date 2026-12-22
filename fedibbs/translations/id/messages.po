@@ -3197,11 +3197,15 @@ msgstr "pengguna atau pengguna@server.lain"
 msgid "How long"
 msgstr "Berapa lama"
 
+#: templates/mod_panel.html templates/thread.html
+msgid "Delete everything they have posted in this subforum? This can't be undone."
+msgstr "Hapus semua yang diposting orang ini di subforum ini? Tindakan ini tidak dapat dibatalkan."
+
 #: templates/mod_panel.html
 msgid "Delete their content here"
 msgstr "Hapus konten orang ini di sini"
 
-#: templates/mod_panel.html
+#: templates/mod_panel.html templates/thread.html
 msgid "Ban"
 msgstr "Cekal"
 
@@ -4102,6 +4106,14 @@ msgid "Create"
 msgstr "Buat"
 
 #: templates/thread.html
+msgid "Ban author"
+msgstr "Cekal penulis"
+
+#: templates/thread.html
+msgid "Also delete all their posts in this subforum"
+msgstr "Hapus juga semua postingannya di subforum ini"
+
+#: templates/thread.html
 #, python-format
 msgid "%(title)s: replies"
 msgstr "%(title)s: balasan"
@@ -4315,10 +4327,6 @@ msgstr "Dimarkahi"
 #: templates/thread.html
 msgid "Bookmark"
 msgstr "Markahi"
-
-#: templates/thread.html
-msgid "Ban author"
-msgstr "Cekal penulis"
 
 #: templates/thread.html
 #, python-format

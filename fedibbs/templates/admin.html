@@ -46,6 +46,7 @@
                 <input type="hidden" name="action" value="suspend">
                 <select name="duration" aria-label="How long">{% for key, (label, _length) in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
                 <input name="reason" placeholder="Reason">
+                <label class="check"><input type="checkbox" name="remove_content" value="true" data-confirm="Delete everything {{ u.handle }} has posted? This can't be undone."> Also delete all their posts</label>
                 <button class="btn small danger">Suspend</button>
               </form>
             </details>

@@ -3225,11 +3225,17 @@ msgstr "benutzer oder benutzer@anderer.server"
 msgid "How long"
 msgstr "Wie lange"
 
+#: templates/mod_panel.html templates/thread.html
+msgid "Delete everything they have posted in this subforum? This can't be undone."
+msgstr ""
+"Alles löschen, was diese Person in diesem Unterforum geschrieben hat? Das kann nicht rückgängig gemacht "
+"werden."
+
 #: templates/mod_panel.html
 msgid "Delete their content here"
 msgstr "Inhalte dieser Person hier löschen"
 
-#: templates/mod_panel.html
+#: templates/mod_panel.html templates/thread.html
 msgid "Ban"
 msgstr "Sperren"
 
@@ -4139,6 +4145,14 @@ msgid "Create"
 msgstr "Erstellen"
 
 #: templates/thread.html
+msgid "Ban author"
+msgstr "Verfasser sperren"
+
+#: templates/thread.html
+msgid "Also delete all their posts in this subforum"
+msgstr "Auch alle Beiträge dieser Person in diesem Unterforum löschen"
+
+#: templates/thread.html
 #, python-format
 msgid "%(title)s: replies"
 msgstr "%(title)s: Antworten"
@@ -4351,10 +4365,6 @@ msgstr "Gemerkt"
 #: templates/thread.html
 msgid "Bookmark"
 msgstr "Merken"
-
-#: templates/thread.html
-msgid "Ban author"
-msgstr "Verfasser sperren"
 
 #: templates/thread.html
 #, python-format

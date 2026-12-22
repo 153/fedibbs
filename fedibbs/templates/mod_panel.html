@@ -192,7 +192,7 @@
       <select name="duration" aria-label="{{ _('How long') }}">
         {% for key, (label, _length) in durations.items() %}<option value="{{ key }}">{{ tr(label) }}</option>{% endfor %}
       </select>
-      <label class="check"><input type="checkbox" name="remove_content" value="true"> {{ _('Delete their content here') }}</label>
+      <label class="check"><input type="checkbox" name="remove_content" value="true" data-confirm="{{ _("Delete everything they have posted in this subforum? This can't be undone.") }}"> {{ _('Delete their content here') }}</label>
       <button class="btn danger">{{ _('Ban') }}</button>
     </form>
     {% if bans %}

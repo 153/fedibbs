@@ -246,8 +246,9 @@ fedibbs users can also follow and post in communities hosted on those servers.
   - A persistent delivery queue with exponential backoff
 - Moderation:
   - Per-subforum moderators: lock/unlock, pin/unpin, delete with reason, ban/unban (optionally
-    removing the user's content), "only mods can start threads". A ban lasts until it's lifted or
-    for a set time (a day, three days, a week, a month); it ends by itself.
+    deleting everything they posted there; "Ban author" under a post does the same), "only mods can
+    start threads". A ban lasts until it's lifted or for a set time (a day, three days, a week, a
+    month); it ends by itself.
   - Bulk moderation: the checklist icon by a subforum's or thread's heading (moderators only)
     opens a toolbar and a checkbox on each thread or reply; the browser remembers whether it's open.
     In a subforum's list, moderators lock, unlock, pin, unpin, move, tag, untag or delete the ticked
@@ -263,8 +264,9 @@ fedibbs users can also follow and post in communities hosted on those servers.
   - Site-wide bans from Lemmy: a server banning one of its own users suspends them here too (until
     the ban ends), and with `removeData` removes their posts. A server banning someone from elsewhere
     only removes their posts in that server's communities, as Lemmy does.
-  - Instance admins: suspend users (no logging in or posting) or silence them (they can read but
-    not post, reply, message or create subforums), either until lifted or for a set time; limit
+  - Instance admins: suspend users (no logging in or posting; optionally deleting all their
+    threads and replies too, though communities on other servers keep their copies of posts by people
+    from elsewhere) or silence them (they can read but not post, reply, message or create subforums), either until lifted or for a set time; limit
     other servers, either blocking them (federation stops in both directions) or holding their new
     posts for approval (federation carries on; an approved post from a server held in one of our
     subforums is then announced to its followers); grant admin, inspect and retry failed deliveries

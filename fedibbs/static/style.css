@@ -439,6 +439,10 @@ details.inline-menu > summary::-webkit-details-marker { display: none; }
 details.inline-menu[open] > form { position: absolute; z-index: 20; right: 0; top: 1.6em; min-width: 240px;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px;
   display: flex; flex-direction: column; gap: 6px; box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
+/* Under a post and in tables there may be no room to float: these open in the page, pushing the rest down. */
+.post details.inline-menu[open], table.list details.inline-menu[open] { display: block; flex-basis: 100%; }
+.post details.inline-menu[open] > form, table.list details.inline-menu[open] > form {
+  position: static; max-width: 340px; min-width: 0; margin: 6px 0; box-shadow: none; }
 summary.link { color: var(--accent); }
 summary.link.danger { color: var(--danger); }
 summary.link:hover { text-decoration: underline; }
